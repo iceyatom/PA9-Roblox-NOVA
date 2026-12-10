@@ -31,7 +31,7 @@ local function icon(parent,image,x,y,size,z)
     return sprite
 end
 local function wrapped(parent,name,x,y,w,h,text,size,color,font)
-    local label=W.text(parent,name,x,y,w,h,text,size,color,font or Enum.Font.Gotham)
+    local label=W.text(parent,name,x,y,w,h,text,size,color,font or Enum.Font.GothamBold)
     label.TextWrapped=true; label.TextTruncate=Enum.TextTruncate.None
     return label
 end
@@ -107,7 +107,7 @@ function Menu.new(playerGui,clear,beforeOpen,links)
         if not self.reveal.active and self.links.contents then self.links.contents() end
     end)
     self.offers=W.box(panel,"Offers",24,224,992,372)
-    self.status=W.text(panel,"Status",24,622,992,20,"",14,C.muted,Enum.Font.Gotham)
+    self.status=W.text(panel,"Status",24,622,992,20,"",14,C.muted,Enum.Font.GothamBold)
     self.reveal=Reveal.new(panel,function()
         self:refresh(); Gui.SelectedObject=gamepad() and self.close or nil
     end,self.links.crates and function() self.links.crates() end or nil)

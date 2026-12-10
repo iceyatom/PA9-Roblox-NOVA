@@ -78,7 +78,7 @@ function Menu.new(playerGui,clear,beforeOpen)
     local search=Instance.new("TextBox"); search.Name="Search"; search.Position=UDim2.fromOffset(24,152)
     search.Size=UDim2.fromOffset(350,38); search.BackgroundColor3=C.ink; search.TextColor3=C.white
     search.PlaceholderText="Search your items…"; search.PlaceholderColor3=C.muted; search.Text=""
-    search.ClearTextOnFocus=false; search.TextSize=18; search.Font=Enum.Font.Gotham; search.ZIndex=5; search.Parent=panel
+    search.ClearTextOnFocus=false; search.TextSize=18; search.Font=Enum.Font.GothamBold; search.ZIndex=5; search.Parent=panel
     Style.surface(search,8)
     self.search=search
     search:GetPropertyChangedSignal("Text"):Connect(function()
@@ -112,7 +112,7 @@ function Menu.new(playerGui,clear,beforeOpen)
     self.itemName=W.text(details,"ItemName",18,154,304,30,"Select an item",24,C.white,Enum.Font.GothamBold)
     self.itemRarity=W.text(details,"Rarity",18,190,304,20,"",16,C.muted,Enum.Font.GothamBold)
     self.description=wrapped(details,"Description",18,222,304,74,"",18,C.muted)
-    self.description.Font=Enum.Font.Gotham
+    self.description.Font=Enum.Font.GothamBold
     self.previewButton=Style.button(details,"PreviewSound",18,300,304,40,"Play sound preview",false)
     self.previewButton.Activated:Connect(function()
         local item=Catalog.byId[self.selected]
@@ -147,7 +147,7 @@ function Menu.new(playerGui,clear,beforeOpen)
         if item and self.action.Active then self:request(item.category=="crates" and "open" or "equip",item.id) end
     end)
     self.favorite.Activated:Connect(function() if self.favorite.Active and self.selected then self:request("favorite",self.selected) end end)
-    self.status=W.text(panel,"Status",24,622,992,20,"Loading inventory…",14,C.muted,Enum.Font.Gotham)
+    self.status=W.text(panel,"Status",24,622,992,20,"Loading inventory…",14,C.muted,Enum.Font.GothamBold)
     self.setup=require(script.Parent.ClassSetup).new(panel,function(id,complete)
         if self.busy or not self.profile or not self.profile.ready then complete(false,"Inventory is busy. Please try again.");return end
         self.busy=true;self:refresh()
@@ -370,7 +370,7 @@ function Menu:refresh()
     for _,card in self.cards do card:Destroy() end; self.cards={}
     local items={}
     if data then for _,item in Catalog.items do
-        if item.category==category and (item.setId or (item.visual=="prism_veil" or item.visual=="dragonforge" or item.visual=="riftglass" or item.visual=="cipher" or item.visual=="supernova" or item.visual=="starfade" or item.visual=="armory") or item.id=="crate_season1" or (self.pendingOpen and self.pendingOpen.id==item.id) or Model.owns(data,item.id))
+        if item.category==category and (item.setId or (item.visual=="prism_veil" or item.visual=="dragonforge" or item.visual=="riftglass" or item.visual=="cipher" or item.visual=="supernova" or item.visual=="starfade" or item.visual=="armory" or item.prestigePack) or item.id=="crate_season1" or (self.pendingOpen and self.pendingOpen.id==item.id) or Model.owns(data,item.id))
             and (self.ownership==0 or Model.owns(data,item.id)==(self.ownership==1))
             and (self.rarity==0 or item.rarity==Catalog.rarities[self.rarity])
             and (not self.onlyFavorites or data.favorites[item.id])
@@ -398,10 +398,10 @@ function Menu:refresh()
     for index=first,last do
         local item=items[index]
         local i=index-first+1
-        local card=Style.button(self.scroll,item.id,2+((i-1)%columns)*(cw+10),2+math.floor((i-1)/columns)*156,cw,144,"",false)
+        local card=Style.button(self.scroll,item.id,2+((i-1)%columns)*(cw+10),2+math.floor((i-1)/columns)*156,cw,144,"",false,true)
         card:SetAttribute("ItemId",item.id); card:SetAttribute("InventoryCard",true); card.BackgroundColor3=C.ink
         local border=card:FindFirstChildOfClass("UIStroke")
-        border.Color=self.selected==item.id and C.mint or C.line; border.Transparency=0; border.Thickness=2
+        border.Color=self.selected==item.id and C.mint or C.line
         local owned=Model.owns(data,item.id)
         local icon=Preview.icon(card,item,7,1,84)
         if not owned then
@@ -411,13 +411,13 @@ function Menu:refresh()
             icon.ImageTransparency=.25
             if icon:GetAttribute("SolidSkin") then icon.BackgroundTransparency=.25 end
         end
-        local accent=W.box(card,"Rarity",10,137,cw-20,3,owned and W.rgb(Catalog.rarityColors[item.rarity]) or C.muted); Style.round(accent,2)
+        local accent=W.box(card,"Rarity",10,137,cw-20,3,(owned or item.prestigePack) and W.rgb(Catalog.rarityColors[item.rarity]) or C.muted); Style.round(accent,2)
         W.text(card,"Name",10,87,cw-20,25,item.name,self.compact and 17 or 18,owned and C.white or C.muted,Enum.Font.GothamBold)
         local badge=category=="crates" and ("×%d"):format(data.owned[item.id] or 0)
             or data.equipped[category]==item.id and "EQUIPPED" or item.default and "DEFAULT" or Model.owns(data,item.id) and "OWNED" or "LOCKED"
         W.text(card,"State",92,17,cw-98,22,badge,cw<170 and 11 or 12,owned and C.mint or C.muted,Enum.Font.GothamBold)
         if data.favorites[item.id] then W.text(card,"Favorite",cw-39,47,30,24,"★",22,W.rgb("ffc857")) end
-        W.text(card,"RarityLabel",10,114,cw-20,20,item.rarity,14,owned and W.rgb(Catalog.rarityColors[item.rarity]) or C.muted,Enum.Font.Gotham)
+        W.text(card,"RarityLabel",10,114,cw-20,20,item.rarity,14,(owned or item.prestigePack) and W.rgb(Catalog.rarityColors[item.rarity]) or C.muted,Enum.Font.GothamBold)
         card.Activated:Connect(function()
             self.selected=item.id; self:refresh()
             if self.compact then self.overlay.CanvasPosition=Vector2.new(0,(self.detailsY-12)*self.fit.Scale) end

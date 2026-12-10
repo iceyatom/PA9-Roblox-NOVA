@@ -8,6 +8,11 @@ local Skins=require(game.ReplicatedStorage.NOVA.SkinVisuals)
 local voices={}
 local Preview={}
 local colors={}
+local prestigeTracerHeights={
+    ["prestige-00"]=12,["prestige-01"]=12,["prestige-02"]=12,["prestige-03"]=12,
+    ["prestige-04"]=12,["prestige-05"]=12,["prestige-06"]=12,["prestige-07"]=12,
+    ["prestige-08"]=12,["prestige-09"]=12,["prestige-10"]=12,["prestige-master"]=12,
+}
 function Preview.icon(parent,category,x,y,size)
     local image=Instance.new("ImageLabel")
     image.Name="Sprite"; image.BackgroundTransparency=1; image.Size=UDim2.fromOffset(size,size)
@@ -66,12 +71,14 @@ function Preview.draw(parent,item,equipped,focused)
         -- Tracer previews show just the centered effect, without a projectile.
         local headX=tracerOnly and (w+length)/2 or hasTrail and (w+length-diameter/2)/2 or w/2
         local thickness=focused and 24 or 6
+        local prestigeHeight=prestigeTracerHeights[tracer.prestigePack]
+        if prestigeHeight then thickness=focused and prestigeHeight+22 or prestigeHeight end
         local line=W.box(parent,"TracerPreview",headX-length,h/2-thickness/2,length,thickness,Preview.color(tracer),1); line.Visible=hasTrail
         if not tracerOnly then
             local core=W.box(parent,"BulletPreview",headX-diameter/2,h/2-diameter/2,diameter,diameter,color,3); W.round(core)
             Batch.overlay(core,item,"bullets")
         end
-        if (tracer.setId or (tracer.visual=="prism_veil" or tracer.visual=="dragonforge" or tracer.visual=="riftglass" or tracer.visual=="cipher" or tracer.visual=="supernova" or tracer.visual=="starfade" or tracer.visual=="armory")) and not Batch.reduced() then line.BackgroundTransparency=1;Batch.overlay(line,tracer,"wakes") end
+        if Batch.hasArt(tracer) and (tracer.prestigePack or not Batch.reduced()) then line.BackgroundTransparency=1;Batch.overlay(line,tracer,"wakes") end
     elseif item.category=="backgrounds" then
         local card=W.box(parent,"PlayerCardPreview",20,h/2-40,w-40,80,color)
         card.BackgroundColor3=Color3.new(1,1,1)

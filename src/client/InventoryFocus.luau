@@ -47,11 +47,13 @@ function Focus:show(item,equipped,owned)
     local close=Style.button(panel,"ClosePreview",448,462,208,48,"Back",false)
     close.Activated:Connect(function() self:hide(); self.onClose() end)
     if game:GetService("UserInputService"):GetLastInputType().Name:sub(1,7)=="Gamepad" then Gui.SelectedObject=close end
-    self.connection=Run.RenderStepped:Connect(function()
-        if Batch.reduced() then return end
-        local tracer=context:FindFirstChild("TracerPreview")
-        local art=tracer and tracer:FindFirstChild("BatchArt")
-        if art and item.category=="tracers" then Batch.apply(art,item,"wakes",math.floor(os.clock()*18)%item.frames) end
-    end)
+    if trailPreview and Batch.tracerMode(item)=="sprite" then
+        self.connection=Run.RenderStepped:Connect(function()
+            if Batch.reduced() then return end
+            local tracer=context:FindFirstChild("TracerPreview")
+            local art=tracer and tracer:FindFirstChild("BatchArt")
+            if art then Batch.apply(art,item,"wakes",math.floor(os.clock()*18)%item.frames) end
+        end)
+    end
 end
 return Focus

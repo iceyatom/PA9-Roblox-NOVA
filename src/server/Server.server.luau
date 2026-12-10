@@ -48,6 +48,8 @@ local botWorld=require(script.Parent.BotWorld).ensure(world)
 local practice=require(script.Parent.Practice).new()
 progression.canPrestige=function(p) return not lobbies.membership[p] and not practice.sessions[p] end
 inventory.canUse=progression.canPrestige
+inventory.currentPrestige=function(p) return progression:view(p) end
+inventory.savedPrestige=function(p) return progression:savedRank(p) end
 require(script.Parent.ShopService).new(inventory)
 local leaderboard=require(script.Parent.PracticeLeaderboard).new(practiceWorld.Leaderboard)
 local statsBoards=require(script.Parent.StatsWorld).ensure(world,practiceWorld.Leaderboard)
