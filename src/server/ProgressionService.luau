@@ -2,6 +2,7 @@ local Players=game:GetService("Players")
 local Run=game:GetService("RunService")
 local shared=game.ReplicatedStorage.NOVA
 local P=require(shared.Progression)
+local Info=require(shared.ProgressionInfo)
 local Rewards=require(shared.XPRewards)
 local Store=require(script.Parent.ProgressionStore)
 local Service={}
@@ -30,6 +31,17 @@ function Service.new()
         local message=r.data.master and "Prestige Master unlocked!" or ("Prestige %d unlocked!"):format(r.data.prestige)
         return message,{prestige=r.data.prestige,master=r.data.master,level=r.data.level}
     end
+    local viewed=Instance.new("RemoteEvent")
+    viewed.Name="ProgressionViewed"
+    viewed.OnServerEvent:Connect(function(player)
+        if not self:ready(player) then return end
+        local r=self.records[player]
+        local position=Info.trackPosition(r.data)
+        if r.data.lastViewedPrestige==position then return end
+        r.data.lastViewedPrestige=position
+        r.version+=1
+    end)
+    viewed.Parent=shared
     if Run:IsStudio() then
         -- Server Command Bar only: never replicated and never created in live games.
         local test=Instance.new("BindableFunction")
@@ -89,6 +101,7 @@ function Service:publish(player)
     player:SetAttribute("PrestigeMaster",r.data.master)
     player:SetAttribute("XP",r.data.xp)
     player:SetAttribute("TotalXP",r.data.totalXP)
+    player:SetAttribute("LastViewedPrestige",r.data.lastViewedPrestige)
     player:SetAttribute("RankLabel",P.label(r.data))
     player:SetAttribute("ProgressionReady",self:ready(player))
     local stats=player:FindFirstChild("leaderstats")

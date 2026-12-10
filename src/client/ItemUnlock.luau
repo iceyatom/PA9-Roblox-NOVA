@@ -4,6 +4,7 @@ local Content=game:GetService("ContentProvider")
 local W=require(script.Parent.Widgets)
 local Audio=require(script.Parent.RevealAudio)
 local Art=require(game.ReplicatedStorage.NOVA.InventoryArt)
+local haloAsset=require(game.ReplicatedStorage.NOVA.SupernovaAssets).halo
 local Unlock={}; Unlock.__index=Unlock
 local gold=Color3.fromRGB(255,222,91)
 local pale=Color3.fromRGB(255,247,191)
@@ -65,10 +66,13 @@ function Unlock.new(parent,item,onReady,height)
     self.icon=Instance.new("ImageLabel"); self.icon.Name="ColorIcon"; self.icon.BackgroundTransparency=1
     self.icon.Size=UDim2.fromScale(1,1); self.icon.ScaleType=Enum.ScaleType.Fit
     if not require(script.Parent.BatchOneVisuals).apply(self.icon,item) then self.icon.Image=Art[item.category] or "" end; self.icon.Parent=self.holder
-    self.flash=W.box(root,"StampFlash",0,0,0,0,pale,10); self.flash.Size=UDim2.fromScale(1,1)
-    self.flash.BackgroundTransparency=1; self.flash.Active=false
+    local flash=Instance.new("ImageLabel")
+    flash.Name="StampFlash"; flash.BackgroundTransparency=1
+    flash.AnchorPoint=Vector2.new(.5,.5); flash.Position=UDim2.fromOffset(290,290)
+    flash.Image=haloAsset; flash.ImageColor3=pale; flash.ImageTransparency=1
+    flash.ZIndex=3; flash.Parent=stage; self.flash=flash
     -- Prepare the actual ImageLabel during the spin, including its first engine render.
-    task.spawn(function() pcall(function() Content:PreloadAsync({self.icon}) end) end)
+    task.spawn(function() pcall(function() Content:PreloadAsync({self.icon,self.flash}) end) end)
     self:render(0); root:SetAttribute("Phase","prepared")
     return self
 end
@@ -120,7 +124,10 @@ function Unlock:render(t)
         spark.Position=UDim2.fromOffset(290+math.cos(angle)*radius,290+math.sin(angle)*radius)
         spark.Rotation=45+travel*120; spark.BackgroundTransparency=age<0 and 1 or travel
     end
-    self.flash.BackgroundTransparency=age>=0 and 1-.14*(1-phase(t,impactAt,impactAt+.12)) or 1
+    local flash=ease(phase(t,impactAt,impactAt+.26))
+    local flashSize=mix(235,420,flash)
+    self.flash.Size=UDim2.fromOffset(flashSize,flashSize)
+    self.flash.ImageTransparency=age>=0 and 1-.82*(1-flash) or 1
     self.root:SetAttribute("Phase",t<1.08 and "lift" or t<impactAt and "stamp" or t<2 and "impact" or "settled")
     if t>=2 and not self.ready then self.ready=true; if self.onReady then self.onReady() end end
 end

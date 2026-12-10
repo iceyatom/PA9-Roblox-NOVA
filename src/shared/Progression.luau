@@ -23,7 +23,9 @@ function P.validate(data)
         or not integer(data.xp,0,P.cost(data.level)-1)
         or not integer(data.totalXP,0,9007199254740991)
         or (data.level==P.cap(data) and data.xp~=0) then return nil end
-    return {level=data.level,prestige=data.prestige,master=data.master,xp=data.xp,totalXP=data.totalXP}
+    local viewed=data.lastViewedPrestige
+    if type(viewed)~="number" or not (viewed>=0 and viewed<=P.MaxPrestige+1) then viewed=nil end
+    return {level=data.level,prestige=data.prestige,master=data.master,xp=data.xp,totalXP=data.totalXP,lastViewedPrestige=viewed}
 end
 
 function P.award(data,amount)

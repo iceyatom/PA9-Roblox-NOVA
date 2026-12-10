@@ -49,7 +49,8 @@ function Reveal:show(pack)
     local fit=Instance.new("UIScale"); fit.Parent=stage
     local function resize()
         local screen=root.AbsoluteSize
-        fit.Scale=math.max(.01,math.min(1.2,(screen.X-24)/width,(screen.Y-24)/height))
+        local margin=math.clamp(math.min(screen.X,screen.Y)*.035,12,24)
+        fit.Scale=math.max(.01,math.min(1.6,(screen.X-margin)/width,(screen.Y-margin)/height))
     end
     root:GetPropertyChangedSignal("AbsoluteSize"):Connect(resize)
     resize()
