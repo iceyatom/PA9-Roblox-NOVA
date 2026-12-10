@@ -6,6 +6,7 @@ local Catalog=require(shared.InventoryCatalog)
 local Batch=require(script.Parent.BatchOneVisuals)
 local RankIcon=require(script.Parent.RankIcon)
 local W=require(script.Parent.Widgets)
+local Style=require(script.Parent.InventoryStyle)
 local C=W.colors
 local rarityColor=W.rgb(Packs.rarityColor)
 local PackMenu={}
@@ -13,12 +14,12 @@ PackMenu.__index=PackMenu
 local labels={"Skin","Bullet Skin","Tracer","Background"}
 
 function PackMenu.new(page,selectRank,redeem)
-    local self=setmetatable({page=page,cards={}},PackMenu)
+    local self=setmetatable({page=page,cards={},previews={}},PackMenu)
     self.icon=RankIcon.new(page,"PackEmblem",0,0,72)
     self.title=W.text(page,"PackTitle",88,3,480,36,"",28,C.white,Enum.Font.GothamBlack)
     self.rank=W.text(page,"PackRank",89,40,475,24,"",17,rarityColor,Enum.Font.GothamBold)
-    self.previous=W.button(page,"PreviousPack",644,13,112,52,"‹ Previous",false)
-    self.next=W.button(page,"NextPack",768,13,124,52,"Next ›",false)
+    self.previous=Style.button(page,"PreviousPack",644,13,112,52,"‹ Previous",false)
+    self.next=Style.button(page,"NextPack",768,13,124,52,"Next ›",false)
     self.previous.Activated:Connect(function() selectRank(-1) end)
     self.next.Activated:Connect(function() selectRank(1) end)
     for i,label in labels do
@@ -27,16 +28,15 @@ function PackMenu.new(page,selectRank,redeem)
         local title=W.text(card,"Type",0,0,0,26,label,17,C.white,Enum.Font.GothamBold)
         title.Size=UDim2.new(1,0,0,26)
         title.TextXAlignment=Enum.TextXAlignment.Center
-        local image=Instance.new("ImageLabel")
-        image.Name="Artwork";image.AnchorPoint=Vector2.new(.5,.5)
-        image.Position=UDim2.fromScale(.5,.57);image.BackgroundTransparency=1; image.ZIndex=2
-        image.Parent=card
-        self.cards[i]={root=card,art=image}
+        local artwork=W.box(card,"Artwork",0,0,0,0,nil,2)
+        artwork.AnchorPoint=Vector2.new(.5,.5)
+        artwork.Position=UDim2.fromScale(.5,.57)
+        self.cards[i]={root=card,art=artwork}
     end
-    self.status=W.text(page,"PackStatus",0,278,500,66,"",17,C.muted,Enum.Font.Gotham)
+    self.status=W.text(page,"PackStatus",0,278,500,66,"",17,C.muted,Enum.Font.GothamBold)
     self.status.TextWrapped=true
     self.status.TextTruncate=Enum.TextTruncate.None
-    self.redeem=W.button(page,"RedeemPack",624,280,268,60,"",true)
+    self.redeem=Style.button(page,"RedeemPack",624,280,268,60,"",true)
     self.redeem.Activated:Connect(redeem)
     self:layout(false)
     return self
@@ -63,23 +63,48 @@ function PackMenu:layout(portrait,compact)
     self.redeem.Size=UDim2.fromOffset(portrait and 432 or 268,60)
 end
 
+function PackMenu:preload(index)
+    -- All four pieces use the same atlas. Request the closest packs first.
+    for _,step in {0,1,-1,2,-2} do
+        local target=index+step
+        local pack=Packs.list[target]
+        if not pack then continue end
+        Batch.preload(pack.items[1])
+        if self.previews[target] then continue end
+        local previews={}
+        for i,card in self.cards do
+            local image=Instance.new("ImageLabel")
+            image.Name=pack.key
+            image.Size=UDim2.fromScale(1,1)
+            image.BackgroundTransparency=1
+            image.Visible=false
+            Batch.apply(image,Catalog.byId[pack.items[i].id])
+            image.Parent=card.art
+            previews[i]=image
+        end
+        self.previews[target]=previews
+    end
+end
+
 function PackMenu:update(index,data,busy,message)
     local pack=Packs.list[index]
     if self.index~=index then
+        self:preload(index)
+        if self.index then
+            for _,image in self.previews[self.index] do image.Visible=false end
+        end
+        for _,image in self.previews[index] do image.Visible=true end
         self.index=index
         self.title.Text=pack.name
         self.rank.Text=Info.title(index).."  /  "..Packs.rarity
         RankIcon.set(self.icon,{prestige=math.min(index-1,10),master=index==12})
-        for i,card in self.cards do Batch.apply(card.art,Catalog.byId[pack.items[i].id]) end
-        Batch.preload(pack.items[1])
     end
     local owned=bit32.btest(player:GetAttribute("RedeemedPrestigePacks") or 0,2^(index-1))
     local reached=Packs.reached(data,pack)
     local ready=player:GetAttribute("InventoryReady")==true and player:GetAttribute("ProgressionReady")==true
     local active=reached and not owned and ready and not busy
     self.redeem.Active=active; self.redeem.Selectable=active; self.redeem.AutoButtonColor=active
-    self.redeem.BackgroundColor3=active and rarityColor or C.line
-    self.redeem.TextColor3=active and C.ink or C.white
+    self.redeem.BackgroundColor3=active and C.purple or C.line
     self.redeem.Text=busy and "Redeeming…" or owned and "Redeemed" or not ready and "Loading…" or reached and "Redeem pack" or "Locked"
     self.status.Text=message or (owned and "All four items are in your inventory."
         or not ready and "Waiting for your profile…" or reached and "Adds all four items to your inventory."

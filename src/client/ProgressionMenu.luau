@@ -12,8 +12,10 @@ local Catalog=require(shared.RankIcons)
 local Art=require(shared.ProgressionArt)
 local Packs=require(shared.PrestigePacks)
 local PackMenu=require(script.Parent.PrestigePackMenu)
+local PackReveal=require(script.Parent.PrestigePackReveal)
 local RankIcon=require(script.Parent.RankIcon)
 local W=require(script.Parent.Widgets)
+local Style=require(script.Parent.InventoryStyle)
 local C=W.colors
 local Menu={}
 Menu.__index=Menu
@@ -53,6 +55,12 @@ function Menu.new(gui,launcher,clear,beforeOpen)
     local overlay=W.box(gui,"ProgressionOverlay",0,0,0,0,C.ink,20)
     overlay.Size=UDim2.fromScale(1,1); overlay.BackgroundTransparency=.16; overlay.Active=true; overlay.Visible=false
     self.overlay=overlay
+    self.packReveal=PackReveal.new(gui,function()
+        if self.opened then
+            overlay.Visible=true
+            Gui.SelectedObject=gamepad() and self.tabs[self.tab] or nil
+        end
+    end)
     local origin=W.box(overlay,"Origin",0,0,0,0)
     origin.Position=UDim2.fromScale(.5,.5)
     local fit=Instance.new("UIScale"); fit.Parent=origin
@@ -63,11 +71,11 @@ function Menu.new(gui,launcher,clear,beforeOpen)
     self.pop=Instance.new("UIScale"); self.pop.Parent=panel
     local header=picture(panel,"HeaderSprite","prestiges",20,12,62)
     local title=W.text(panel,"Title",94,26,680,36,"Your progression",29,C.white,heavy)
-    self.close=W.button(panel,"Close",854,24,62,40,"×",false)
+    self.close=Style.button(panel,"Close",854,24,62,40,"×",false)
     self.close.TextSize=26
     self.tabs={}; self.pages={}
     for i,spec in {{"Progress","progress"},{"Prestiges","prestiges"},{"Requirements","requirements"},{"Packs","unlocked"}} do
-        local button=W.button(panel,"Tab"..i,24+(i-1)*225,100,217,46,"",false)
+        local button=Style.button(panel,"Tab"..i,24+(i-1)*225,100,217,46,"",false)
         picture(button,"TabIcon",spec[2],12,5,36)
         W.text(button,"TabLabel",54,0,156,46,spec[1],18,C.white,bold)
         self.tabs[i]=button
@@ -120,13 +128,15 @@ function Menu.new(gui,launcher,clear,beforeOpen)
     CAS:BindActionAtPriority("NOVA_ProgressionBack",function(_,state)
         if not self.opened then return Enum.ContextActionResult.Pass end
         if state==Enum.UserInputState.Begin then
-            if self.reveal.active then self.reveal:hide(true) else self:setOpen(false) end
+            if self.packReveal.root then self.packReveal:hide(true)
+            elseif self.reveal.active then self.reveal:hide(true)
+            else self:setOpen(false) end
         end
         return Enum.ContextActionResult.Sink
     end,false,Enum.ContextActionPriority.High.Value+40,Enum.KeyCode.Escape,Enum.KeyCode.ButtonB)
     CAS:BindActionAtPriority("NOVA_ProgressionTabs",function(_,state,input)
         if not self.opened then return Enum.ContextActionResult.Pass end
-        if self.reveal.active then return Enum.ContextActionResult.Sink end
+        if self.packReveal.root or self.reveal.active then return Enum.ContextActionResult.Sink end
         if state==Enum.UserInputState.Begin then
             self:setTab((self.tab-1+(input.KeyCode==Enum.KeyCode.ButtonR1 and 1 or -1))%#self.tabs+1)
             Gui.SelectedObject=self.tabs[self.tab]
@@ -161,7 +171,7 @@ function Menu:buildProgress(page)
     end
     self.lifetime=stat("LifetimeXP",284,"LIFETIME XP")
     self.nextRank=W.text(page,"NextRank",284,284,608,25,"",16,C.white,bold)
-    self.viewRequirements=W.button(page,"ViewRequirements",284,320,608,40,"View prestige requirements",true)
+    self.viewRequirements=Style.button(page,"ViewRequirements",284,320,608,40,"View prestige requirements",true)
     self.viewRequirements.Activated:Connect(function()
         self.selected=Info.next(Menu.read()) or 12; self:setTab(3)
     end)
@@ -175,8 +185,8 @@ function Menu:buildCollection(page)
     scroll.Active=true; scroll.Parent=page
     self.collection=scroll; self.cards={}
     for i,entry in Catalog.entries do
-        local card=W.button(scroll,"Prestige"..i,((i-1)%3)*298,math.floor((i-1)/3)*128,282,116,"",false)
-        card.BackgroundColor3=C.ink; W.stroke(card,C.line)
+        local card=Style.button(scroll,"Prestige"..i,2+((i-1)%3)*298,2+math.floor((i-1)/3)*128,282,116,"",false,true)
+        card.BackgroundColor3=C.ink
         local icon=RankIcon.new(card,"RankIcon",8,6,68); RankIcon.set(icon,rankData(i))
         W.text(card,"Title",84,9,186,25,Info.title(i),17,C.white,bold)
         W.text(card,"Item",84,36,186,21,entry.name,13,C.muted)
@@ -194,8 +204,8 @@ function Menu:buildRequirements(page)
     self.targetIcon=RankIcon.new(hero,"RankIcon",56,0,152)
     self.targetTitle=W.text(hero,"Title",12,163,240,30,"",22,C.white,heavy)
     self.targetTitle.TextXAlignment=Enum.TextXAlignment.Center
-    self.previous=W.button(hero,"Previous",12,210,112,34,"< Previous",false)
-    self.forward=W.button(hero,"Next",140,210,112,34,"Next >",false)
+    self.previous=Style.button(hero,"Previous",12,210,112,34,"< Previous",false)
+    self.forward=Style.button(hero,"Next",140,210,112,34,"Next >",false)
     self.targetItem=W.text(hero,"Item",12,261,240,24,"",14,C.muted)
     self.targetItem.TextXAlignment=Enum.TextXAlignment.Center
     self.targetRange=W.text(hero,"Range",12,291,240,23,"",13,C.muted)
@@ -215,9 +225,9 @@ function Menu:buildRequirements(page)
     local track=W.box(page,"RequirementTrack",284,235,608,8,C.line)
     self.requirementFill=W.box(track,"Fill",0,0,0,8,C.purple)
     self.requirementProgress=W.text(page,"RequirementProgress",284,252,608,22,"",13,C.muted)
-    self.claim=W.button(page,"PrestigeAction",284,289,608,42,"",true)
+    self.claim=Style.button(page,"PrestigeAction",284,289,608,42,"",true)
     self.claimHint=W.text(page,"Confirmation",284,337,394,24,"",12,C.muted)
-    self.packLink=W.button(page,"ViewPack",689,334,203,30,"Preview cosmetic pack",false)
+    self.packLink=Style.button(page,"ViewPack",689,334,203,30,"Preview cosmetic pack",false)
     self.packLink.Activated:Connect(function() self:setTab(4) end)
     self.claim.Activated:Connect(function() self:activatePrestige() end)
 end
@@ -323,11 +333,12 @@ function Menu:navigation()
 end
 
 function Menu:redeemPack()
-    if self.packBusy or not self.packMenu.redeem.Active then return end
+    if self.packBusy or self.packReveal.root or not self.packMenu.redeem.Active then return end
     local index=self.selected
+    local pack=Packs.list[index]
     self.packBusy=true; self.packMessage=nil; self:refresh()
     local ok,result=pcall(function()
-        return shared:WaitForChild("InventoryRequest"):InvokeServer("redeemPrestige",Packs.list[index].key)
+        return shared:WaitForChild("InventoryRequest"):InvokeServer("redeemPrestige",pack.key)
     end)
     self.packBusy=false
     if self.opened and self.tab==4 and self.selected==index then
@@ -335,6 +346,10 @@ function Menu:redeemPack()
         elseif not result.ok then self.packMessage=result.message end
     end
     self:refresh()
+    if ok and type(result)=="table" and result.redeemedPack==pack.key and self.opened and self.gui.Enabled and not self.reveal.active then
+        self.overlay.Visible=false
+        self.packReveal:show(pack)
+    end
 end
 
 function Menu:activatePrestige()
@@ -348,13 +363,16 @@ function Menu:activatePrestige()
     self.busy=false; self.armed=false
     self.message=ok and message or "Prestige unavailable. Please try again."
     self:refresh()
-    if ok and type(unlocked)=="table" and Info.current(unlocked)==Info.current(d)+1 and self.opened and self.gui.Enabled then
+    if ok and type(unlocked)=="table" and Info.current(unlocked)==Info.current(d)+1 and self.opened and self.gui.Enabled and not self.packReveal.root then
         self.reveal:play(unlocked)
     end
 end
 
 function Menu:setOpen(open)
-    if not open then self.reveal:hide(false) end
+    if not open then
+        self.reveal:hide(false)
+        self.packReveal:hide(false)
+    end
     if open and (not self.gui.Enabled or Gui.MenuIsOpen) then return end
     if (self.opened==true)==open then return end
     if open and self.beforeOpen and self.beforeOpen()==false then return end
@@ -367,7 +385,9 @@ function Menu:setOpen(open)
         if module then local ok,value=pcall(function() return require(module):GetControls() end); if ok then self.controls=value end end
     end
     if open then
-        self.selected=Info.next(Menu.read()) or 12
+        local data=Menu.read()
+        self.selected=Info.next(data) or 12
+        self.packMenu:preload(math.max(1,Info.current(data)))
         self.tab=1
         if self.controls then self.controls:Disable() end
         CAS:BindActionAtPriority("NOVA_ProgressionMovement",function() return Enum.ContextActionResult.Sink end,

@@ -14,14 +14,14 @@ function Tokens.new(parent,onUse)
     local self=setmetatable({cards={}},Tokens)
     self.root=W.box(parent,"Tokens",0,0,0,0)
     self.heading=W.text(self.root,"Title",0,0,500,26,"YOUR 2× TOKENS",22,C.white,Enum.Font.GothamBlack)
-    self.timers=W.text(self.root,"Timers",0,30,800,24,"",16,C.mint,Enum.Font.Gotham)
-    self.status=W.text(self.root,"Status",0,56,800,20,"Activate a token to start its timer. Extra tokens add time.",14,C.muted,Enum.Font.Gotham)
+    self.timers=W.text(self.root,"Timers",0,30,800,24,"",16,C.mint,Enum.Font.GothamBold)
+    self.status=W.text(self.root,"Status",0,56,800,20,"Activate a token to start its timer. Extra tokens add time.",14,C.muted,Enum.Font.GothamBold)
     for _,id in Catalog.tokens do
         local item=Catalog.byId[id]
         local card=W.box(self.root,id,0,0,150,110,C.ink);Style.surface(card,8)
         local art=Preview.icon(card,item,8,10,40)
         local name=W.text(card,"Name",54,8,90,26,item.tokenKind=="xp" and "2× XP" or "2× Crates",18,C.white,Enum.Font.GothamBold)
-        local count=W.text(card,"Count",54,36,90,24,"",16,W.rgb(Catalog.rarityColors[item.rarity]),Enum.Font.Gotham)
+        local count=W.text(card,"Count",54,36,90,24,"",16,W.rgb(Catalog.rarityColors[item.rarity]),Enum.Font.GothamBold)
         for _,entry in {{name,18,13},{count,16,12}} do
             entry[1].TextScaled=true
             local limit=Instance.new("UITextSizeConstraint");limit.MaxTextSize=entry[2];limit.MinTextSize=entry[3];limit.Parent=entry[1]

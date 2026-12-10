@@ -18,7 +18,7 @@ local function chance(percent)
     return ("%.6f"):format(percent):gsub("0+$",""):gsub("%.$","").."%"
 end
 local function text(parent,name,x,y,w,h,value,size,color)
-    return W.text(parent,name,x,y,w,h,value,size,color,Enum.Font.Gotham)
+    return W.text(parent,name,x,y,w,h,value,size,color,Enum.Font.GothamBold)
 end
 function Contents.new(gui,onClose,onPreview,onOpen)
     return setmetatable({gui=gui,onClose=onClose,onPreview=onPreview,onOpen=onOpen,slots={}},Contents)

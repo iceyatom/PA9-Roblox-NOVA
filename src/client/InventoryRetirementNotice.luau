@@ -22,7 +22,7 @@ function Notice.new(gui,dismiss)
     end
     W.text(panel,"Title",24,20,612,40,"Inventory updated",28,W.colors.white,Enum.Font.GothamBold)
     local help=W.text(panel,"Message",24,70,612,68,
-        "These items are no longer available. They were removed from your inventory and exchanged for Shards. Equipped items return to defaults.",18,W.colors.muted,Enum.Font.Gotham)
+        "These items are no longer available. They were removed from your inventory and exchanged for Shards. Equipped items return to defaults.",18,W.colors.muted,Enum.Font.GothamBold)
     help.TextWrapped=true; help.TextTruncate=Enum.TextTruncate.None
     self.total=W.text(panel,"Total",24,144,612,34,"",23,W.colors.mint,Enum.Font.GothamBold)
     local rows=Instance.new("ScrollingFrame"); rows.Name="RemovedItems"; rows.BackgroundColor3=W.colors.ink
@@ -37,7 +37,7 @@ function Notice.new(gui,dismiss)
         self.pager=MobilePanel.pager(panel,function() self:refreshPage() end)
         self.pager.root.Position=UDim2.fromOffset(180,426)
     end
-    self.message=W.text(panel,"Status",24,mobile and 474 or 430,612,28,"",16,W.colors.red,Enum.Font.Gotham)
+    self.message=W.text(panel,"Status",24,mobile and 474 or 430,612,28,"",16,W.colors.red,Enum.Font.GothamBold)
     self.button=Style.button(panel,"Dismiss",24,mobile and 522 or 472,612,44,"Got it",true)
     self.button.Activated:Connect(function()
         if self.busy or not self.data then return end
@@ -65,7 +65,7 @@ function Notice:update(data,visible)
             self.itemRows[i]=row
             local name=W.text(row,"Name",12,4,410,34,item.name,19,W.colors.white,Enum.Font.GothamBold)
             name.TextWrapped=true
-            W.text(row,"Rarity",12,40,410,22,("%s  ×%d"):format(item.rarity,item.quantity),16,W.colors.muted,Enum.Font.Gotham)
+            W.text(row,"Rarity",12,40,410,22,("%s  ×%d"):format(item.rarity,item.quantity),16,W.colors.muted,Enum.Font.GothamBold)
             local shards=W.text(row,"Shards",430,0,156,66,("+%d Shards"):format(item.shards),18,W.colors.mint,Enum.Font.GothamBold)
             shards.TextXAlignment=Enum.TextXAlignment.Right; shards.TextWrapped=true
         end

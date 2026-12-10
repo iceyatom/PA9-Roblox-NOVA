@@ -271,7 +271,7 @@ function Service:request(player,action,id,key)
     r.lastRequest=now
     if action=="read" and id==nil and key==nil then return {ok=true,profile=self:snapshot(player)} end
     if type(id)~="string" or #id>64 or (not openCount and key~=nil) then return {ok=false,message="Invalid request."} end
-    local ok,result=self:mutate(player,function(data)
+    local ok,result,replay=self:mutate(player,function(data)
         if action=="ackRetirements" then return Model.ackRetirements(data,id) end
         if self.canUse and not self.canUse(player) then return false,"Return to the lobby to manage your inventory." end
         if action=="redeemPrestige" then
@@ -309,6 +309,7 @@ function Service:request(player,action,id,key)
         return false,"Unknown inventory action."
     end)
     return {ok=ok,message=not ok and result or nil,profile=self:snapshot(player),dailyReward=ok and action=="checkIn" and result or nil,quest=ok and action=="claimQuest" and result or nil,
+        redeemedPack=ok and action=="redeemPrestige" and not replay and id or nil,
         questSet=ok and action=="claimQuestSet" and result or nil,receipt=ok and openCount==1 and result or nil,receipts=ok and openCount and openCount>1 and result or nil}
 end
 return Service
