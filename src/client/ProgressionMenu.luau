@@ -10,6 +10,8 @@ local P=require(shared.Progression)
 local Info=require(shared.ProgressionInfo)
 local Catalog=require(shared.RankIcons)
 local Art=require(shared.ProgressionArt)
+local Packs=require(shared.PrestigePacks)
+local PackMenu=require(script.Parent.PrestigePackMenu)
 local RankIcon=require(script.Parent.RankIcon)
 local W=require(script.Parent.Widgets)
 local C=W.colors
@@ -54,22 +56,20 @@ function Menu.new(gui,launcher,clear,beforeOpen)
     local origin=W.box(overlay,"Origin",0,0,0,0)
     origin.Position=UDim2.fromScale(.5,.5)
     local fit=Instance.new("UIScale"); fit.Parent=origin
-    local function resize() fit.Scale=math.max(.01,math.min(1.3,(overlay.AbsoluteSize.X-48)/940,(overlay.AbsoluteSize.Y-48)/550)) end
-    overlay:GetPropertyChangedSignal("AbsoluteSize"):Connect(resize); resize()
     local panel=W.box(origin,"Panel",0,0,940,550,C.panel)
     panel.AnchorPoint=Vector2.new(.5,.5); panel.Active=true
     W.stroke(panel,C.line)
     local corner=Instance.new("UICorner"); corner.CornerRadius=UDim.new(0,12); corner.Parent=panel
     self.pop=Instance.new("UIScale"); self.pop.Parent=panel
-    picture(panel,"HeaderSprite","prestiges",20,12,62)
-    W.text(panel,"Title",94,26,680,36,"Your progression",29,C.white,heavy)
+    local header=picture(panel,"HeaderSprite","prestiges",20,12,62)
+    local title=W.text(panel,"Title",94,26,680,36,"Your progression",29,C.white,heavy)
     self.close=W.button(panel,"Close",854,24,62,40,"×",false)
     self.close.TextSize=26
     self.tabs={}; self.pages={}
-    for i,spec in {{"Progress","progress"},{"Prestiges","prestiges"},{"Requirements","requirements"}} do
-        local button=W.button(panel,"Tab"..i,24+(i-1)*304,100,284,46,"",false)
-        picture(button,"Sprite",spec[2],16,5,36)
-        W.text(button,"Label",64,0,204,46,spec[1],18,C.white,bold)
+    for i,spec in {{"Progress","progress"},{"Prestiges","prestiges"},{"Requirements","requirements"},{"Packs","unlocked"}} do
+        local button=W.button(panel,"Tab"..i,24+(i-1)*225,100,217,46,"",false)
+        picture(button,"TabIcon",spec[2],12,5,36)
+        W.text(button,"TabLabel",54,0,156,46,spec[1],18,C.white,bold)
         self.tabs[i]=button
         local page=W.box(panel,spec[1],24,162,892,364)
         page.Visible=i==1; self.pages[i]=page
@@ -78,6 +78,40 @@ function Menu.new(gui,launcher,clear,beforeOpen)
     self:buildProgress(self.pages[1])
     self:buildCollection(self.pages[2])
     self:buildRequirements(self.pages[3])
+    self.packMenu=PackMenu.new(self.pages[4],function(step)
+        self.selected=math.clamp(self.selected+step,1,#Packs.list)
+        self.packMessage=nil
+        self:refresh()
+    end,function() self:redeemPack() end)
+    function self.resize()
+        local viewport=overlay.AbsoluteSize
+        local portrait=self.tab==4 and viewport.Y>viewport.X
+        local compact=self.tab==4 and not portrait and viewport.Y<500
+        local width,height=portrait and 480 or 940,portrait and 680 or compact and 428 or 550
+        local margin=self.tab==4 and 20 or 48
+        fit.Scale=math.max(.01,math.min(1.3,(viewport.X-margin)/width,(viewport.Y-margin)/height))
+        if self.packPortrait==portrait and self.packCompact==compact then return end
+        self.packPortrait=portrait; self.packCompact=compact
+        panel.Size=UDim2.fromOffset(width,height)
+        header.Size=UDim2.fromOffset(compact and 49 or 62,compact and 49 or 62)
+        title.Position=UDim2.fromOffset(compact and 80 or 94,compact and 17 or 26)
+        title.Size=UDim2.fromOffset(portrait and 288 or 680,36)
+        self.close.Position=UDim2.fromOffset(width-86,compact and 15 or 24)
+        for i,button in self.tabs do
+            button.Position=UDim2.fromOffset(24+(i-1)*(portrait and 109 or 225),compact and 70 or 100)
+            button.Size=UDim2.fromOffset(portrait and 104 or 217,46)
+            button.TabIcon.Visible=not portrait
+            button.TabLabel.Position=UDim2.fromOffset(portrait and 0 or 54,0)
+            button.TabLabel.Size=UDim2.fromOffset(portrait and 104 or 156,46)
+            button.TabLabel.TextXAlignment=portrait and Enum.TextXAlignment.Center or Enum.TextXAlignment.Left
+            button.TabLabel.TextSize=portrait and 14 or 18
+        end
+        self.pages[4].Position=UDim2.fromOffset(24,compact and 124 or 162)
+        self.pages[4].Size=UDim2.fromOffset(portrait and 432 or 892,portrait and 518 or compact and 290 or 364)
+        self.packMenu:layout(portrait,compact)
+    end
+    overlay:GetPropertyChangedSignal("AbsoluteSize"):Connect(self.resize)
+    self.resize()
     launcher.Activated:Connect(function() self:setOpen(not self.opened) end)
     self.close.Activated:Connect(function() self:setOpen(false) end)
     player.AttributeChanged:Connect(function() self:refresh() end)
@@ -94,7 +128,7 @@ function Menu.new(gui,launcher,clear,beforeOpen)
         if not self.opened then return Enum.ContextActionResult.Pass end
         if self.reveal.active then return Enum.ContextActionResult.Sink end
         if state==Enum.UserInputState.Begin then
-            self:setTab((self.tab-1+(input.KeyCode==Enum.KeyCode.ButtonR1 and 1 or -1))%3+1)
+            self:setTab((self.tab-1+(input.KeyCode==Enum.KeyCode.ButtonR1 and 1 or -1))%#self.tabs+1)
             Gui.SelectedObject=self.tabs[self.tab]
         end
         return Enum.ContextActionResult.Sink
@@ -182,12 +216,16 @@ function Menu:buildRequirements(page)
     self.requirementFill=W.box(track,"Fill",0,0,0,8,C.purple)
     self.requirementProgress=W.text(page,"RequirementProgress",284,252,608,22,"",13,C.muted)
     self.claim=W.button(page,"PrestigeAction",284,289,608,42,"",true)
-    self.claimHint=W.text(page,"Confirmation",284,337,608,24,"",12,C.muted)
+    self.claimHint=W.text(page,"Confirmation",284,337,394,24,"",12,C.muted)
+    self.packLink=W.button(page,"ViewPack",689,334,203,30,"Preview cosmetic pack",false)
+    self.packLink.Activated:Connect(function() self:setTab(4) end)
     self.claim.Activated:Connect(function() self:activatePrestige() end)
 end
 
 function Menu:setTab(index)
-    self.tab=index; self.armed=false; self:refresh()
+    if index==4 and self.tab<3 then self.selected=math.max(1,Info.current(Menu.read())) end
+    self.tab=index; self.armed=false; self.packMessage=nil
+    self:refresh()
     if gamepad() then Gui.SelectedObject=self.tabs[index] end
 end
 
@@ -256,17 +294,24 @@ function Menu:refresh()
     self.previous.Active=index>1; self.previous.Selectable=index>1
     self.forward.Active=index<12; self.forward.Selectable=index<12
     for i,page in self.pages do page.Visible=i==self.tab; self.tabs[i].BackgroundColor3=i==self.tab and C.purple or C.line end
+    self.resize()
+    if self.opened and self.tab==4 then self.packMenu:update(index,d,self.packBusy,self.packMessage) end
     self:navigation()
 end
 
 function Menu:navigation()
-    local chain={self.tabs[1],self.tabs[2],self.tabs[3]}
+    local chain=table.clone(self.tabs)
     if self.tab==1 then table.insert(chain,self.viewRequirements)
     elseif self.tab==2 then for _,card in self.cards do table.insert(chain,card.button) end
+    elseif self.tab==4 then
+        if self.packMenu.previous.Selectable then table.insert(chain,self.packMenu.previous) end
+        if self.packMenu.next.Selectable then table.insert(chain,self.packMenu.next) end
+        if self.packMenu.redeem.Selectable then table.insert(chain,self.packMenu.redeem) end
     else
         if self.previous.Selectable then table.insert(chain,self.previous) end
         if self.forward.Selectable then table.insert(chain,self.forward) end
         if self.claim.Selectable then table.insert(chain,self.claim) end
+        table.insert(chain,self.packLink)
     end
     table.insert(chain,self.close)
     for i,button in chain do
@@ -275,6 +320,21 @@ function Menu:navigation()
         button.NextSelectionLeft=button.NextSelectionUp
         button.NextSelectionRight=button.NextSelectionDown
     end
+end
+
+function Menu:redeemPack()
+    if self.packBusy or not self.packMenu.redeem.Active then return end
+    local index=self.selected
+    self.packBusy=true; self.packMessage=nil; self:refresh()
+    local ok,result=pcall(function()
+        return shared:WaitForChild("InventoryRequest"):InvokeServer("redeemPrestige",Packs.list[index].key)
+    end)
+    self.packBusy=false
+    if self.opened and self.tab==4 and self.selected==index then
+        if not ok or type(result)~="table" then self.packMessage="Redemption unavailable. Try again."
+        elseif not result.ok then self.packMessage=result.message end
+    end
+    self:refresh()
 end
 
 function Menu:activatePrestige()
@@ -299,7 +359,7 @@ function Menu:setOpen(open)
     if (self.opened==true)==open then return end
     if open and self.beforeOpen and self.beforeOpen()==false then return end
     if self.clear then self.clear() end
-    self.opened=open; self.armed=false; self.message=nil
+    self.opened=open; self.armed=false; self.message=nil; self.packMessage=nil
     self.overlay.Visible=open
     self.gui:SetAttribute("MenuOpen",open)
     if not self.controls then

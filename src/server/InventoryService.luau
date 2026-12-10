@@ -4,6 +4,7 @@ local Http=game:GetService("HttpService")
 local shared=game.ReplicatedStorage.NOVA
 local Model=require(shared.Inventory)
 local Catalog=require(shared.InventoryCatalog)
+local PrestigePacks=require(shared.PrestigePacks)
 local Store=require(script.Parent.InventoryStore)
 local Stats=require(shared.Stats)
 local Quests=require(shared.Quests)
@@ -70,6 +71,11 @@ function Service:publish(player)
     player:SetAttribute("WinStreak",self:winStreak(player))
     if r.data then
         player:SetAttribute("ReducedEffects",r.data.reducedEffects)
+        local redeemed=0
+        for index,pack in PrestigePacks.list do
+            if PrestigePacks.owned(r.data.owned,pack) then redeemed+=2^(index-1) end
+        end
+        player:SetAttribute("RedeemedPrestigePacks",redeemed)
         for category,id in r.data.equipped do player:SetAttribute("Cosmetic_"..category,id) end
     end
     self.changed:FireClient(player,self:snapshot(player))
@@ -268,7 +274,15 @@ function Service:request(player,action,id,key)
     local ok,result=self:mutate(player,function(data)
         if action=="ackRetirements" then return Model.ackRetirements(data,id) end
         if self.canUse and not self.canUse(player) then return false,"Return to the lobby to manage your inventory." end
-        if action=="claimQuest" then return Model.claimQuest(data,id,os.time())
+        if action=="redeemPrestige" then
+            local rank=self.savedPrestige and self.savedPrestige(player)
+            if not rank then return false,"Waiting for progression to load." end
+            local pack=PrestigePacks.byKey[id]
+            if pack and not PrestigePacks.reached(rank,pack) and self.currentPrestige and PrestigePacks.reached(self.currentPrestige(player),pack) then
+                return false,"Your rank is saving. Try again shortly."
+            end
+            return Model.redeemPrestige(data,id,rank)
+        elseif action=="claimQuest" then return Model.claimQuest(data,id,os.time())
         elseif action=="claimQuestSet" then return Model.claimQuestSet(data,id,os.time())
         elseif action=="ackQuests" and id=="auto" then return Quests.ack(data.quests)
         elseif action=="checkIn" then return Model.checkIn(data,id,os.time())

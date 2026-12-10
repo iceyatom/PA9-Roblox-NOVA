@@ -370,7 +370,7 @@ function Menu:refresh()
     for _,card in self.cards do card:Destroy() end; self.cards={}
     local items={}
     if data then for _,item in Catalog.items do
-        if item.category==category and (item.setId or (item.visual=="prism_veil" or item.visual=="dragonforge" or item.visual=="riftglass" or item.visual=="cipher" or item.visual=="supernova" or item.visual=="starfade" or item.visual=="armory") or item.id=="crate_season1" or (self.pendingOpen and self.pendingOpen.id==item.id) or Model.owns(data,item.id))
+        if item.category==category and (item.setId or (item.visual=="prism_veil" or item.visual=="dragonforge" or item.visual=="riftglass" or item.visual=="cipher" or item.visual=="supernova" or item.visual=="starfade" or item.visual=="armory" or item.prestigePack) or item.id=="crate_season1" or (self.pendingOpen and self.pendingOpen.id==item.id) or Model.owns(data,item.id))
             and (self.ownership==0 or Model.owns(data,item.id)==(self.ownership==1))
             and (self.rarity==0 or item.rarity==Catalog.rarities[self.rarity])
             and (not self.onlyFavorites or data.favorites[item.id])
@@ -411,13 +411,13 @@ function Menu:refresh()
             icon.ImageTransparency=.25
             if icon:GetAttribute("SolidSkin") then icon.BackgroundTransparency=.25 end
         end
-        local accent=W.box(card,"Rarity",10,137,cw-20,3,owned and W.rgb(Catalog.rarityColors[item.rarity]) or C.muted); Style.round(accent,2)
+        local accent=W.box(card,"Rarity",10,137,cw-20,3,(owned or item.prestigePack) and W.rgb(Catalog.rarityColors[item.rarity]) or C.muted); Style.round(accent,2)
         W.text(card,"Name",10,87,cw-20,25,item.name,self.compact and 17 or 18,owned and C.white or C.muted,Enum.Font.GothamBold)
         local badge=category=="crates" and ("×%d"):format(data.owned[item.id] or 0)
             or data.equipped[category]==item.id and "EQUIPPED" or item.default and "DEFAULT" or Model.owns(data,item.id) and "OWNED" or "LOCKED"
         W.text(card,"State",92,17,cw-98,22,badge,cw<170 and 11 or 12,owned and C.mint or C.muted,Enum.Font.GothamBold)
         if data.favorites[item.id] then W.text(card,"Favorite",cw-39,47,30,24,"★",22,W.rgb("ffc857")) end
-        W.text(card,"RarityLabel",10,114,cw-20,20,item.rarity,14,owned and W.rgb(Catalog.rarityColors[item.rarity]) or C.muted,Enum.Font.Gotham)
+        W.text(card,"RarityLabel",10,114,cw-20,20,item.rarity,14,(owned or item.prestigePack) and W.rgb(Catalog.rarityColors[item.rarity]) or C.muted,Enum.Font.Gotham)
         card.Activated:Connect(function()
             self.selected=item.id; self:refresh()
             if self.compact then self.overlay.CanvasPosition=Vector2.new(0,(self.detailsY-12)*self.fit.Scale) end

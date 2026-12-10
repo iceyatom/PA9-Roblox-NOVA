@@ -4,8 +4,9 @@ Catalog.categories={
     {id="skins",name="Skins"},{id="bullets",name="Bullet Skins"},{id="tracers",name="Tracers"},
     {id="backgrounds",name="Backgrounds"},{id="sounds",name="Sound Effects"},{id="crates",name="Crates"},
 }
-Catalog.rarities={"Common","Uncommon","Rare","Epic","Legendary","Cosmic"}
-Catalog.rarityColors={Chest="59e0aa",Uncommon="49c976",Cosmic="f05252",Common="9ca8bc",Rare="527eff",Epic="b56dff",Legendary="ffc857"}
+local PrestigePacks=require(script.Parent.PrestigePacks)
+Catalog.rarities={"Common","Uncommon","Rare","Epic","Legendary","Cosmic",PrestigePacks.rarity}
+Catalog.rarityColors={[PrestigePacks.rarity]=PrestigePacks.rarityColor,Chest="59e0aa",Uncommon="49c976",Cosmic="f05252",Common="9ca8bc",Rare="527eff",Epic="b56dff",Legendary="ffc857"}
 Catalog.duplicateValues={Uncommon=10,Cosmic=500,Common=10,Rare=25,Epic=60,Legendary=150,Chest=60}
 Catalog.items={}; Catalog.byId={}; Catalog.defaults={}
 local function add(id,category,name,rarity,color,default,extra)
@@ -97,10 +98,13 @@ for _,kind in {"xp","crate"} do
         table.insert(Catalog.tokens,id)
     end
 end
+for _,pack in PrestigePacks.list do
+    for _,item in pack.items do add(item.id,item.category,item.name,item.rarity,item.color,false,item) end
+end
 local Season=require(script.Parent.SeasonOne)
 Catalog.rewardCrateId=Season.id;Catalog.crateAliases=Season.aliases
 local allRewards={}
-for _,item in Catalog.items do if not item.default and item.category~="crates" then table.insert(allRewards,{id=item.id,weight=1}) end end
+for _,item in Catalog.items do if not item.default and not item.prestigePack and item.category~="crates" then table.insert(allRewards,{id=item.id,weight=1}) end end
 allRewards=EditorModel.rarityRewards(allRewards,Catalog.byId,Season.rarityChances)
 add(Season.id,"crates",Season.name,"Chest","59e0aa",false,{rewards=allRewards,image=Season.icon,rarityChances=Season.rarityChances,
     description="Contains one cosmetic or stored boost token. Rarity chances split equally among items in that rarity. Duplicates pay Shards."})

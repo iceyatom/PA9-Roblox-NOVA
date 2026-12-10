@@ -6,7 +6,16 @@ local Daily=require(script.Parent.DailyRewards)
 local Stats=require(script.Parent.Stats)
 local Quests=require(script.Parent.Quests)
 local SeasonOne=require(script.Parent.SeasonOne)
+local PrestigePacks=require(script.Parent.PrestigePacks)
 local Inventory={}
+function Inventory.redeemPrestige(data,key,progression)
+    local pack=PrestigePacks.byKey[key]
+    if not pack then return false,"Unknown prestige pack." end
+    if not PrestigePacks.reached(progression,pack) then return false,"Reach this prestige to redeem its pack." end
+    if PrestigePacks.owned(data.owned,pack) then return true,nil,true end
+    for _,item in pack.items do data.owned[item.id]=1 end
+    return true
+end
 local GrantStackLimit=1000000
 local function integer(n,max) return type(n)=="number" and n==n and n>=0 and n<=max and n%1==0 end
 function Inventory.new()

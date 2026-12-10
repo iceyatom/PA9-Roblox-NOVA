@@ -173,7 +173,7 @@ function Arena:update(snap,time)
             core.Name="Core";core.AnchorPoint=Vector2.new(.5,.5);core.Position=UDim2.fromScale(.5,.5)
             core.Size=UDim2.fromOffset(diameter,diameter); core.BackgroundColor3=Preview.color(bullet)
             core.BorderSizePixel=0; core.ZIndex=5
-            if bullet.setId or (bullet.visual=="prism_veil" or bullet.visual=="dragonforge" or bullet.visual=="riftglass" or bullet.visual=="cipher" or bullet.visual=="supernova" or bullet.visual=="starfade" or bullet.visual=="armory") then
+            if Batch.hasArt(bullet) then
                 Batch.apply(core,bullet,"bullets")
                 if bullet.setId then
                     core.ImageRectOffset+=Vector2.new(35,35); core.ImageRectSize=Vector2.new(186,186)
@@ -245,7 +245,7 @@ function Arena:draw(time,dt)
             local animated=mode~="line"
             shot.tail.Visible=length>0 and active<=(simple and 64 or 128)
             shot.tail.Position=UDim2.fromOffset(mid.X*self.unit,mid.Y*self.unit)
-            shot.tail.Size=UDim2.fromOffset(length*self.unit,animated and 3*cfg.BulletRadius*self.unit or 3)
+            shot.tail.Size=UDim2.fromOffset(length*self.unit,animated and (shot.tracer.prestigePack and 4.8 or 3)*cfg.BulletRadius*self.unit or 3)
             shot.tail:SetAttribute("ReducedPrism",reducedEffects)
             shot.tail:SetAttribute("CompactPrism",simple)
             shot.tail:SetAttribute("TracerMode",mode)

@@ -1,4 +1,33 @@
 return function(t)
+    t.test("Prestige pack redemptions use reached rank and persist exactly four pieces",function()
+        local shared=game.ReplicatedStorage.NOVA
+        local Packs=require(shared.PrestigePacks)
+        local Inventory=require(shared.Inventory)
+        local Catalog=require(shared.InventoryCatalog)
+        local assets=require(shared.PrestigeAssets)
+        local data=Inventory.new()
+        assert(#Packs.list==12)
+        for i,pack in Packs.list do
+            local before=i>1 and {prestige=i-2,master=false} or nil
+            assert(not Inventory.redeemPrestige(data,pack.key,before))
+            local reached={prestige=math.min(i-1,10),master=i==12}
+            assert(Inventory.redeemPrestige(data,pack.key,reached))
+            assert(assets[pack.key]:match("^rbxassetid://%d+$") and #pack.items==4)
+            local categories={}
+            for _,item in pack.items do
+                assert(not categories[item.category] and Catalog.byId[item.id].rarity=="Prestige")
+                assert(data.owned[item.id]==1)
+                categories[item.category]=true
+            end
+            data=assert(Inventory.validate(data))
+            assert(Packs.owned(data.owned,pack))
+            local ok,_,replay=Inventory.redeemPrestige(data,pack.key,reached)
+            assert(ok and replay)
+        end
+        assert(data.shards==0 and not Inventory.redeemPrestige(data,"unknown",{prestige=10,master=true}))
+        local edits={version=1,items={},crates={crate_season1={{id=Packs.list[1].items[1].id,weight=100}}}}
+        assert(not require(shared.InventoryEditorModel).validate(edits,Catalog.editorBase))
+    end)
     local I=require(game.ReplicatedStorage.NOVA.Inventory)
     local Catalog=require(game.ReplicatedStorage.NOVA.InventoryCatalog)
     t.test("crate contents sort by descending rarity then collection before chance",function()

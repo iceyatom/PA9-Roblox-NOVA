@@ -97,11 +97,11 @@ local function name(item) return (edits.items[item.id] or {}).name or item.name 
 local function rarity(item) return (edits.items[item.id] or {}).rarity or item.rarity end
 local function rarityColor(item) return Color3.fromHex((rarityColors or {})[rarity(item)] or "9ca8bc") end
 local function isDeleted(id) return (edits.items[id] or {}).deleted==true end
-local function deletable(item) return not item.default and item.id~="crate_season1" and not isDeleted(item.id) end
+local function deletable(item) return not item.default and not item.prestigePack and item.id~="crate_season1" and not isDeleted(item.id) end
 local function matches(item)
     local query=search.Text:lower()
     return item.category==base.categories[S.filter].id and (S.showDeleted or not isDeleted(item.id))
-        and (S.rarity==0 or rarity(item)==(S.rarity==7 and "Chest" or base.rarities[S.rarity]))
+        and (S.rarity==0 or rarity(item)==(S.rarity==#base.rarities+1 and "Chest" or base.rarities[S.rarity]))
         and (name(item):lower():find(query,1,true)~=nil or item.id:lower():find(query,1,true)~=nil)
 end
 local activeSoundPreview
@@ -163,7 +163,10 @@ end
 local function itemEdit(id) edits.items[id]=edits.items[id] or {}; return edits.items[id] end
 local function cycleRarity(item)
     if isDeleted(item.id) then status("Restore this item before changing its rarity.",true);return end
+    if item.prestigePack then status("Prestige rarity is reserved for rank rewards.",true);return end
     local options=table.clone(base.rarities)
+    local prestige=table.find(options,"Prestige")
+    if prestige then table.remove(options,prestige) end
     if item.category=="crates" then table.insert(options,"Chest") end
     local index=table.find(options,rarity(item)) or 0
     push();itemEdit(item.id).rarity=options[index%#options+1]
@@ -235,7 +238,7 @@ renderCollections=function()
         local tier=S.rarity==0
         for _,item in group.items do
             found=found or (name(item).." "..item.id):lower():find(query,1,true)~=nil
-            tier=tier or rarity(item)==(S.rarity==7 and "Chest" or base.rarities[S.rarity])
+            tier=tier or rarity(item)==(S.rarity==#base.rarities+1 and "Chest" or base.rarities[S.rarity])
         end
         if found and tier then
             count+=1
@@ -454,6 +457,7 @@ renderDetail=function()
         end)
         add(label(detail,"TierHelp","Rarity % splits that chance among included items; 0 excludes that tier. Other tiers keep their chances. Total must reach 100%.",76))
         for _,tier in base.rarities do
+            if tier=="Prestige" then continue end
             local row=add(make("Frame",{Name=tier.."Odds",Size=UDim2.new(1,0,0,40),BackgroundTransparency=1},detail))
             local text=label(row,"Tier",tier.." total"); text.Size=UDim2.new(1,-124,1,0)
             local box=field(row,"Percent",("%.8g"):format(tiers[tier] or 0)); box.Position=UDim2.new(1,-124,0,0); box.Size=UDim2.fromOffset(98,40)
@@ -482,7 +486,7 @@ renderDetail=function()
                 return name(a)<name(b)
             end)
             for _,candidate in candidates do
-                if candidate.category~="crates" and not candidate.default and not isDeleted(candidate.id)
+                if candidate.category~="crates" and not candidate.default and not candidate.prestigePack and not isDeleted(candidate.id)
                     and (name(candidate).." "..candidate.id.." "..rarity(candidate)):lower():find(query,1,true) then
                     index+=1
                     if candidate.category~=previousType then
@@ -514,7 +518,7 @@ renderDetail=function()
         end
         poolSearch:GetPropertyChangedSignal("Text"):Connect(function() S.poolQuery=poolSearch.Text; drawPool() end); drawPool()
     end
-    if item.default or item.id=="crate_season1" then
+    if item.default or item.prestigePack or item.id=="crate_season1" then
         add(label(detail,"Protected","This item is required by the game and cannot be deleted.",56))
     else
         local remove=add(button(detail,"Delete","Delete item")); remove.TextColor3=C.red
@@ -591,8 +595,8 @@ search:GetPropertyChangedSignal("Text"):Connect(renderList)
 deleted.Activated:Connect(function() S.showDeleted=not S.showDeleted; deleted.Text="Show deleted: "..(S.showDeleted and "on" or "off"); renderList();if S.collections then renderDetail() end end)
 rarityFilter.Activated:Connect(function()
     if not base then return end
-    S.rarity=(S.rarity+1)%8; S.armed=nil; list.CanvasPosition=Vector2.zero
-    rarityFilter.Text="Rarity: "..(S.rarity==0 and "All" or S.rarity==7 and "Chest" or base.rarities[S.rarity]).."   ›"
+    S.rarity=(S.rarity+1)%(#base.rarities+2); S.armed=nil; list.CanvasPosition=Vector2.zero
+    rarityFilter.Text="Rarity: "..(S.rarity==0 and "All" or S.rarity==#base.rarities+1 and "Chest" or base.rarities[S.rarity]).."   ›"
     renderList()
 end)
 multiSelect.Activated:Connect(function()

@@ -109,7 +109,7 @@ function Service:load(player)
     for attempt=1,3 do
         local profile=self.storage and self.storage:load(player.UserId) or nil
         if not self.storage then profile={data=P.new(),expires=math.huge} end
-        if profile then r.data=profile.data; r.expires=profile.expires; break end
+        if profile then r.data=profile.data; r.savedRank=table.clone(profile.data); r.expires=profile.expires; break end
         if r.leaving then break end
         if attempt<3 then task.wait(attempt*2) end
     end
@@ -126,8 +126,14 @@ function Service:save(player,release)
     local version=r.version
     local ok
     for attempt=1,3 do
-        ok=self.storage:save(player.UserId,r,release)
-        if ok then break end
+        local candidate=table.clone(r.data)
+        local profile={data=candidate,expires=r.expires}
+        ok=self.storage:save(player.UserId,profile,release)
+        if ok then
+            r.savedRank=candidate
+            r.expires=profile.expires
+            break
+        end
         if attempt<3 then task.wait(attempt*2) end
     end
     r.saving=false
@@ -164,6 +170,12 @@ function Service:grant(player,amount,label)
     player:SetAttribute("ProgressionStatus",self.storage and "Saving progression…" or "Studio preview / session progression")
     self:publish(player)
     return true
+end
+
+function Service:savedRank(player)
+    if not self:ready(player) then return nil end
+    local r=self.records[player]
+    return self.storage and r.savedRank or r.data
 end
 
 function Service:view(player)
