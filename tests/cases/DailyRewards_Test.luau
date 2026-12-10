@@ -2,6 +2,7 @@ return function(t)
     local shared=game.ReplicatedStorage.NOVA
     local Daily=require(shared.DailyRewards)
     local I=require(shared.Inventory)
+    local Catalog=require(shared.InventoryCatalog)
     local Store=require(game.ServerScriptService.NOVA.InventoryStore)
     local midnight=20000*86400
     local function claim(data,now) return I.checkIn(data,"daily:"..(data.daily.sequence+1),now) end
@@ -52,7 +53,12 @@ return function(t)
             local ok,reward=claim(data,midnight+(day-1)*86400+1)
             assert(ok and reward.day==day);data=assert(I.validate(data))
         end
-        assert(data.daily.day==32 and data.daily.packEarned and not data.daily.packDelivered)
+        assert(data.daily.day==32 and data.daily.packEarned and data.daily.packDelivered)
+        assert(#Daily.PackItems==4)
+        for _,id in Daily.PackItems do
+            assert(data.owned[id]==1 and Catalog.byId[id].dailyExclusive)
+            for _,reward in Catalog.byId[Catalog.rewardCrateId].rewards do assert(reward.id~=id) end
+        end
         assert(data.owned.crate_season1==77)
         assert(data.owned.token_xp_15==2 and data.owned.token_xp_30==2 and data.owned.token_xp_60==6)
         assert(data.owned.token_crate_15==3 and data.owned.token_crate_30==3 and data.owned.token_crate_60==9)
@@ -81,16 +87,18 @@ return function(t)
         assert(not claim(data,midnight+86400) and data.daily.day==1 and data.owned.token_xp_15==1000000)
     end)
     t.test("day 30 pack entitlement survives reset and delivers all cosmetics once on release",function()
-        local data=I.new()
-        for day=1,30 do assert(claim(data,midnight+(day-1)*86400)) end
-        assert(claim(data,midnight+40*86400))
         local previous=Daily.PackItems
         local ok,message=pcall(function()
-            Daily.PackItems={"skin_mint","missing_daily_pack_item"}
-            local held=assert(I.validate(data));assert(not held.daily.packDelivered and not held.owned.skin_mint)
-            Daily.PackItems={"skin_mint"}
-            local delivered=assert(I.validate(held));assert(delivered.daily.packDelivered and delivered.owned.skin_mint==1)
-            assert(I.validate(delivered).owned.skin_mint==1)
+            Daily.PackItems={}
+            local data=I.new()
+            for day=1,30 do assert(claim(data,midnight+(day-1)*86400)) end
+            assert(claim(data,midnight+40*86400))
+            Daily.PackItems={previous[1],"missing_daily_pack_item"}
+            local held=assert(I.validate(data));assert(not held.daily.packDelivered and not held.owned[previous[1]])
+            Daily.PackItems=previous
+            local delivered=assert(I.validate(held));assert(delivered.daily.packDelivered)
+            local loaded=assert(I.validate(delivered))
+            for _,id in previous do assert(delivered.owned[id]==1 and loaded.owned[id]==1) end
         end)
         Daily.PackItems=previous;assert(ok,message)
     end)

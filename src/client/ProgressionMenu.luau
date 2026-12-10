@@ -196,7 +196,7 @@ function Menu:refresh()
     local ready=d~=nil and player:GetAttribute("ProgressionReady")==true
     RankIcon.set(self.currentIcon,d)
     self.currentTitle.Text=d and Info.title(Info.current(d)) or "Loading rank…"
-    self.currentLevel.Text=d and ("Level %d / %d"):format(d.level,P.cap(d)) or ""
+    self.currentLevel.Text=d and ("Level %d of %d"):format(d.level,P.cap(d)) or ""
     local entry=Catalog.get(d)
     self.currentItem.Text=entry and entry.name or ""
     self.journey.Text=not d and "Your progression is loading."
@@ -206,8 +206,8 @@ function Menu:refresh()
     local capped=d and d.level==P.cap(d)
     self.xpFill.Size=UDim2.fromScale(d and (capped and 1 or d.xp/P.cost(d.level)) or 0,1)
     self.xpFill.BackgroundColor3=d and d.master and C.mint or C.purple
-    self.xpText.Text=not d and "" or capped and (d.master and "MAX LEVEL / 1,000" or "LEVEL 55 / PRESTIGE AVAILABLE")
-        or ("%d / %d XP → Level %d"):format(d.xp,P.cost(d.level),d.level+1)
+    self.xpText.Text=not d and "" or capped and (d.master and "MAX LEVEL 1,000" or "PRESTIGE AVAILABLE")
+        or ("%d of %d XP to level %d"):format(d.xp,P.cost(d.level),d.level+1)
     self.lifetime.Text=d and ("%d"):format(d.totalXP) or "—"
     self.nextRank.Text=d and (Info.next(d) and "Next: "..Info.title(Info.next(d)) or "Every prestige unlocked") or ""
     for i,card in self.cards do
@@ -235,7 +235,7 @@ function Menu:refresh()
     self.requirementFill.Size=UDim2.fromScale(Info.fraction(d,index),1)
     self.requirementFill.BackgroundColor3=met and C.mint or C.purple
     self.requirementProgress.Text=met and "Requirement completed"
-        or d and index==Info.next(d) and ("Level %d / %d"):format(d.level,P.PrestigeLevel)
+        or d and index==Info.next(d) and ("Level %d of %d"):format(d.level,P.PrestigeLevel)
         or "Complete the previous prestige first."
     local nextIndex=Info.next(d)
     local eligible=Info.canClaim(d,index) and ready

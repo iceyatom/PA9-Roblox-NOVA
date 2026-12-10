@@ -40,7 +40,7 @@ function Reveal:actions(root,item,detail,width,y,height,visible)
             if self.generation~=generation or not self.active then return end
             equip.Text=ok and (item.tokenKind and "Activated" or "Equipped") or "Retry"
             equip.Active=not ok; equip.Selectable=not ok
-            detail.Text=ok and rewardDetail or ((itemTypes[item.category] or "Item").."  /  "..(message or "Please try again."))
+            detail.Text=ok and rewardDetail or (message or "Please try again.")
         end)
     end)
     done:GetPropertyChangedSignal("Position"):Connect(function() equip.Position=UDim2.fromOffset(24,done.Position.Y.Offset) end)
@@ -77,7 +77,7 @@ function Reveal:show(receipt)
     end
     Gui.SelectedObject=nil
     local item=Catalog.byId[receipt.itemId]; local crate=Catalog.byId[receipt.crateId]
-    local identity=(itemTypes[item.category] or "Item").."  /  "..item.rarity
+    local identity=item.rarity.." "..(itemTypes[item.category] or "Item"):lower()
     local width=self.panel.Size.X.Offset
     local screen=self.panel:FindFirstAncestorWhichIsA("ScreenGui")
     local short=not UIS.TouchEnabled and screen and screen.AbsoluteSize.Y<560
@@ -94,7 +94,7 @@ function Reveal:show(receipt)
         local y=center+26
         local title=W.text(root,"Result",16,y,width-32,34,item.name,24,C.white,Enum.Font.GothamBold)
         title.TextXAlignment=Enum.TextXAlignment.Center
-        local detail=W.text(root,"Detail",12,y+38,width-24,44,identity.."  /  "..(receipt.duplicate and ("+"..receipt.shards.." Shards") or "Added to inventory"),16,W.rgb(Catalog.rarityColors[item.rarity]))
+        local detail=W.text(root,"Detail",12,y+38,width-24,44,identity.."\n"..(receipt.duplicate and ("+"..receipt.shards.." Shards") or "Added to inventory"),16,W.rgb(Catalog.rarityColors[item.rarity]))
         detail.TextXAlignment=Enum.TextXAlignment.Center
         detail.TextWrapped=true;detail.TextTruncate=Enum.TextTruncate.None
         local done=self:actions(root,item,detail,width,y+96,42,true)
@@ -157,7 +157,7 @@ function Reveal:show(receipt)
         result.Text=item.name; result.TextColor3=W.rgb(Catalog.rarityColors[item.rarity])
         result.Position=UDim2.fromOffset(24,short and height-122 or 478); result.ZIndex=48
         if short then result.TextSize=24 end
-        detail.Text=identity.."  /  "..(receipt.duplicate and ("Duplicate converted into +%d Shards"):format(receipt.shards) or "Added to your inventory")
+        detail.Text=identity.."\n"..(receipt.duplicate and ("Duplicate converted into +%d Shards"):format(receipt.shards) or "Added to your inventory")
         detail.Position=UDim2.fromOffset(24,short and height-83 or 530); detail.ZIndex=48
         if short then detail.TextSize=14 end
         done.Position=UDim2.fromOffset(done.Position.X.Offset,short and height-40 or 590); done.Size=UDim2.fromOffset(done.Size.X.Offset,short and 36 or 44)

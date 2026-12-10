@@ -173,7 +173,7 @@ function Arena:update(snap,time)
             core.Name="Core";core.AnchorPoint=Vector2.new(.5,.5);core.Position=UDim2.fromScale(.5,.5)
             core.Size=UDim2.fromOffset(diameter,diameter); core.BackgroundColor3=Preview.color(bullet)
             core.BorderSizePixel=0; core.ZIndex=5
-            if bullet.setId or (bullet.visual=="prism_veil" or bullet.visual=="dragonforge" or bullet.visual=="riftglass" or bullet.visual=="cipher" or bullet.visual=="supernova" or bullet.visual=="starfade" or bullet.visual=="armory") then
+            if Batch.hasOverlay(bullet) then
                 Batch.apply(core,bullet,"bullets")
                 if bullet.setId then
                     core.ImageRectOffset+=Vector2.new(35,35); core.ImageRectSize=Vector2.new(186,186)

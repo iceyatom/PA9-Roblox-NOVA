@@ -127,17 +127,17 @@ return function(t)
         rows=M.rarityRewards(rewards,items,chances,edits)
         assert(#rows==2 and rows[1].weight==50 and rows[2].weight==50)
     end)
-    t.test("Season 1 pool covers active items with equal probabilities within rarities",function()
+    t.test("Season 1 pool covers crate-eligible items with equal probabilities within rarities",function()
         local crate=C.byId.crate_season1
         local seen,total,within={},0,{}
         for _,reward in crate.rewards do
             local item=C.byId[reward.id]
-            assert(item and not item.default and item.category~="crates" and not seen[item.id])
+            assert(item and not item.default and not item.dailyExclusive and item.category~="crates" and not seen[item.id])
             if within[item.rarity] then assert(math.abs(reward.weight-within[item.rarity])<1e-9) end
             within[item.rarity]=reward.weight
             seen[item.id]=true;total+=reward.weight
         end
-        for _,item in C.items do if not item.default and item.category~="crates" then assert(seen[item.id],item.id) end end
+        for _,item in C.items do if not item.default and not item.dailyExclusive and item.category~="crates" then assert(seen[item.id],item.id) end end
         assert(math.abs(total-100)<.000001)
     end)
 end

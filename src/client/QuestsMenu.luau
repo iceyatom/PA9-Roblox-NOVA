@@ -308,14 +308,14 @@ function Menu:refresh()
         end
         local side=narrow and inner-32 or 250
         local main=narrow and inner-32 or inner-side-48
-        local heading=row.kind=="career" and ("%s  ·  Tier %d / %d"):format(row.title,row.tier,row.tiers) or row.title
+        local heading=row.kind=="career" and ("%s  ·  Tier %d of %d"):format(row.title,row.tier,row.tiers) or row.title
         local title=label(card,"Title",heading,narrow and 22 or 24,row.claimed and C.muted or C.white);rect(title,16,mobile and 3 or 10,main,mobile and 28 or 30)
         title.TextWrapped=false;title.TextTruncate=Enum.TextTruncate.AtEnd
         local detail=label(card,"Detail",row.text,18,C.muted);rect(detail,16,mobile and 30 or 42,main,mobile and 22 or 24)
         local track=W.box(card,"Track",16,mobile and 60 or 76,main-110,12,C.line);Style.round(track,6);track.ZIndex=6
         local fill=W.box(track,"Fill",0,0,0,12,row.complete and C.mint or C.purple);Style.round(fill,6);fill.ZIndex=7
         fill.Size=UDim2.new(math.clamp(row.progress/row.goal,0,1),0,1,0);fill.Visible=row.progress>0
-        local amount=label(card,"Progress",("%s / %s"):format(Quests.commas(row.progress),Quests.commas(row.goal)),18,row.complete and C.mint or C.white)
+        local amount=label(card,"Progress",("%s of %s"):format(Quests.commas(row.progress),Quests.commas(row.goal)),18,row.complete and C.mint or C.white)
         rect(amount,main-84,mobile and 52 or 68,100,28);amount.TextXAlignment=Enum.TextXAlignment.Right
         local sideX,sideY=narrow and 16 or inner-side-16,narrow and 104 or mobile and 3 or 8
         local rewardText=row.kind=="career" and row.claimed and "" or table.concat(rewardLines(row),"\n")

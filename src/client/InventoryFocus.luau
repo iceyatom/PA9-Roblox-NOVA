@@ -31,10 +31,12 @@ function Focus:show(item,equipped,owned)
     local name=W.text(panel,"Name",24,20,536,40,item.name,28,W.colors.white,Enum.Font.GothamBold)
     name.TextScaled=true
     local limit=Instance.new("UITextSizeConstraint"); limit.MaxTextSize=28; limit.MinTextSize=14; limit.Parent=name
-    W.text(panel,"Ownership",24,65,620,24,(owned and "Unlocked" or "Locked").."  /  "..item.rarity..(item.setName and "  /  "..item.setName or ""),16,W.colors.muted)
+    local details=W.text(panel,"Ownership",24,62,620,62,(owned and "Unlocked" or "Locked").."\n"..item.rarity..(item.setName and "\n"..item.setName or ""),16,W.colors.muted)
+    details.TextYAlignment=Enum.TextYAlignment.Top
+    details.TextTruncate=Enum.TextTruncate.None
     local trailPreview=item.category=="tracers"
-    if not trailPreview then Preview.icon(panel,item,24,110,224) end
-    local context=W.box(panel,"Context",trailPreview and 24 or 264,110,trailPreview and 632 or 392,224,W.colors.ink)
+    if not trailPreview then Preview.icon(panel,item,24,128,224) end
+    local context=W.box(panel,"Context",trailPreview and 24 or 264,128,trailPreview and 632 or 392,224,W.colors.ink)
     context.ClipsDescendants=true
     Style.round(context,10)
     Preview.draw(context,item,equipped,true)
@@ -51,7 +53,7 @@ function Focus:show(item,equipped,owned)
         if Batch.reduced() then return end
         local tracer=context:FindFirstChild("TracerPreview")
         local art=tracer and tracer:FindFirstChild("BatchArt")
-        if art and item.category=="tracers" then Batch.apply(art,item,"wakes",math.floor(os.clock()*18)%item.frames) end
+        if art and item.category=="tracers" and Batch.tracerMode(item)=="sprite" then Batch.apply(art,item,"wakes",math.floor(os.clock()*18)%item.frames) end
     end)
 end
 return Focus

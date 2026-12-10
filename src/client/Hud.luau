@@ -39,10 +39,11 @@ function Hud.new(playerGui)
     resize()
     local stage=W.box(origin,"Stage",-720,-405,1440,810,C.ink)
     self.stage=stage
-    self.mapCode=W.text(stage,"ArenaNumber",283,16,175,22,"MAP   /   01",15,C.purple)
+    self.mapCode=W.text(stage,"ArenaNumber",283,16,175,22,"MAP 01",15,C.purple)
     self.mapTitle=W.text(stage,"ArenaTitle",283,34,420,34,"Split Circuit",31,C.white,heavy)
-    self.phaseLabel=W.text(stage,"Phase",865,32,292,30,"CONNECTING",17,C.muted)
+    self.phaseLabel=W.text(stage,"Phase",865,15,292,52,"CONNECTING",17,C.muted)
     self.phaseLabel.TextXAlignment=Enum.TextXAlignment.Right
+    self.phaseLabel.TextTruncate=Enum.TextTruncate.None
     -- Left rail: identity and player seats.
     local x=35
     local mobile=UIS.TouchEnabled
@@ -89,7 +90,7 @@ function Hud.new(playerGui)
     end
     local versus=W.text(session,"Separator",95,27,18,32,"–",22,C.muted,bold)
     versus.TextXAlignment=Enum.TextXAlignment.Center
-    self.sessionMatch=W.text(session,"MatchCount",0,85,220,22,"MATCH 1 / 11",15,C.white,bold)
+    self.sessionMatch=W.text(session,"MatchCount",0,85,220,22,"MATCH 1 OF 11",15,C.white,bold)
     self.sessionDraws=W.text(session,"Draws",0,110,220,18,"",12,C.muted)
     self.sessionReturn=W.text(session,"Return",0,135,220,22,"",14,C.mint,bold)
     session.Visible=false
@@ -228,8 +229,8 @@ function Hud:update(snap,seat)
         for i=1,2 do self.sessionWins[i].Text=tostring(session.wins[i]) end
         -- A limit of 0 means no limit (bot duels).
         self.sessionMatch.Text=complete and "SESSION COMPLETE" or session.limit==0 and ("MATCH %d"):format(session.game)
-            or ("MATCH %d / %d"):format(session.game,session.limit)
-        self.sessionDraws.Text=(session.limit==0 and "%d played%s" or "%d / "..session.limit.." played%s"):format(session.played,
+            or ("MATCH %d OF %d"):format(session.game,session.limit)
+        self.sessionDraws.Text=(session.limit==0 and "%d played%s" or "%d of "..session.limit.." played%s"):format(session.played,
             session.draws>0 and (" · %d %s"):format(session.draws,session.draws==1 and "draw" or "draws") or "")
         self.sessionReturn.Visible=complete==true
     end
@@ -238,8 +239,8 @@ function Hud:update(snap,seat)
     elseif phase~="Waiting" or not self.resultBanner.blocked then self.resultBanner:hide() end
     local blocked=self.resultBanner.blocked or phase=="Results" and not self.resultBanner:ready(resultKey)
     local status=({Waiting="1 OF 2",Selecting="MAP SHUFFLE",Countdown="COUNTDOWN",Playing="LIVE",Results="FINAL"})[phase]
-    self.phaseLabel.Text=snap.private and ("BOT PRACTICE / %s"):format(phase=="Waiting" and "SETUP" or status)
-        or ("LOBBY %02d / %s%s"):format(snap.lobby,status,snap.botDuel and " / IN QUEUE" or "")
+    self.phaseLabel.Text=snap.private and ("BOT PRACTICE\n%s"):format(phase=="Waiting" and "SETUP" or status)
+        or ("LOBBY %02d\n%s%s"):format(snap.lobby,status,snap.botDuel and " (QUEUED)" or "")
     local rival=snap.players[3-seat]
     -- Offered to a lone player, and after a bot duel to change difficulty.
     local pick=not blocked and not complete and (phase=="Waiting" or phase=="Results" and (rival.bot~=nil or not rival.uid))
@@ -252,7 +253,7 @@ function Hud:update(snap,seat)
             require(script.Parent.BatchOneVisuals).overlay(side.card,background,"card")
             side.backgroundId=background.id; side.gradient.Color=ColorSequence.new(W.rgb(background.color),C.ink)
         end
-        side.who.Text=("PLAYER 0%d%s"):format(i,i==seat and " / YOU" or "")
+        side.who.Text=i==seat and "YOU" or ("PLAYER 0%d"):format(i)
         WinStreak.set(side.streak,p.uid and p.winStreak)
         side.who.TextSize=side.streak.Visible and 12 or 16
         side.who.Size=UDim2.fromOffset(side.streak.Visible and 122 or 195,26)
@@ -261,7 +262,7 @@ function Hud:update(snap,seat)
         RankIcon.set(side.rankIcon,p.uid and not p.bot and p.progression or nil)
         side.rank.TextColor3=p.progression and p.progression.master and C.mint or C.muted
         Portrait.set(side.avatar,not p.bot and p.uid or nil)
-        side.hp.Text=p.uid and ("%02d / %02d HP"):format(p.hp,snap.maxHP) or "AWAITING PLAYER"
+        side.hp.Text=p.uid and ("%02d of %02d HP"):format(p.hp,snap.maxHP) or "AWAITING PLAYER"
         for j,cell in side.cells do cell.BackgroundColor3=p.uid and j/10 <= p.hp/snap.maxHP and side.color or C.line end
     end
     self.notice.Visible=phase~="Playing" and phase~="Selecting" and not blocked
@@ -329,11 +330,11 @@ function Hud:update(snap,seat)
         self.kicker.Text,self.note.Text="BOTH PLAYERS READY","Movement and fire unlock together."
         self:tick()
     elseif phase=="Results" then
-        self.kicker.Text=complete and ("SESSION COMPLETE / %d MATCHES"):format(session.limit) or "ROUND COMPLETE"
+        self.kicker.Text=complete and "SESSION COMPLETE" or "ROUND COMPLETE"
         self.title.Text=snap.winner==0 and "Draw" or snap.winner==seat and "Victory" or "Defeat"
         self.note.Text=snap.reason=="Disconnect" and "Your rival disconnected." or snap.winner==0 and "Both players landed the final hit." or "Ten hits. Duel complete."
         local reward=snap.players[seat].xpAward
-        if reward and reward>0 and not receipt then self.note.Text=("+%d XP / %s"):format(reward,snap.reason=="Disconnect" and "Rival disconnected" or snap.winner==seat and "Victory bonus" or "Duel completed") end
+        if reward and reward>0 and not receipt then self.note.Text=("+%d XP earned"):format(reward) end
         self.rematch.Text=not rival.uid and "Find new rival" or snap.players[seat].vote and "Waiting for rival…" or rival.vote and "Accept rematch" or "Rematch"
     end
 end

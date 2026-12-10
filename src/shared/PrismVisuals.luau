@@ -11,9 +11,11 @@ local Cipher=require(script.Parent.CipherVisuals)
 local Supernova=require(script.Parent.SupernovaVisuals)
 local Starfade=require(script.Parent.StarfadeVisuals)
 local Armory=require(script.Parent.ArmoryVisuals)
+local EventHorizon=require(script.Parent.EventHorizonVisuals)
 local V={}
 local preloaded={}
 function V.preload(item)
+    EventHorizon.preload(item)
     Armory.preload(item)
     Starfade.preload(item)
     Supernova.preload(item)
@@ -140,6 +142,7 @@ local function start()
     end)
 end
 function V.clear(root)
+    EventHorizon.clear(root)
     Armory.clear(root)
     Starfade.clear(root)
     Supernova.clear(root)
@@ -156,6 +159,11 @@ function V.clear(root)
     root:SetAttribute("PrismVeil",nil)
 end
 function V.apply(root,item,kind)
+    if type(item)=="table" and item.visual=="event_horizon" then
+        if root:GetAttribute("EventHorizon")~=item.id then V.clear(root) end
+        return EventHorizon.apply(root,item)
+    end
+    EventHorizon.clear(root)
     if type(item)=="table" and item.visual=="armory" then
         if root:GetAttribute("PrismVeil") or root:GetAttribute("Dragonforge") or root:GetAttribute("Riftglass") or root:GetAttribute("Cipher") or root:GetAttribute("Supernova") or root:GetAttribute("Starfade") then V.clear(root) end
         return Armory.apply(root,item)

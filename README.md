@@ -106,9 +106,9 @@ The lobby's **Daily check-in** button shows a green badge when a reward is ready
 | 15–21 | 4 crates | 1 × 60-minute token | 1 / 2 × 60-minute tokens |
 | 22–28 | 8 crates; day 28 gives 10 | 2 × 60-minute tokens | 2 / 4 × 60-minute tokens |
 
-Day 29 gives **10 crates**. Day 30 earns the **coming exclusive skin pack**. Day 31 and every following consecutive day give **10 crates**. A missed day still resets the streak after day 30. Tokens enter inventory and can be activated from **Class setup**; claiming does not start their timer.
+Day 29 gives **10 crates**. Day 30 earns the **Event Horizon** cosmetic pack. Day 31 and every following consecutive day give **10 crates**. A missed day still resets the streak after day 30. Tokens enter inventory and can be activated from **Class setup**; claiming does not start their timer.
 
-`src/shared/DailyRewards.luau` defines the schedule. Its `PackItems` list is intentionally empty until the skin pack is available. Add all of that pack's non-default cosmetic IDs there when releasing it. Day 30 stores a permanent entitlement, even if the streak later resets. Once every configured item exists, the next profile load grants the complete pack once and records delivery in the same inventory write. No placeholder cosmetic is granted while the list is empty.
+`src/shared/DailyRewards.luau` defines the schedule. Day 30 grants Umbra Flux (skin), Rift Pearl (bullet skin), Void Current (tracer), and Gravity Well (player background). The permanent entitlement survives a streak reset. Profiles that earned day 30 before the pack was available receive all four cosmetics at their next load. The pack is exclusive to the daily rewards schedule.
 
 The streak, monotonic claim sequence, rewards and pack entitlement share the existing leased `NOVA_Inventory_v1` profile. The server chooses the date and reward, rejects stale or replayed request keys, and only confirms successful saves. Save retries retain the exact pending candidate. Older profiles migrate to an unclaimed streak without changing existing inventory. Studio uses session data and never writes live player inventories.
 

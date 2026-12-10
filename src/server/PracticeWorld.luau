@@ -46,16 +46,16 @@ function PracticeWorld.ensure(lobby)
     sign.LightInfluence=0; sign.Parent=anchor
     local card=Instance.new("Frame"); card.Size=UDim2.fromScale(1,1); card.BackgroundColor3=Color3.fromHex("111621")
     card.BackgroundTransparency=.08; card.BorderSizePixel=0; card.Parent=sign
-    text(card,"Kicker","SOLO / 30 SECOND CHALLENGE",.08,.2,mint,28)
+    text(card,"Kicker","30-SECOND SOLO CHALLENGE",.08,.2,mint,28)
     local title=text(card,"Title","High Score Practice",.31,.35,white,64); title.Font=Enum.Font.GothamBlack
     text(card,"Hint","STEP INTO THE BEACON TO PLAY",.73,.17,muted,26)
     local board=part(model,"Leaderboard",Vector3.new(20,14,.5),CFrame.new(68.6,8,-22)*CFrame.Angles(0,-math.pi/2,0),Color3.fromHex("111621"))
     board.CanCollide=false
     local rankings=Instance.new("SurfaceGui"); rankings.Name="Rankings"; rankings.Face=Enum.NormalId.Back
     rankings.CanvasSize=Vector2.new(900,700); rankings.LightInfluence=0; rankings.Parent=board
-    text(rankings,"Kicker","NOVA / HIGH SCORE PRACTICE",.035,.045,mint,30)
+    text(rankings,"Kicker","HIGH SCORE PRACTICE",.035,.045,mint,30)
     local heading=text(rankings,"Title","GLOBAL TOP 10",.09,.09,white,60); heading.Font=Enum.Font.GothamBlack
-    text(rankings,"Columns","RANK   PLAYER                 SHOTS / 30s",.21,.04,muted,27)
+    text(rankings,"Columns","RANK   PLAYER                 SHOTS IN 30s",.21,.04,muted,27)
     for i=1,10 do text(rankings,"Row"..i,("%02d   —"):format(i),.28+(i-1)*.057,.048,i<=3 and mint or white,32) end
     text(rankings,"Status","LOADING GLOBAL SCORES…",.89,.04,muted,24)
     text(rankings,"Rule","BEST COMPLETED RUN PER PLAYER",.945,.03,mint,21)

@@ -51,7 +51,7 @@ function Multi:complete(row)
     name.TextWrapped=true;name.TextScaled=true;name.TextTruncate=Enum.TextTruncate.None
     local limit=Instance.new("UITextSizeConstraint");limit.MinTextSize=compact and 10 or 20;limit.MaxTextSize=nameSize;limit.Parent=name
     local detail=W.text(row.frame,"Detail",x,textY+nameHeight+gap,textWidth,detailHeight,
-        types[item.category].." / "..item.rarity..(receipt.duplicate and (" / +"..receipt.shards.." Shards") or " / Added to inventory"),compact and (three and 14 or 12) or (three and 22 or 18),C.muted)
+        item.rarity.." "..types[item.category]:lower().."\n"..(receipt.duplicate and ("+"..receipt.shards.." Shards") or "Added to inventory"),compact and (three and 14 or 12) or (three and 22 or 18),C.muted)
     detail.TextWrapped=true;detail.TextTruncate=Enum.TextTruncate.None
     if compact then
         detail.TextScaled=true

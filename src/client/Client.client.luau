@@ -14,7 +14,7 @@ local practiceState=shared:WaitForChild("PracticeState")
 local hud=require(script.Parent.Hud).new(player:WaitForChild("PlayerGui"))
 local arena=require(script.Parent.Arena).new(hud.stage)
 local roller=require(script.Parent.MapRoller).new(hud.stage,mobile)
-hud.mapCode.Text=("MAP   /   %s"):format(arena.map.code)
+hud.mapCode.Text=("MAP %s"):format(arena.map.code)
 hud.mapTitle.Text=arena.map.title
 local lobbyCard=require(script.Parent.LobbyHud).new(player.PlayerGui,mobile)
 local lobbyMusic=require(script.Parent.LobbyMusic).new()
@@ -161,18 +161,18 @@ state.OnClientEvent:Connect(function(nextState)
     setMode(true)
     arena:setMap(snapshot.mapId)
     arena.field.Visible=snapshot.phase~="Selecting"
-    hud.mapCode.Text=snapshot.phase=="Selecting" and "MAP   /   --" or ("MAP   /   %s"):format(arena.map.code)
+    hud.mapCode.Text=snapshot.phase=="Selecting" and "MAP --" or ("MAP %s"):format(arena.map.code)
     hud.mapTitle.Text=snapshot.phase=="Selecting" and "Selecting arena…" or arena.map.title
     roller:update(snapshot)
     local newDuel=not previous or previous.lobby~=snapshot.lobby or previous.round~=snapshot.round
     if newDuel then sequence=0 end
     if newDuel or previous.phase~=snapshot.phase then
         clear()
-        if record then record(("Round %d / %s"):format(snapshot.round,snapshot.phase)) end
+        if record then record(("Round %d: %s"):format(snapshot.round,snapshot.phase)) end
     end
     if record and previous and not newDuel then
         for i,p in snapshot.players do
-            if p.hp<previous.players[i].hp then record(("P%d hit / %d HP"):format(i,p.hp)) end
+            if p.hp<previous.players[i].hp then record(("P%d hit with %d HP remaining"):format(i,p.hp)) end
         end
     end
     hud:update(snapshot,seat)

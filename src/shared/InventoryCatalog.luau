@@ -28,7 +28,7 @@ add("card_default","backgrounds","Midnight","Common","111621",true)
 add("card_nebula","backgrounds","Nebula","Epic","563098")
 add("card_aurora","backgrounds","Aurora","Rare","176f70")
 -- Existing Roblox built-in audio: development sounds, no external/audio uploads required.
-add("sound_default","sounds","Classic / Silent","Common","9ca8bc",true,{sound="",pitch=1})
+add("sound_default","sounds","Classic (Silent)","Common","9ca8bc",true,{sound="",pitch=1})
 add("sound_arcade","sounds","Arcade Click","Rare","50e4ac",false,{sound="rbxasset://sounds/volume_slider.ogg",pitch=1.3})
 add("sound_low","sounds","Low Pulse","Epic","b56dff",false,{sound="rbxasset://sounds/volume_slider.ogg",pitch=.7})
 Catalog.batchTiers={
@@ -88,6 +88,10 @@ if armoryAssets.halo~="" then
         if set and set.skin~="" and set.bullet~="" and set.background~="" and set.sprite~="" then add(item.id,item.category,item.name,item.rarity,item.color,false,item) end
     end
 end
+local day30Pack=require(script.Parent.EventHorizonPack)
+for _,item in day30Pack.items do
+    add(item.id,item.category,item.name,item.rarity,item.color,false,item)
+end
 Catalog.tokens={}
 for _,kind in {"xp","crate"} do
     for index,minutes in {15,30,60} do
@@ -100,7 +104,7 @@ end
 local Season=require(script.Parent.SeasonOne)
 Catalog.rewardCrateId=Season.id;Catalog.crateAliases=Season.aliases
 local allRewards={}
-for _,item in Catalog.items do if not item.default and item.category~="crates" then table.insert(allRewards,{id=item.id,weight=1}) end end
+for _,item in Catalog.items do if not item.default and not item.dailyExclusive and item.category~="crates" then table.insert(allRewards,{id=item.id,weight=1}) end end
 allRewards=EditorModel.rarityRewards(allRewards,Catalog.byId,Season.rarityChances)
 add(Season.id,"crates",Season.name,"Chest","59e0aa",false,{rewards=allRewards,image=Season.icon,rarityChances=Season.rarityChances,
     description="Contains one cosmetic or stored boost token. Rarity chances split equally among items in that rarity. Duplicates pay Shards."})

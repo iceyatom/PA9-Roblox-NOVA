@@ -96,7 +96,7 @@ function Model.validate(edits,base)
         if edit.name~=nil and (type(edit.name)~="string" or #edit.name>80 or not edit.name:match("%S") or edit.name:find("%c")) then return false,"Names need 1–80 characters, without control characters." end
         if edit.rarity~=nil and not table.find(base.rarities,edit.rarity) and not (item.category=="crates" and edit.rarity=="Chest") then return false,"Invalid rarity for "..id end
         if edit.deleted~=nil and type(edit.deleted)~="boolean" then return false,"Invalid deletion flag." end
-        if edit.deleted and (item.default or id=="crate_season1") then return false,"Defaults and the duel reward chest cannot be deleted." end
+        if edit.deleted and (item.default or item.dailyExclusive or id=="crate_season1") then return false,"Defaults, daily rewards and the duel reward chest cannot be deleted." end
     end
     for id,rewards in edits.crates do
         local crate=base.byId[id]
@@ -105,7 +105,7 @@ function Model.validate(edits,base)
         for index,reward in rewards do
             if type(index)~="number" or index%1~=0 or index<1 or index>#rewards or type(reward)~="table" then return false,"Invalid reward list." end
             local item=base.byId[reward.id]
-            if not item or item.default or item.category=="crates" or (edits.items[reward.id] or {}).deleted or seen[reward.id] then return false,"Invalid or repeated reward: "..tostring(reward.id) end
+            if not item or item.default or item.dailyExclusive or item.category=="crates" or (edits.items[reward.id] or {}).deleted or seen[reward.id] then return false,"Invalid or repeated reward: "..tostring(reward.id) end
             if not finite(reward.weight) or reward.weight<=0 or reward.weight>100 then return false,"Reward percentages must be above 0 and at most 100." end
             total+=reward.weight; seen[reward.id]=true
         end

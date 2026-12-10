@@ -104,7 +104,7 @@ function Service:flush(player,r)
             r.data=profile.data; r.expires=profile.expires; r.pending=nil
             self:ackStats(r)
             if candidate then r.version+=1 end
-            r.status=self.storage and "Inventory saved." or "Studio / session inventory"
+            r.status=self.storage and "Inventory saved." or "Studio session inventory"
             return true
         end
         if r.expires<=os.time() then break end
@@ -127,7 +127,7 @@ function Service:maintain(player,r)
         if profile then
             r.data=profile.data; r.expires=profile.expires; r.pending=nil; r.version+=1
             if r.questPaid==nil then r.questPaid=r.data.quests.claimedXP end
-            r.status=self.storage and "Inventory saved." or "Studio / session inventory"
+            r.status=self.storage and "Inventory saved." or "Studio session inventory"
         else r.status="Inventory unavailable. Retrying automatically…" end
     end
     if r.data and (not self.storage or r.expires>os.time()) then

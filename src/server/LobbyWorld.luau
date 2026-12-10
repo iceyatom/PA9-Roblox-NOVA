@@ -187,7 +187,7 @@ local function build()
     accent.BackgroundColor3=C.purple
     accent.BorderSizePixel=0
     accent.Parent=card
-    label(card,"Kicker","MAP 01  /  SPLIT CIRCUIT",0.08,0.18,28,C.purple,Enum.Font.Code)
+    label(card,"Kicker","01  SPLIT CIRCUIT",0.08,0.18,28,C.purple,Enum.Font.Code)
     label(card,"Title","1v1",0.26,0.38,80,C.white,Enum.Font.GothamBlack)
     label(card,"Status","STEP ON THE PAD TO QUEUE",0.68,0.2,30,C.muted)
     -- Back-wall wordmark.

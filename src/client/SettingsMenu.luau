@@ -10,7 +10,7 @@ local mobile=UIS.TouchEnabled
 local C=W.colors
 local Menu={}
 Menu.__index=Menu
-local names={MouseButton1="Left mouse",MouseButton2="Right mouse",MouseButton3="Middle mouse",Thumbstick1="Left stick",Thumbstick2="Right stick",DPad="D-pad",ButtonA="A / Cross",ButtonB="B / Circle",ButtonX="X / Square",ButtonY="Y / Triangle",ButtonL1="LB / L1",ButtonR1="RB / R1",ButtonL2="LT / L2",ButtonR2="RT / R2",ButtonL3="Left stick click",ButtonR3="Right stick click",DPadLeft="D-pad left",DPadRight="D-pad right",DPadUp="D-pad up",DPadDown="D-pad down"}
+local names={MouseButton1="Left mouse",MouseButton2="Right mouse",MouseButton3="Middle mouse",Thumbstick1="Left stick",Thumbstick2="Right stick",DPad="D-pad",ButtonA="A (Cross)",ButtonB="B (Circle)",ButtonX="X (Square)",ButtonY="Y (Triangle)",ButtonL1="LB (L1)",ButtonR1="RB (R1)",ButtonL2="LT (L2)",ButtonR2="RT (R2)",ButtonL3="Left stick click",ButtonR3="Right stick click",DPadLeft="D-pad left",DPadRight="D-pad right",DPadUp="D-pad up",DPadDown="D-pad down"}
 local function label(name) return names[name] or name:gsub("(%l)(%u)","%1 %2") end
 local function isGamepad(kind) return kind.Name:sub(1,7)=="Gamepad" end
 local function rect(object,x,y,width,height)
@@ -219,7 +219,7 @@ function Menu:refresh()
     local b=self.settings.bindings[self.device]
     for action,button in self.buttons do
         button.Visible=b[action]~=nil
-        if b[action] then button.Text=(action=="left" and "Left   /   " or action=="right" and "Right   /   " or "")..label(b[action]) end
+        if b[action] then button.Text=(action=="left" and "Left: " or action=="right" and "Right: " or "")..label(b[action]) end
     end
     for device,tab in self.tabs do
         tab.BackgroundColor3=device==self.device and C.purple or C.line
@@ -316,7 +316,7 @@ function Menu:startCapture(action,button)
     if capture.cursor then Gamepad:DisableGamepadCursor() end
     Gui.GuiNavigationEnabled=false
     Gui.SelectedObject=nil
-    self.message=action=="move" and "Tilt either stick, or press the D-pad. Touchpad / View returns to Roblox navigation." or self.device=="pc" and "Press a key or mouse button. Esc closes settings." or "Press a controller button. Touchpad / View returns to Roblox navigation."
+    self.message=action=="move" and "Tilt either stick, or press the D-pad. Touchpad or View returns to Roblox navigation." or self.device=="pc" and "Press a key or mouse button. Esc closes settings." or "Press a controller button. Touchpad or View returns to Roblox navigation."
     self:refresh()
     button.Text="Listening..."
     self.captureInput=function(state,key)

@@ -48,7 +48,7 @@ function Menu.new(playerGui,clear,beforeOpen,getProfile)
         button.Activated:Connect(function() self.byMap=i==2;self:refresh() end);self.tabs[i]=button
     end
     self.content=W.box(self.panel,"Content",24,200,1032,320)
-    for _,entry in {{"matchesPlayed","Matches played"},{"wins","Wins"},{"losses","Losses"},{"ratio","Win / loss ratio"},
+    for _,entry in {{"matchesPlayed","Matches played"},{"wins","Wins"},{"losses","Losses"},{"ratio","Win–loss ratio"},
         {"longestWinStreak","Longest win streak"},{"currentWinStreak","Current win streak"},{"shotsFired","Duel shots fired"},{"cratesOpened","Crates opened"}} do
         local root=W.box(self.content,entry[1],0,0,200,118,C.ink);Style.surface(root,10)
         local heading=label(root,"Label",entry[2],20,C.muted)
@@ -112,7 +112,7 @@ function Menu:refresh()
         if self.pager then self.pager.root.Visible=false end
         local best=data and Stats.bestMap(data)
         self.bestName.Text=best and best.name or ready and "No wins yet" or "Loading…"
-        self.bestDetail.Text=best and ("%s wins / %s played  ·  %d%% win rate"):format(Shop.commas(best.wins),Shop.commas(best.matches),math.floor(best.wins/best.matches*100+.5))
+        self.bestDetail.Text=best and ("Wins: %s of %s\n%d%% win rate"):format(Shop.commas(best.wins),Shop.commas(best.matches),math.floor(best.wins/best.matches*100+.5))
             or "Most wins; win rate breaks ties."
         local nameHeight=math.max(36,Text:GetTextSize(self.bestName.Text,28,self.bestName.Font,Vector2.new(inner-32,10000)).Y+4)
         local detailHeight=math.max(28,Text:GetTextSize(self.bestDetail.Text,18,self.bestDetail.Font,Vector2.new(inner-32,10000)).Y+4)
@@ -121,7 +121,7 @@ function Menu:refresh()
         if mobile then
             rect(self.bestTitle,16,8,inner-32,24)
             rect(self.bestName,16,32,inner*.46,40)
-            rect(self.bestDetail,inner*.50,32,inner*.50-16,40)
+            rect(self.bestDetail,inner*.50,32,inner*.50-16,46)
         else
             rect(self.bestTitle,16,10,inner-32,26)
             rect(self.bestName,16,38,inner-32,nameHeight);rect(self.bestDetail,16,38+nameHeight,inner-32,detailHeight)
@@ -142,7 +142,7 @@ function Menu:refresh()
         local rows={}
         for id,row in data and data.maps or {} do table.insert(rows,{id=id,data=row}) end
         table.sort(rows,function(a,b) return a.data.wins==b.data.wins and a.id<b.id or a.data.wins>b.data.wins end)
-        local rowHeight=mobile and 50 or width<600 and 110 or 76
+        local rowHeight=mobile and 54 or width<600 and 110 or 92
         local first,last=1,#rows
         if self.pager then first,last=self.pager:range(#rows,4) end
         if #rows==0 then
@@ -153,7 +153,7 @@ function Menu:refresh()
             local entry=rows[i]
             local row=W.box(self.mapList,"Map"..i,0,(i-first)*(rowHeight+12),inner,rowHeight,C.ink);Style.surface(row,10)
             local title=label(row,"Name",entry.data.name,24,C.white)
-            local values=label(row,"Results",("%s played   ·   %s W / %s L / %s D"):format(Shop.commas(entry.data.matches),Shop.commas(entry.data.wins),Shop.commas(entry.data.losses),Shop.commas(entry.data.draws)),18,C.mint)
+            local values=label(row,"Results",("%s played\n%s W, %s L, %s D"):format(Shop.commas(entry.data.matches),Shop.commas(entry.data.wins),Shop.commas(entry.data.losses),Shop.commas(entry.data.draws)),18,C.mint)
             if mobile then
                 rect(title,16,0,inner*.44,rowHeight)
                 rect(values,inner*.48,0,inner*.52-16,rowHeight)

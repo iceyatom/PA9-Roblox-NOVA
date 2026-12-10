@@ -10,11 +10,16 @@ local Catalog=require(shared.InventoryCatalog)
 local Model=require(shared.Inventory)
 local W=require(script.Parent.Widgets)
 local Preview=require(script.Parent.InventoryPreview)
+local Batch=require(script.Parent.BatchOneVisuals)
 local Style=require(script.Parent.InventoryStyle)
 local MobilePanel=require(script.Parent.MobilePanel)
 local mobile=UIS.TouchEnabled
 local C=W.colors
 local Menu={}; Menu.__index=Menu
+local detailButtonHeight=40
+local detailPreviewY=312
+local detailActionY=detailPreviewY+detailButtonHeight+8
+local itemDetailsHeight=detailActionY+detailButtonHeight+14
 local function gamepad() return UIS:GetLastInputType().Name:sub(1,7)=="Gamepad" end
 local function wrapped(parent,name,x,y,w,h,text,size,color)
     local label=W.text(parent,name,x,y,w,h,text,size,color)
@@ -106,14 +111,16 @@ function Menu.new(playerGui,clear,beforeOpen)
     end
     self.empty=wrapped(panel,"Empty",48,300,570,92,"Loading inventory…",18,C.muted); self.empty.TextXAlignment=Enum.TextXAlignment.Center
     self.count=W.text(panel,"Count",24,594,628,22,"",14,C.muted,Enum.Font.GothamBold)
-    local details=W.box(panel,"Details",676,210,340,402,C.ink); self.details=details
+    local details=W.box(panel,"Details",676,210,340,itemDetailsHeight,C.ink); self.details=details
     Style.surface(details,10)
     self.preview=W.box(details,"Preview",14,4,312,142)
     self.itemName=W.text(details,"ItemName",18,154,304,30,"Select an item",24,C.white,Enum.Font.GothamBold)
-    self.itemRarity=W.text(details,"Rarity",18,190,304,20,"",16,C.muted,Enum.Font.GothamBold)
-    self.description=wrapped(details,"Description",18,222,304,74,"",18,C.muted)
+    self.itemRarity=W.text(details,"Rarity",18,188,304,42,"",16,C.muted,Enum.Font.GothamBold)
+    self.itemRarity.TextYAlignment=Enum.TextYAlignment.Top
+    self.itemRarity.TextTruncate=Enum.TextTruncate.None
+    self.description=wrapped(details,"Description",18,233,304,74,"",18,C.muted)
     self.description.Font=Enum.Font.Gotham
-    self.previewButton=Style.button(details,"PreviewSound",18,300,304,40,"Play sound preview",false)
+    self.previewButton=Style.button(details,"PreviewSound",18,detailPreviewY,304,detailButtonHeight,"Play sound preview",false)
     self.previewButton.Activated:Connect(function()
         local item=Catalog.byId[self.selected]
         if item and not self.reveal.active then self.focus:show(item,self.data.equipped,Model.owns(self.data,item.id)) end
@@ -126,7 +133,7 @@ function Menu.new(playerGui,clear,beforeOpen)
     end,function(item)
         self.focus:show(item,self.data.equipped,Model.owns(self.data,item.id))
     end,function(crate,count) self:request("open",crate.id,count) end)
-    self.contentsButton=Style.button(details,"ViewContents",178,298,144,40,"View contents",false)
+    self.contentsButton=Style.button(details,"ViewContents",178,detailPreviewY,144,detailButtonHeight,"View contents",false)
     self.contentsButton.Visible=false
     self.contentsButton.Activated:Connect(function()
         local item=Catalog.byId[self.selected]
@@ -134,14 +141,14 @@ function Menu.new(playerGui,clear,beforeOpen)
             self.contents:show(item,self.data,self.profile and self.profile.ready and not self.busy)
         end
     end)
-    self.action=Style.button(details,"EquipOrOpen",18,344,196,44,"Equip",true)
+    self.action=Style.button(details,"EquipOrOpen",18,detailActionY,196,detailButtonHeight,"Equip",true)
     self.batchButtons={}
     for _,count in {3,5} do
-        local button=Style.button(details,"Open"..count,18,348,80,40,"Open "..count,true)
+        local button=Style.button(details,"Open"..count,18,detailActionY,80,detailButtonHeight,"Open "..count,true)
         button.Visible=false;button.TextSize=14;self.batchButtons[count]=button
         button.Activated:Connect(function() if button.Active and self.selected then self:request("open",self.selected,count) end end)
     end
-    self.favorite=Style.button(details,"Favorite",226,344,96,44,"Favorite",false); self.favorite.TextSize=16
+    self.favorite=Style.button(details,"Favorite",226,detailActionY,96,detailButtonHeight,"Favorite",false); self.favorite.TextSize=16
     self.action.Activated:Connect(function()
         local item=Catalog.byId[self.selected]
         if item and self.action.Active then self:request(item.category=="crates" and "open" or "equip",item.id) end
@@ -243,7 +250,7 @@ end
 function Menu:accept(profile)
     if not profile or self.profile and profile.version<self.profile.version then return end
     for _,id in profile.data and profile.data.equipped or {} do
-        require(script.Parent.BatchOneVisuals).preload(Catalog.byId[id])
+        Batch.preload(Catalog.byId[id])
     end
     self.profile=profile; self.data=profile.data; self:refresh()
     self:showRetirementNotice()
@@ -296,8 +303,8 @@ function Menu:resize()
         rect(self.scroll,24,self.gridY,panelWidth-48,312)
         rect(self.empty,40,self.gridY+72,panelWidth-80,92)
         rect(self.count,24,self.gridY+316,panelWidth-48,22)
-        rect(self.details,24,self.detailsY,panelWidth-48,402)
-        rect(self.status,24,self.detailsY+416,panelWidth-48,24)
+        rect(self.details,24,self.detailsY,panelWidth-48,itemDetailsHeight)
+        rect(self.status,24,self.detailsY+itemDetailsHeight+10,panelWidth-48,24)
     else
         rect(self.search,24,152,254,44); rect(self.rarityButton,290,152,150,44)
         rect(self.sortButton,452,152,160,44); rect(self.favoriteFilter,624,152,190,44)
@@ -306,12 +313,11 @@ function Menu:resize()
         self.rarityButton.TextSize=18; self.sortButton.TextSize=18; self.favoriteFilter.TextSize=18
         rect(self.scroll,24,210,628,mobile and 312 or 382); rect(self.empty,48,300,570,92)
         rect(self.count,24,mobile and 582 or 594,628,22)
-        rect(self.details,676,210,340,402); rect(self.status,24,622,992,20)
+        rect(self.details,676,210,340,itemDetailsHeight); rect(self.status,24,210+itemDetailsHeight+6,992,20)
     end
     local dw=self.details.Size.X.Offset
     rect(self.preview,14,4,dw-28,142); rect(self.itemName,18,154,dw-36,30)
-    rect(self.itemRarity,18,190,dw-36,20); rect(self.description,18,222,dw-36,74)
-    rect(self.previewButton,18,298,dw-36,40); rect(self.action,18,348,dw-144,40); rect(self.favorite,dw-114,348,96,40)
+    rect(self.itemRarity,18,188,dw-36,42); rect(self.description,18,233,dw-36,74)
     local panelHeight=compact and self.detailsY+460 or 650
     self.setupTop=compact and filterY or 152
     if self.classPage and not mobile then
@@ -370,7 +376,7 @@ function Menu:refresh()
     for _,card in self.cards do card:Destroy() end; self.cards={}
     local items={}
     if data then for _,item in Catalog.items do
-        if item.category==category and (item.setId or (item.visual=="prism_veil" or item.visual=="dragonforge" or item.visual=="riftglass" or item.visual=="cipher" or item.visual=="supernova" or item.visual=="starfade" or item.visual=="armory") or item.id=="crate_season1" or (self.pendingOpen and self.pendingOpen.id==item.id) or Model.owns(data,item.id))
+        if item.category==category and (Batch.hasOverlay(item) or item.id=="crate_season1" or (self.pendingOpen and self.pendingOpen.id==item.id) or Model.owns(data,item.id))
             and (self.ownership==0 or Model.owns(data,item.id)==(self.ownership==1))
             and (self.rarity==0 or item.rarity==Catalog.rarities[self.rarity])
             and (not self.onlyFavorites or data.favorites[item.id])
@@ -407,7 +413,7 @@ function Menu:refresh()
         if not owned then
             local assets=require(shared.BatchOneAssets)
             local key=item.artIndex and (item.category.."-"..(math.floor(item.artIndex/16)+1).."-locked") or "chest-locked"
-            if not item.image and item.visual~="prism_veil" and item.visual~="dragonforge" and item.visual~="riftglass" and item.visual~="cipher" and item.visual~="supernova" and item.visual~="starfade" and item.visual~="armory" and item.category~="skins" and assets[key] then icon.Image=assets[key] end
+            if not item.image and item.visual~="prism_veil" and item.visual~="dragonforge" and item.visual~="riftglass" and item.visual~="cipher" and item.visual~="supernova" and item.visual~="starfade" and item.visual~="armory" and item.visual~="event_horizon" and item.category~="skins" and assets[key] then icon.Image=assets[key] end
             icon.ImageTransparency=.25
             if icon:GetAttribute("SolidSkin") then icon.BackgroundTransparency=.25 end
         end
@@ -440,7 +446,7 @@ function Menu:refresh()
         if not self.itemName:FindFirstChildOfClass("UITextSizeConstraint") then
             local limits=Instance.new("UITextSizeConstraint"); limits.MaxTextSize=24; limits.MinTextSize=14; limits.Parent=self.itemName
         end
-        self.itemName.Text=item.name; self.itemRarity.Text=item.rarity..(item.setName and "  /  "..item.setName or "")..(item.default and "  /  DEFAULT" or "")
+        self.itemName.Text=item.name; self.itemRarity.Text=item.rarity..(item.setName and "\n"..item.setName or item.default and "\nDefault" or "")
         self.itemRarity.TextColor3=W.rgb(Catalog.rarityColors[item.rarity]); self.description.Text=item.description
         self.description.TextSize=item.id=="crate_season1" and 14 or 17
         if item.rewards then
@@ -460,10 +466,10 @@ function Menu:refresh()
         end
         local crate=item.rewards~=nil
         local width=self.details.Size.X.Offset-36
-        self.previewButton.Size=UDim2.fromOffset(crate and (width-8)/2 or width,40)
+        self.previewButton.Size=UDim2.fromOffset(crate and (width-8)/2 or width,detailButtonHeight)
         self.previewButton.TextSize=crate and 14 or 18
-        self.contentsButton.Position=UDim2.fromOffset(18+(width+8)/2,298)
-        self.contentsButton.Size=UDim2.fromOffset((width-8)/2,40)
+        self.contentsButton.Position=UDim2.fromOffset(18+(width+8)/2,detailPreviewY)
+        self.contentsButton.Size=UDim2.fromOffset((width-8)/2,detailButtonHeight)
         self.contentsButton.Visible=crate
         self.contentsButton.Active=not self.reveal.active;self.contentsButton.Selectable=self.contentsButton.Active
         self.previewButton.Text="Focused preview"
@@ -488,14 +494,14 @@ function Menu:refresh()
                 button.BackgroundColor3=active and C.purple or C.line
             end
             local size=(width-44-#choices*6)/#choices
-            for i,button in choices do button.Position=UDim2.fromOffset(18+(i-1)*(size+6),348);button.Size=UDim2.fromOffset(size,40);button.TextSize=14 end
-            self.favorite.Position=UDim2.fromOffset(18+width-44,348);self.favorite.Size=UDim2.fromOffset(44,40)
+            for i,button in choices do button.Position=UDim2.fromOffset(18+(i-1)*(size+6),detailActionY);button.Size=UDim2.fromOffset(size,detailButtonHeight);button.TextSize=14 end
+            self.favorite.Position=UDim2.fromOffset(18+width-44,detailActionY);self.favorite.Size=UDim2.fromOffset(44,detailButtonHeight)
             self.favorite.Text=data.favorites[item.id] and "★" or "☆"
             if retry then self.action.Text="Retry "..(self.pendingOpen.count or 1)
             elseif (data.owned[item.id] or 0)>0 then self.action.Text="Open 1" end
         else
-            self.action.Position=UDim2.fromOffset(18,348);self.action.Size=UDim2.fromOffset(width-108,40)
-            self.favorite.Position=UDim2.fromOffset(18+width-96,348);self.favorite.Size=UDim2.fromOffset(96,40)
+            self.action.Position=UDim2.fromOffset(18,detailActionY);self.action.Size=UDim2.fromOffset(width-108,detailButtonHeight)
+            self.favorite.Position=UDim2.fromOffset(18+width-96,detailActionY);self.favorite.Size=UDim2.fromOffset(96,detailButtonHeight)
         end
     end
     self.status.Text=self.message or self.profile and self.profile.status or "Loading inventory…"

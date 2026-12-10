@@ -8,14 +8,15 @@ local C=W.colors
 local Tokens={};Tokens.__index=Tokens
 function Tokens.height(width)
     local columns=width>=850 and 6 or width>=460 and 3 or 2
-    return 84+math.ceil(6/columns)*118
+    return 104+math.ceil(6/columns)*118
 end
 function Tokens.new(parent,onUse)
     local self=setmetatable({cards={}},Tokens)
     self.root=W.box(parent,"Tokens",0,0,0,0)
     self.heading=W.text(self.root,"Title",0,0,500,26,"YOUR 2× TOKENS",22,C.white,Enum.Font.GothamBlack)
-    self.timers=W.text(self.root,"Timers",0,30,800,24,"",16,C.mint,Enum.Font.Gotham)
-    self.status=W.text(self.root,"Status",0,56,800,20,"Activate a token to start its timer. Extra tokens add time.",14,C.muted,Enum.Font.Gotham)
+    self.timers=W.text(self.root,"Timers",0,30,800,42,"",16,C.mint,Enum.Font.Gotham)
+    self.timers.TextTruncate=Enum.TextTruncate.None
+    self.status=W.text(self.root,"Status",0,76,800,20,"Activate a token to start its timer. Extra tokens add time.",14,C.muted,Enum.Font.Gotham)
     for _,id in Catalog.tokens do
         local item=Catalog.byId[id]
         local card=W.box(self.root,id,0,0,150,110,C.ink);Style.surface(card,8)
@@ -50,7 +51,7 @@ function Tokens:tick()
     local now=workspace:GetServerTimeNow()
     local boosts=self.data and self.data.boosts or {}
     local function timer(kind) local left=(boosts[kind] or 0)-now;return left>0 and Shop.clock(left) or "Inactive" end
-    self.timers.Text="2× XP: "..timer("xp").."   /   2× Crates: "..timer("crate")
+    self.timers.Text="2× XP: "..timer("xp").."\n2× Crates: "..timer("crate")
 end
 function Tokens:refresh()
     for _,card in self.cards do
@@ -80,7 +81,7 @@ function Tokens:update(data,width,top,visible,ready)
     local columns=width>=850 and 6 or width>=460 and 3 or 2
     local cell=(width-(columns-1)*8)/columns
     for index,card in self.cards do
-        card.root.Position=UDim2.fromOffset(((index-1)%columns)*(cell+8),84+math.floor((index-1)/columns)*118)
+        card.root.Position=UDim2.fromOffset(((index-1)%columns)*(cell+8),104+math.floor((index-1)/columns)*118)
         card.root.Size=UDim2.fromOffset(cell,110)
         card.name.Size=UDim2.fromOffset(cell-60,26)
         card.count.Size=UDim2.fromOffset(cell-60,24)

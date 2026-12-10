@@ -97,7 +97,7 @@ local function name(item) return (edits.items[item.id] or {}).name or item.name 
 local function rarity(item) return (edits.items[item.id] or {}).rarity or item.rarity end
 local function rarityColor(item) return Color3.fromHex((rarityColors or {})[rarity(item)] or "9ca8bc") end
 local function isDeleted(id) return (edits.items[id] or {}).deleted==true end
-local function deletable(item) return not item.default and item.id~="crate_season1" and not isDeleted(item.id) end
+local function deletable(item) return not item.default and not item.dailyExclusive and item.id~="crate_season1" and not isDeleted(item.id) end
 local function matches(item)
     local query=search.Text:lower()
     return item.category==base.categories[S.filter].id and (S.showDeleted or not isDeleted(item.id))
@@ -193,7 +193,7 @@ local function stageDelete(ids)
             candidate.items[id]=candidate.items[id] or {}; candidate.items[id].deleted=true; count+=1
         end
     end
-    if count==0 then status("Select deletable items first. Defaults and the duel chest are protected.",true); return end
+    if count==0 then status("Select deletable items first. Defaults, daily rewards and the duel chest are protected.",true); return end
     for crateId,rows in candidate.crates do
         if (candidate.items[crateId] or {}).deleted then candidate.crates[crateId]=nil
         else
@@ -482,7 +482,7 @@ renderDetail=function()
                 return name(a)<name(b)
             end)
             for _,candidate in candidates do
-                if candidate.category~="crates" and not candidate.default and not isDeleted(candidate.id)
+                if candidate.category~="crates" and not candidate.default and not candidate.dailyExclusive and not isDeleted(candidate.id)
                     and (name(candidate).." "..candidate.id.." "..rarity(candidate)):lower():find(query,1,true) then
                     index+=1
                     if candidate.category~=previousType then
@@ -514,7 +514,7 @@ renderDetail=function()
         end
         poolSearch:GetPropertyChangedSignal("Text"):Connect(function() S.poolQuery=poolSearch.Text; drawPool() end); drawPool()
     end
-    if item.default or item.id=="crate_season1" then
+    if item.default or item.dailyExclusive or item.id=="crate_season1" then
         add(label(detail,"Protected","This item is required by the game and cannot be deleted.",56))
     else
         local remove=add(button(detail,"Delete","Delete item")); remove.TextColor3=C.red

@@ -24,7 +24,7 @@ function PracticeHud.new(playerGui,send,mobile)
     local function resize() scale.Scale=math.max(.01,math.min(root.AbsoluteSize.X/1440,root.AbsoluteSize.Y/810)) end
     root:GetPropertyChangedSignal("AbsoluteSize"):Connect(resize); resize()
     local stage=W.box(origin,"Stage",-720,-405,1440,810,C.ink); self.stage=stage
-    W.text(stage,"Kicker",70,36,650,24,"NOVA / SOLO CHALLENGE",17,C.mint)
+    W.text(stage,"Kicker",70,36,650,24,"SOLO CHALLENGE",17,C.mint)
     W.text(stage,"Title",68,66,750,52,"High Score Practice",43,C.white,Enum.Font.GothamBlack)
     W.text(stage,"Subtitle",70,126,800,24,"30 seconds to shoot as many times as possible!",19,C.muted)
     self.leave=W.button(stage,"Leave",1190,40,180,44,"Lobby",false)
@@ -82,11 +82,11 @@ function PracticeHud:pulse()
     local bullet=Cosmetics.get(equipped,"bullets")
     local tracer=Cosmetics.get(equipped,"tracers")
     local pulse=W.box(self.field,"Shot",253,293,20,6,bullet.default and C.mint or Preview.color(bullet),8)
-    if bullet.setId or (bullet.visual=="prism_veil" or bullet.visual=="dragonforge" or bullet.visual=="riftglass" or bullet.visual=="cipher" or bullet.visual=="supernova" or bullet.visual=="starfade" or bullet.visual=="armory") then pulse.Size=UDim2.fromOffset(9,9); W.round(pulse); Batch.overlay(pulse,bullet,"bullets") end
+    if Batch.hasOverlay(bullet) then pulse.Size=UDim2.fromOffset(9,9); W.round(pulse); Batch.overlay(pulse,bullet,"bullets") end
     local trail
     if tracer.length and tracer.length>0 then
         trail=W.box(pulse,"Tracer",0,0,0,4,Preview.color(tracer))
-        if (tracer.setId or (tracer.visual=="prism_veil" or tracer.visual=="dragonforge" or tracer.visual=="riftglass" or tracer.visual=="cipher" or tracer.visual=="supernova" or tracer.visual=="starfade" or tracer.visual=="armory")) and not Batch.reduced() then
+        if Batch.hasOverlay(tracer) and (not Batch.reduced() or tracer.visual=="event_horizon") then
             trail.Size=UDim2.fromOffset(0,11); trail.BackgroundTransparency=1; Batch.overlay(trail,tracer,"wakes")
         end
     end
@@ -109,9 +109,9 @@ function PracticeHud:update(snap)
     self.fire.Visible=not self.mobile and snap.phase=="Playing"
     self.result.Visible=snap.phase=="Results"
     self.final.Text=("%d SHOTS"):format(snap.score)
-    self.best.Text=("PERSONAL BEST / %d"):format(snap.best or snap.score)
-    self.saved.Text=({SessionOnly="Studio preview / score saved for this session",Saving="Saving your best to the global leaderboard…",
-        Saved="Best score saved to the global leaderboard",Retrying="Save delayed / automatically retrying"})[snap.saveStatus] or ""
+    self.best.Text=("PERSONAL BEST %d"):format(snap.best or snap.score)
+    self.saved.Text=({SessionOnly="Score saved for this Studio session",Saving="Saving your best to the global leaderboard…",
+        Saved="Best score saved to the global leaderboard",Retrying="Retrying score save"})[snap.saveStatus] or ""
     self:tick()
 end
 function PracticeHud:hide()
@@ -136,7 +136,7 @@ function PracticeHud:tick()
         if value~=self.lastNumber then
             self.lastNumber=value; self.numeral.Text=value
             self.numeral.TextColor3=go and C.mint or C.white
-            self.ready.Text=go and "FIRE AS FAST AS YOU CAN" or "GET READY / FIRE UNLOCKS AT GO"
+            self.ready.Text=go and "FIRE AS FAST AS YOU CAN" or "FIRE UNLOCKS AT GO"
             if self.countTween then self.countTween:Cancel() end
             self.pop.Scale=1.45
             self.countTween=Tween:Create(self.pop,TweenInfo.new(.48,Enum.EasingStyle.Back,Enum.EasingDirection.Out),{Scale=1})

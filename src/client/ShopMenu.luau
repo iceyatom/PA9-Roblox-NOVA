@@ -192,7 +192,7 @@ function Menu:offerState(product,profile)
     local test=product.productId==0
     if test and not (Run:IsStudio() and shared:FindFirstChild("ShopStudioPurchase")) then return "Coming soon",false end
     if not profile or not profile.ready then return "Loading…",false end
-    return test and "Buy  /  Studio test" or "Buy",pending==nil and not self.reveal.active and not self.confirmation
+    return test and "Test purchase" or "Buy",pending==nil and not self.reveal.active and not self.confirmation
 end
 
 function Menu:closeConfirmation()
@@ -309,7 +309,7 @@ function Menu:tick()
         self.state.TextColor3=C.white
     else
         local left=data and data.boosts and (data.boosts[section.id] or 0)-now or 0
-        self.state.Text=left>0 and ("ACTIVE  /  %s LEFT"):format(Shop.clock(left)) or "NO TOKEN ACTIVE"
+        self.state.Text=left>0 and ("%s LEFT"):format(Shop.clock(left)) or "NO TOKEN ACTIVE"
         self.state.TextColor3=left>0 and C.mint or C.muted
     end
 end

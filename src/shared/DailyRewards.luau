@@ -1,6 +1,6 @@
 -- Shared schedule and server-clock eligibility. All grants commit with Inventory.
-local Daily={DaySeconds=86400,Days=30,PackItems={}}
--- Populate PackItems with the coming skin pack's cosmetic IDs when it releases.
+local Pack=require(script.Parent.EventHorizonPack)
+local Daily={DaySeconds=86400,Days=30,PackItems=Pack.ids,PackName=Pack.name}
 -- Earned entitlements survive missed streaks and deliver on the next profile load.
 function Daily.new()
     return {day=0,lastClaim=0,sequence=0,packEarned=false,packDelivered=false}
@@ -31,7 +31,7 @@ function Daily.reward(day)
         quantity=(weekday==6 and 2 or 1)*(week==4 and 2 or 1)}
 end
 function Daily.title(reward)
-    if reward.kind=="pack" then return "Exclusive skin pack" end
+    if reward.kind=="pack" then return Daily.PackName.." pack" end
     if reward.kind=="crates" then return ("%d crate%s"):format(reward.quantity,reward.quantity==1 and "" or "s") end
     return ("%d × %d min\n2× %s"):format(reward.quantity,reward.minutes,reward.kind=="xp" and "XP" or "Crates")
 end

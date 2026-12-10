@@ -29,8 +29,8 @@ function Recap:rank(level,xp,full)
     self.rankLabel.Text=P.label(d)
     RankIcon.set(self.rankIcon,d)
     self.fill.Size=UDim2.fromScale(capped and 1 or (full and 1 or xp/P.cost(level)),1)
-    self.progress.Text=capped and (d.master and "MAX LEVEL / 1,000" or "LEVEL 55 / PRESTIGE AVAILABLE")
-        or ("%d / %d XP  →  Level %d"):format(math.floor(xp),P.cost(level),level+1)
+    self.progress.Text=capped and (d.master and "MAX LEVEL 1,000" or "PRESTIGE AVAILABLE")
+        or ("%d of %d XP to level %d"):format(math.floor(xp),P.cost(level),level+1)
     self.fill.BackgroundColor3=data.master and C.mint or C.purple
 end
 
@@ -135,8 +135,8 @@ function Recap:render(event,t)
         row.fill.Size=UDim2.new(math.clamp(value/quest.goal,0,1),0,1,0)
         row.fill.BackgroundColor3=finished and C.mint or C.purple
         row.status.TextColor3=finished and C.mint or C.muted
-        row.status.Text=finished and "COMPLETE / CLAIM IN LOBBY"
-            or ("%s  %d / %d"):format(quest.kind:upper(),math.floor(value),quest.goal)
+        row.status.Text=finished and "CLAIM IN LOBBY"
+            or ("%s  %d of %d"):format(quest.kind:upper(),math.floor(value),quest.goal)
     end
 end
 

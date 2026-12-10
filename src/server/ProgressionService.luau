@@ -114,8 +114,8 @@ function Service:load(player)
         if attempt<3 then task.wait(attempt*2) end
     end
     r.loading=false
-    player:SetAttribute("ProgressionStatus",not r.data and "Progression unavailable / retrying. Challenges unlock when loaded."
-        or self.storage and "Progression saved." or "Studio preview / session progression")
+    player:SetAttribute("ProgressionStatus",not r.data and "Retrying progression load. Challenges unlock when loaded."
+        or self.storage and "Progression saved." or "Studio session progression")
     self:publish(player)
 end
 
@@ -132,7 +132,7 @@ function Service:save(player,release)
     end
     r.saving=false
     player:SetAttribute("ProgressionStatus",ok and (version==r.version and "Progression saved." or "Saving progression…")
-        or "Progression save delayed / retrying")
+        or "Retrying progression save")
     self:publish(player)
 end
 
@@ -150,7 +150,7 @@ function Service:award(player,won,doubled,botLevel)
     local r=self.records[player]
     local receipt=Rewards.apply(r.data,Rewards.items(won,doubled,botLevel))
     r.version+=1
-    player:SetAttribute("ProgressionStatus",self.storage and "Saving progression…" or "Studio preview / session progression")
+    player:SetAttribute("ProgressionStatus",self.storage and "Saving progression…" or "Studio session progression")
     self:publish(player)
     return receipt.total,receipt
 end
@@ -161,7 +161,7 @@ function Service:grant(player,amount,label)
     local r=self.records[player]
     Rewards.apply(r.data,{{label=label,amount=amount}})
     r.version+=1
-    player:SetAttribute("ProgressionStatus",self.storage and "Saving progression…" or "Studio preview / session progression")
+    player:SetAttribute("ProgressionStatus",self.storage and "Saving progression…" or "Studio session progression")
     self:publish(player)
     return true
 end

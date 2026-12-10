@@ -129,7 +129,7 @@ function Chance:finish(receipt,generation)
     elseif receipt.bot then
         -- Bot duels roll at a reduced chance and leave the saved chance alone.
         self.kicker.Text="NO CRATE THIS TIME";self.kicker.TextColor3=C.red
-        self.caption.Text="BOT DUEL / HALF CHANCE"
+        self.caption.Text="HALF CHANCE IN BOT DUELS"
         self.detail.Text="Bot duels do not raise or reset your crate chance."
         self.arrow.TextTransparency=.65
     else
@@ -160,7 +160,7 @@ function Chance:update(result,ready)
         self.halo.BackgroundTransparency=.96;self.arrow.TextTransparency=0;self.arrow.TextColor3=C.white
         self.rotor.Rotation=0;self.rotor.Visible=result.outcome=="win"
         self.kicker.Text=result.outcome=="win" and "VICTORY ROLL" or "DEFEAT BONUS";self.kicker.TextColor3=C.mint
-        self.caption.Text=result.bot and "BOT DUEL / HALF CHANCE" or result.outcome=="win" and "CHANCE ON THIS WIN" or "SAVED CRATE CHANCE"
+        self.caption.Text=result.bot and "HALF CHANCE IN BOT DUELS" or result.outcome=="win" and "CHANCE ON THIS WIN" or "SAVED CRATE CHANCE"
         self.detail.Text="Saving your match reward…";self.amount.Text=percent(result.chance or Policy.BaseChance)
         self.fill.Value=-1;self.fill.Value=result.chance or Policy.BaseChance
         self.openButton.Visible=false;self.openButton.Active=false;self.openButton.Selectable=false;self.continueButton.Visible=false

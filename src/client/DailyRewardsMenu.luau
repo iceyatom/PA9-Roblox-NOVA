@@ -172,7 +172,7 @@ function Menu:refresh()
         tab.Position=UDim2.fromOffset(24+(i-1)%tabColumns*(tabWidth+8),tabsTop+math.floor((i-1)/tabColumns)*56);tab.Size=UDim2.fromOffset(tabWidth,48)
         tab.TextSize=20;tab.BackgroundColor3=i==self.page and C.purple or C.line
     end
-    self.forecast.Text=self.page<5 and ("WEEK %d  /  DAYS %d–%d"):format(self.page,days[1],days[#days]) or "DAY 30 & BEYOND  /  KEEP YOUR STREAK"
+    self.forecast.Text=self.page<5 and ("WEEK %d\nDAYS %d–%d"):format(self.page,days[1],days[#days]) or "DAY 30 & BEYOND"
     local gridTop=layout(self.forecast,tabsTop+math.ceil(5/tabColumns)*56+(mobile and 0 or 12),32)+(mobile and 4 or 16)
     self.grid.Position=UDim2.fromOffset(24,gridTop)
     self.grid.Size=UDim2.fromOffset(width-48,gridHeight)
@@ -187,7 +187,8 @@ function Menu:refresh()
             local label=W.text(root,"Day",10,12,cell-20,30,"DAY "..day,22,C.white,Enum.Font.GothamBold)
             label.TextXAlignment=Enum.TextXAlignment.Center
             local iconSize=mobile and 52 or 64
-            Preview.icon(root,reward.id and Catalog.byId[reward.id] or "skins",(cell-iconSize)/2,mobile and 42 or 50,iconSize)
+            local previewId=reward.kind=="pack" and Daily.PackItems[1] or reward.id
+            Preview.icon(root,previewId and Catalog.byId[previewId] or "skins",(cell-iconSize)/2,mobile and 42 or 50,iconSize)
             local title=wrapped(root,"Reward",10,mobile and 96 or 120,cell-20,mobile and 48 or 68,Daily.title(reward),mobile and 18 or 22,C.white)
             title.Font=Enum.Font.GothamBold;title.TextXAlignment=Enum.TextXAlignment.Center
             local status=wrapped(root,"State",8,mobile and 145 or 190,cell-16,mobile and 26 or 36,"",mobile and 14 or 16,C.muted)
@@ -199,12 +200,12 @@ function Menu:refresh()
         local earned=state and not state.reset and card.day<=claimed
         local current=state and card.day==state.day
         card.root:FindFirstChildOfClass("UIStroke").Color=earned and C.mint or current and C.purple or C.line
-        card.status.Text=earned and "CLAIMED" or current and state.claimable and "READY TO CLAIM" or card.day==30 and "COMING SOON" or "UPCOMING"
+        card.status.Text=earned and "CLAIMED" or current and state.claimable and "READY TO CLAIM" or "UPCOMING"
         card.status.TextColor3=earned and C.mint or current and C.white or C.muted
     end
-    self.note.Text=data and data.daily.packEarned and (data.daily.packDelivered and "Your day 30 skin pack has been delivered."
+    self.note.Text=data and data.daily.packEarned and (data.daily.packDelivered and "Your Event Horizon pack is in your inventory."
         or "Your day 30 skin pack is reserved. It will be delivered when the pack releases.")
-        or ("Day 30 reserves the coming skin pack. Day 31 onward gives 10 crates per day. Activate tokens in %s."):format(mobile and "Boosts" or "Class setup")
+        or ("Day 30 unlocks the Event Horizon pack. Day 31 onward gives 10 crates per day. Activate tokens in %s."):format(mobile and "Boosts" or "Class setup")
     local claimTop=layout(self.note,gridTop+gridHeight+(mobile and 8 or 20),mobile and 34 or 56)+(mobile and 6 or 16)
     self.claim.Position=UDim2.fromOffset(24,claimTop);self.claim.Size=UDim2.fromOffset(mobile and 420 or width-48,56)
     self.claim.TextSize=width<500 and 23 or 25
@@ -253,7 +254,7 @@ function Menu:checkIn()
         self.pending=false
         if ok and result then
             self.message=result.ok and (result.dailyReward.kind=="pack" and (result.profile.data.daily.packDelivered
-                and "Day 30 complete! Your exclusive skin pack has been delivered." or "Day 30 complete! Your exclusive skin pack is reserved.")
+                and "Day 30 complete! Your Event Horizon pack is in your inventory." or "Day 30 complete! Your exclusive skin pack is reserved.")
                 or "Reward saved to your inventory.") or result.message
             self:accept(result.profile)
             if result.ok and result.dailyReward then self:showReward(result.dailyReward,result.profile.data) end

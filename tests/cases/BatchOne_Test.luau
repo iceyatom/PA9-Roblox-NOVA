@@ -67,7 +67,7 @@ return function(t)
         end
         for _,row in odds.rarities do assert(math.abs((draws[row.rarity] or 0)/1000-row.percent)<.05) end
     end)
-    t.test("Season 1 replaces both legacy crates and every active cosmetic is reachable",function()
+    t.test("Season 1 replaces both legacy crates and every crate-eligible cosmetic is reachable",function()
         assert(not C.byId.crate_dev and not C.byId.crate_batch1)
         assert(crate.name=="Season 1 Crate" and crate.image:match("^rbxassetid://%d+$"))
         local count,seen,total=0,{},0
@@ -75,11 +75,11 @@ return function(t)
         assert(count==1)
         for _,reward in crate.rewards do
             local item=C.byId[reward.id]
-            assert(item and not item.default and item.category~="crates" and not seen[item.id])
+            assert(item and not item.default and not item.dailyExclusive and item.category~="crates" and not seen[item.id])
             assert(C.roll(crate,(total+reward.weight/2)/100)==item.id)
             seen[item.id]=true;total+=reward.weight
         end
-        for _,item in C.items do if not item.default and item.category~="crates" then assert(seen[item.id],item.id) end end
+        for _,item in C.items do if not item.default and item.category~="crates" then assert((seen[item.id]==true)~= (item.dailyExclusive==true),item.id) end end
         assert(math.abs(total-100)<.000001)
     end)
     t.test("Season 1 duplicate receipts survive serialization and eviction",function()

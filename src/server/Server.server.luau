@@ -54,7 +54,7 @@ local statsBoards=require(script.Parent.StatsWorld).ensure(world,practiceWorld.L
 local statsLeaderboards=require(script.Parent.StatsLeaderboards).new(statsBoards)
 inventory.statsChanged=function(player,stats) statsLeaderboards:submit(player,stats) end
 local signKicker = world:FindFirstChild("Kicker",true)
-if signKicker then signKicker.Text = ("%d MAPS  /  RANDOM ROTATION"):format(#Maps.pool()) end
+if signKicker then signKicker.Text = ("%d MAPS IN RANDOM ROTATION"):format(#Maps.pool()) end
 if Run:IsStudio() then print(("[NOVA] Map rotation: %d maps"):format(#Maps.pool())) end
 -- Characters exist only in the 3D lobby. Queued and dueling players use the 2D stage.
 Players.CharacterAutoLoads = false
@@ -201,7 +201,7 @@ Run.Heartbeat:Connect(function(dt)
             if seats[1] and seats[2] and not room.sim.botDuel then live+=1
             elseif room.sim.botDuel or room.sim.phase=="Waiting" then queued+=1 end
         end
-        status.Text=("%d IN QUEUE   /   %d LIVE DUEL%s"):format(queued,live,live==1 and "" or "S")
+        status.Text=("%d QUEUED\n%d LIVE DUEL%s"):format(queued,live,live==1 and "" or "S")
     end
 end)
 

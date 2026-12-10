@@ -52,7 +52,7 @@ function BotWorld.ensure(lobby)
     sign.LightInfluence=0; sign.Parent=anchor
     local card=Instance.new("Frame"); card.Size=UDim2.fromScale(1,1); card.BackgroundColor3=Color3.fromHex("111621")
     card.BackgroundTransparency=.08; card.BorderSizePixel=0; card.Parent=sign
-    text(card,"Kicker","SOLO / XP BY DIFFICULTY",.08,.2,blue,28)
+    text(card,"Kicker","XP BY DIFFICULTY",.08,.2,blue,28)
     local title=text(card,"Title","Bot Practice",.31,.35,white,64); title.Font=Enum.Font.GothamBlack
     text(card,"Hint","STEP INTO THE BEACON TO DUEL A BOT",.73,.17,muted,26)
     model.Parent=lobby

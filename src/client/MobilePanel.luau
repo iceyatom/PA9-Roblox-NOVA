@@ -45,7 +45,7 @@ function MobilePanel.pager(parent,onChange)
         local pages=math.max(1,math.ceil(count/perPage))
         self.page=math.clamp(self.page,1,pages)
         root.Visible=pages>1
-        label.Text=("%d / %d"):format(self.page,pages)
+        label.Text=("%d of %d"):format(self.page,pages)
         previous.Active=self.page>1
         previous.Selectable=previous.Active
         previous.TextTransparency=previous.Active and 0 or .45

@@ -40,7 +40,7 @@ end
 function Reveal:tick(now)
     local receipt=self.receipt
     if not self.detail or not receipt or not receipt.expires then return end
-    self.detail.Text=("Active now  /  %s remaining"):format(Shop.clock(receipt.expires-now))
+    self.detail.Text=("%s remaining"):format(Shop.clock(receipt.expires-now))
 end
 -- Optional presentation lets other saved rewards reuse the exact shop effect.
 function Reveal:show(receipt,presentation)
@@ -64,7 +64,7 @@ function Reveal:show(receipt,presentation)
     root:SetAttribute("ContentHeight",height); root:SetAttribute("ProductId",product.id)
     local headline=presentation and presentation.headline or product.quantity and ("%d %s%s"):format(product.quantity,section.unit:upper(),product.quantity==1 and "" or "S")
         or ("%d MINUTES OF %s"):format(product.minutes,section.unit:upper())
-    local note=presentation and presentation.note or product.quantity and ("Added to your inventory  /  You now own %s"):format(Shop.commas(receipt.owned or product.quantity)) or ""
+    local note=presentation and presentation.note or product.quantity and ("You now own %s"):format(Shop.commas(receipt.owned or product.quantity)) or ""
     local still=(presentation and presentation.image or Reveal.still(product)) or ""
     local flat=reduced()
     local title=centered(root,"Title",short and 4 or 22,width,short and 28 or 36,presentation and presentation.title or "PURCHASE COMPLETE",presentation and 24 or short and 18 or 21,gold,Enum.Font.GothamBlack)
@@ -139,9 +139,9 @@ function Reveal:showDaily(reward,data)
     local pack=reward.kind=="pack"
     local kind=reward.kind
     local name=kind=="xp" and "DOUBLE XP" or "DOUBLE CRATES"
-    local headline=pack and "EXCLUSIVE SKIN PACK" or crates and ("%d CRATE%s"):format(reward.quantity,reward.quantity==1 and "" or "S")
+    local headline=pack and require(shared.DailyRewards).PackName:upper() or crates and ("%d CRATE%s"):format(reward.quantity,reward.quantity==1 and "" or "S")
         or ("%d × %d MINUTES\n%s"):format(reward.quantity,reward.minutes,name)
-    local note=pack and (data.daily.packDelivered and "Your skin pack is in your inventory." or "Pack reserved. Delivered when it releases.")
+    local note=pack and (data.daily.packDelivered and "All four cosmetics are in your inventory." or "Pack reserved. Delivered when it releases.")
         or crates and "Added to your inventory." or (UIS.TouchEnabled and "Tokens saved. Activate from Boosts." or "Tokens saved. Activate from Class setup.")
     local item
     if pack then
