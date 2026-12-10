@@ -3,6 +3,7 @@ local Run=game:GetService("RunService")
 local Http=game:GetService("HttpService")
 local shared=game.ReplicatedStorage.NOVA
 local Model=require(shared.Inventory)
+local Daily=require(shared.DailyRewards)
 local Catalog=require(shared.InventoryCatalog)
 local Store=require(script.Parent.InventoryStore)
 local Stats=require(shared.Stats)
@@ -133,9 +134,12 @@ function Service:maintain(player,r)
     if r.data and (not self.storage or r.expires>os.time()) then
         if r.pending then self:flush(player,r) end
         if not r.pending then
-            -- A new day or week also needs a save: it deals fresh quests and pays unclaimed ones.
-            if #(r.statsQueue or {})>0 or Quests.stale(r.data.quests,os.time()) then
+            -- Record each UTC day the player is present in the same leased save as inventory.
+            local now=os.time()
+            local login=Daily.canRecordLogin(r.data.daily,now)
+            if login or #(r.statsQueue or {})>0 or Quests.stale(r.data.quests,now) then
                 r.pending=Model.validate(r.data)
+                if login then Daily.recordLogin(r.pending.daily,now) end
                 self:mergeStats(r,r.pending)
             end
             if r.pending or self.storage then self:flush(player,r) end

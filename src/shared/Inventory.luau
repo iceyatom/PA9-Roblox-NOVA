@@ -161,7 +161,7 @@ function Inventory.validate(raw)
     Inventory.deliverDailyPack(data)
     return data
 end
--- Validate the entire coming pack before delivering any part of the entitlement.
+-- Validate the entire pack before delivering any part of the entitlement.
 function Inventory.deliverDailyPack(data)
     if not data.daily.packEarned or data.daily.packDelivered or #Daily.PackItems==0 then return end
     for _,id in Daily.PackItems do
@@ -178,8 +178,8 @@ function Inventory.checkIn(data,key,now)
     -- A durable monotonically increasing key rejects stale and replayed requests,
     -- including a delayed request arriving after tomorrow's reward unlocks.
     if key~="daily:"..(state.sequence+1) then return false,"Check-in already recorded. Refresh to see your reward." end
-    local status=Daily.status(data,now)
-    if not status.claimable then return false,status.complete and "All 30 days completed." or "Your next check-in is not ready yet." end
+    local status=Daily.status(data)
+    if not status.claimable then return false,"Log in on another day to unlock the next reward." end
     if state.sequence>=2^52 then return false,"Check-in unavailable." end
     local reward=Daily.reward(status.day)
     if reward.id then

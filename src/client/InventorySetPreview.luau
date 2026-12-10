@@ -37,7 +37,7 @@ local function blankBackground(parent,item)
 end
 
 local function unlockHint(item)
-    if item.dailyExclusive then return "Claim day 30 in Daily check-in to unlock Event Horizon." end
+    if item.dailyExclusive then return "Log in on 30 days in Season One, then claim Event Horizon in Daily check-in." end
     if item.prestigePack then return item.description end
     if item.tokenKind then return "Earn this token through Daily check-in, crates, or quests." end
     if item.category=="crates" then return "Earn crates through duels, Daily check-in, or quests." end
