@@ -71,6 +71,8 @@ function Service:publish(player)
     player:SetAttribute("WinStreak",self:winStreak(player))
     if r.data then
         player:SetAttribute("ReducedEffects",r.data.reducedEffects)
+        player:SetAttribute("MusicMuted",r.data.musicMuted)
+        player:SetAttribute("SoundEffectsMuted",r.data.soundEffectsMuted)
         for category,id in r.data.equipped do player:SetAttribute("Cosmetic_"..category,id) end
     end
     self.changed:FireClient(player,self:snapshot(player))
@@ -280,6 +282,8 @@ function Service:request(player,action,id,key)
         elseif action=="equip" then return Model.equip(data,id)
         elseif action=="equipSet" then return Model.equipSet(data,id)
         elseif action=="favorite" then return Model.favorite(data,id)
+        elseif (action=="musicMuted" or action=="soundEffectsMuted") and (id=="on" or id=="off") then
+            data[action]=id=="on"; return true
         elseif action=="effects" and (id=="on" or id=="off") then
             data.reducedEffects=id=="on"; return true
         elseif openCount then

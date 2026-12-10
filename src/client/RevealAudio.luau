@@ -1,5 +1,6 @@
 local Content=game:GetService("ContentProvider")
 local Players=game:GetService("Players")
+local Mix=require(script.Parent.AudioMix)
 
 local riseId="rbxassetid://96820933477701"
 local impactId="rbxassetid://125539321398091"
@@ -11,7 +12,7 @@ task.spawn(function() pcall(function() Content:PreloadAsync({riseId,impactId}) e
 
 local function sound(parent,name,id,volume)
     local cue=Instance.new("Sound")
-    cue.Name=name;cue.SoundId=id;cue.Volume=volume;cue.Parent=parent
+    cue.Name=name;cue.SoundId=id;cue.Volume=volume;cue.SoundGroup=Mix.effects;cue.Parent=parent
     return cue
 end
 

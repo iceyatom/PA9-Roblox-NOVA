@@ -1,6 +1,18 @@
 return function(t)
     local I=require(game.ReplicatedStorage.NOVA.Inventory)
     local Catalog=require(game.ReplicatedStorage.NOVA.InventoryCatalog)
+    t.test("audio preferences default to audible and persist independently",function()
+        local data=I.new()
+        data.musicMuted=nil;data.soundEffectsMuted=nil
+        local legacy=assert(I.validate(data))
+        assert(not legacy.musicMuted and not legacy.soundEffectsMuted)
+        legacy.musicMuted=true
+        local music=assert(I.validate(legacy))
+        assert(music.musicMuted and not music.soundEffectsMuted)
+        music.musicMuted=false;music.soundEffectsMuted=true
+        local effects=assert(I.validate(music))
+        assert(not effects.musicMuted and effects.soundEffectsMuted and not effects.reducedEffects)
+    end)
     t.test("equip set keeps locked slots unchanged and never toggles owned equipment off",function()
         local data=I.new()
         local anchor="skin_umbra_flux"

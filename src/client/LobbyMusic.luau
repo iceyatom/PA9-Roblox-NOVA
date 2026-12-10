@@ -1,4 +1,5 @@
 local SoundService=game:GetService("SoundService")
+local Mix=require(script.Parent.AudioMix)
 
 local tracks={
     {name="Afterimage",id="rbxassetid://100375693825606"},
@@ -19,6 +20,7 @@ function Music.new()
         sound.Name=track.name
         sound.SoundId=track.id
         sound.Volume=.2
+        sound.SoundGroup=Mix.music
         sound.Parent=folder
         self.sounds[index]=sound
         sound.Ended:Connect(function()

@@ -11,7 +11,7 @@ local GrantStackLimit=1000000
 local function integer(n,max) return type(n)=="number" and n==n and n>=0 and n<=max and n%1==0 end
 function Inventory.new()
     return {owned={},equipped=table.clone(Catalog.defaults),favorites={},shards=0,receipts={},receiptOrder={},wins={},openSequence=0,reducedEffects=false,retirementSequence=0,
-        crateChance=Drop.BaseChance,dropReceipts={},dropOrder={},boosts={xp=0,crate=0},purchases={},purchaseOrder={},daily=Daily.new(),stats=Stats.new(),quests=Quests.new()}
+        musicMuted=false,soundEffectsMuted=false,crateChance=Drop.BaseChance,dropReceipts={},dropOrder={},boosts={xp=0,crate=0},purchases={},purchaseOrder={},daily=Daily.new(),stats=Stats.new(),quests=Quests.new()}
 end
 -- Boosts are wall-clock expiry timestamps (os.time); 0 means never purchased.
 function Inventory.boostActive(data,kind,now)
@@ -54,6 +54,8 @@ function Inventory.validate(raw)
     if raw.openSequence~=nil and not integer(raw.openSequence,2^52) then return nil end
     data.openSequence=raw.openSequence or 0
     data.reducedEffects=raw.reducedEffects==true
+    data.musicMuted=raw.musicMuted==true
+    data.soundEffectsMuted=raw.soundEffectsMuted==true
     if raw.wins~=nil and type(raw.wins)~="table" then return nil end
     for key,expires in raw.wins or {} do
         if type(key)~="string" or not integer(expires,2^52) then return nil end

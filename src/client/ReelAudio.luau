@@ -1,11 +1,13 @@
 -- Shared map/crate reel sample and voice pool. Crossing events follow visible motion.
 local Content=game:GetService("ContentProvider")
+local Mix=require(script.Parent.AudioMix)
 local Audio={SoundId="rbxassetid://92334355914521",Volume=.5}; Audio.__index=Audio
 function Audio.new(parent,prefix)
     local self=setmetatable({sounds={},voice=0},Audio)
     for i=1,24 do
         local sound=Instance.new("Sound")
         sound.Name=(prefix or "ReelClick")..i; sound.SoundId=Audio.SoundId; sound.Volume=Audio.Volume
+        sound.SoundGroup=Mix.effects
         sound.Parent=parent; table.insert(self.sounds,sound)
     end
     task.spawn(function() pcall(function() Content:PreloadAsync(self.sounds) end) end)

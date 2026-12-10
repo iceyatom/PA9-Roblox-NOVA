@@ -1,4 +1,5 @@
 local W=require(script.Parent.Widgets)
+local Mix=require(script.Parent.AudioMix)
 local C=W.colors
 local Catalog=require(game.ReplicatedStorage.NOVA.InventoryCatalog)
 local Art=require(game.ReplicatedStorage.NOVA.InventoryArt)
@@ -40,6 +41,7 @@ function Preview.sound(parent,item)
     for i=#voices,1,-1 do if not voices[i].Parent then table.remove(voices,i) end end
     if #voices>=8 then table.remove(voices,1):Destroy() end
     local sound=Instance.new("Sound"); sound.Name="CosmeticShot"; sound.SoundId=item.setId and Assets.audio or item.sound
+    sound.SoundGroup=Mix.effects
     if item.setId then
         sound.PlaybackRegionsEnabled=true; sound.PlaybackRegion=NumberRange.new(item.artIndex,item.artIndex+.39)
         sound.TimePosition=item.artIndex

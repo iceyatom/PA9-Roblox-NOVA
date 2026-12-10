@@ -5,9 +5,13 @@ local Gamepad=game:GetService("GamepadService")
 local Core=game:GetService("StarterGui")
 local W=require(script.Parent.Widgets)
 local Style=require(script.Parent.InventoryStyle)
-local MobilePanel=require(script.Parent.MobilePanel)
 local mobile=UIS.TouchEnabled
 local C=W.colors
+local player=game.Players.LocalPlayer
+local inventoryOptions={
+    {name="LobbyMusic",label="Lobby music",attribute="MusicMuted",action="musicMuted"},
+    {name="SoundEffects",label="Sound effects",attribute="SoundEffectsMuted",action="soundEffectsMuted"},
+}
 local Menu={}
 Menu.__index=Menu
 local names={MouseButton1="Left mouse",MouseButton2="Right mouse",MouseButton3="Middle mouse",Thumbstick1="Left stick",Thumbstick2="Right stick",DPad="D-pad",ButtonA="A (Cross)",ButtonB="B (Circle)",ButtonX="X (Square)",ButtonY="Y (Triangle)",ButtonL1="LB (L1)",ButtonR1="RB (R1)",ButtonL2="LT (L2)",ButtonR2="RT (R2)",ButtonL3="Left stick click",ButtonR3="Right stick click",DPadLeft="D-pad left",DPadRight="D-pad right",DPadUp="D-pad up",DPadDown="D-pad down"}
@@ -59,10 +63,6 @@ function Menu.new(playerGui,settings,clear)
     self.overlay=overlay
     local panel=W.box(overlay,"Panel",0,0,0,0,C.panel)
     panel.Active=true;Style.surface(panel,12);self.panel=panel
-    if mobile then
-        MobilePanel.disableScroll(overlay)
-        MobilePanel.attach(overlay,panel)
-    end
     local icon=settingsIcon(panel)
     icon.Position=UDim2.fromOffset(24,16)
     self.title=W.text(panel,"Title",94,22,0,44,"Settings",29,C.white,Enum.Font.GothamBlack)
@@ -96,25 +96,29 @@ function Menu.new(playerGui,settings,clear)
     self.status.TextWrapped=true
     self.status.TextTruncate=Enum.TextTruncate.None
     self.reset=Style.button(panel,"ResetDefaults",0,0,0,0,"Reset defaults",false)
+    self.audioTitle=W.text(panel,"AudioHeading",0,0,0,0,"Audio",22,C.white,Enum.Font.GothamBold)
+    self.audio={}
+    for i,option in inventoryOptions do
+        local button=Style.button(panel,option.name,0,0,0,0,"",false)
+        self.audio[i]=button
+        local function sync()
+            local muted=player:GetAttribute(option.attribute)==true
+            button.Text=option.label..(muted and ": Muted" or ": On")
+            button.BackgroundColor3=muted and C.purple or C.line
+        end
+        player:GetAttributeChangedSignal(option.attribute):Connect(sync)
+        sync()
+        button.Activated:Connect(function() self:setInventoryOption(option.attribute,option.action) end)
+    end
     local effects=Style.button(panel,"ReducedEffects",0,0,0,0,"",false)
     self.effects=effects
-    local player=game.Players.LocalPlayer
     local function syncEffects()
         local enabled=player:GetAttribute("ReducedEffects")==true
         effects.Text=enabled and "Reduced Effects · On" or "Reduced Effects · Off"
         effects.BackgroundColor3=enabled and C.purple or C.line
     end
     player:GetAttributeChangedSignal("ReducedEffects"):Connect(syncEffects); syncEffects()
-    effects.Activated:Connect(function()
-        if not self:canActivate() or self.effectsBusy then return end
-        self.effectsBusy=true
-        local ok,response=pcall(function()
-            return game.ReplicatedStorage.NOVA.InventoryRequest:InvokeServer("effects",player:GetAttribute("ReducedEffects") and "off" or "on")
-        end)
-        self.effectsBusy=false
-        self.message=not ok and "Could not save. Try again." or not response.ok and response.message or nil
-        self:refresh()
-    end)
+    effects.Activated:Connect(function() self:setInventoryOption("ReducedEffects","effects") end)
     self.launcher.Activated:Connect(function() self:setOpen(not settings.opened) end)
     self.done.Activated:Connect(function() if self:canActivate() then self:setOpen(false) end end)
     self.close.Activated:Connect(function() if self:canActivate() then self:setOpen(false) end end)
@@ -159,22 +163,21 @@ function Menu:layout()
     self.launcher.Size=UDim2.fromOffset(compactLauncher and 68 or 220,72)
     self.launcher.TextSize=compactLauncher and 15 or 26
 
-    local width=mobile and 880 or math.clamp(viewport.X-24,280,940)
+    local width=math.clamp(viewport.X-24,280,mobile and 880 or 940)
     local narrow=width<600
     local margin=narrow and 16 or 24
     local inner=width-2*margin
     local tabWidth=(inner-12)/2
     local rowHeight=narrow and 100 or 70
     local rowTop=narrow and 214 or mobile and 174 or 188
-    local footer=rowTop+3*(rowHeight+12)+4
+    local audioTop=rowTop+3*(rowHeight+12)+4
+    local stackAudio=width<460
+    local audioWidth=stackAudio and inner or tabWidth
+    local footer=audioTop+34+(stackAudio and 100 or 48)+14
     local height=footer+(narrow and 120 or 72)
 
-    if mobile then
-        self.panel.Size=UDim2.fromOffset(width,height)
-    else
-        rect(self.panel,math.max(12,(viewport.X-width)/2),math.max(12,(viewport.Y-height)/2),width,height)
-        self.overlay.CanvasSize=UDim2.fromOffset(0,height+24)
-    end
+    rect(self.panel,math.max(12,(viewport.X-width)/2),math.max(12,(viewport.Y-height)/2),width,height)
+    self.overlay.CanvasSize=UDim2.fromOffset(0,height+24)
     rect(self.title,94,22,width-174,44)
     self.title.TextSize=narrow and 25 or 29
     rect(self.close,width-margin-52,24,52,40)
@@ -196,10 +199,31 @@ function Menu:layout()
     rect(self.buttons.right,bindingX+pairWidth+10,bindingY,pairWidth,44)
     for _,button in self.buttons do button.TextSize=narrow and 16 or 18 end
 
+    rect(self.audioTitle,margin,audioTop,inner,28)
+    for i,button in self.audio do
+        rect(button,margin+(stackAudio and 0 or (i-1)*(audioWidth+12)),
+            audioTop+34+(stackAudio and (i-1)*52 or 0),audioWidth,44)
+        button.TextSize=narrow and 16 or 18
+    end
     rect(self.effects,margin,footer,narrow and inner or 228,44)
     rect(self.reset,narrow and margin or margin+240,narrow and footer+54 or footer,narrow and tabWidth or 156,44)
     rect(self.done,width-margin-(narrow and tabWidth or 132),narrow and footer+54 or footer,narrow and tabWidth or 132,44)
     self.reset.TextSize=narrow and 15 or 18
+end
+
+function Menu:setInventoryOption(attribute,action)
+    if not self:canActivate() or self.inventoryBusy then return end
+    self.inventoryBusy=true
+    local ok,response=pcall(function()
+        return game.ReplicatedStorage.NOVA.InventoryRequest:InvokeServer(action,player:GetAttribute(attribute) and "off" or "on")
+    end)
+    self.inventoryBusy=false
+    if not ok or type(response)~="table" then
+        self.message="Could not save. Try again."
+    else
+        self.message=not response.ok and response.message or nil
+    end
+    self:refresh()
 end
 
 function Menu:canActivate()
@@ -212,6 +236,7 @@ function Menu:buttonsActive(active)
     self.done.Active=active
     self.close.Active=active
     self.effects.Active=active
+    for _,button in self.audio do button.Active=active end
     self.reset.Active=active
 end
 
@@ -231,6 +256,7 @@ function Menu:refresh()
     local rows=self.device=="pc" and {self.buttons.left,self.buttons.right,self.buttons.jump,self.buttons.fire} or {self.buttons.move,self.buttons.jump,self.buttons.fire}
     local chain={self.tabs.pc,self.tabs.console}
     for _,button in rows do table.insert(chain,button) end
+    for _,button in self.audio do table.insert(chain,button) end
     table.insert(chain,self.effects); table.insert(chain,self.reset); table.insert(chain,self.done);table.insert(chain,self.close)
     for i,button in chain do
         button.NextSelectionUp=chain[i==1 and #chain or i-1]
@@ -258,7 +284,6 @@ function Menu:setOpen(open)
     self.gui:SetAttribute("MenuOpen",open)
     self.launcher.Visible=self.available and not open
     self.message=nil
-    local player=game.Players.LocalPlayer
     if not self.controls then
         local module=player.PlayerScripts:FindFirstChild("PlayerModule")
         if module then local ok,controls=pcall(function() return require(module):GetControls() end); if ok then self.controls=controls end end
