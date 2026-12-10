@@ -1,6 +1,25 @@
 return function(t)
     local I=require(game.ReplicatedStorage.NOVA.Inventory)
     local Catalog=require(game.ReplicatedStorage.NOVA.InventoryCatalog)
+    t.test("equip set keeps locked slots unchanged and never toggles owned equipment off",function()
+        local data=I.new()
+        local anchor="skin_umbra_flux"
+        local bullet="bullet_rift_pearl"
+        local tracer="tracer_void_current"
+        assert(#Catalog.setItems(Catalog.byId[anchor])==4)
+        assert(not I.equipSet(data,anchor))
+        assert(not I.equipSet(data,Catalog.defaults.skins))
+        assert(I.grant(data,bullet,1) and I.grant(data,tracer,1))
+        local beforeSkin=data.equipped.skins
+        local beforeBackground=data.equipped.backgrounds
+        assert(I.equipSet(data,anchor))
+        assert(data.equipped.bullets==bullet and data.equipped.tracers==tracer)
+        assert(data.equipped.skins==beforeSkin and data.equipped.backgrounds==beforeBackground)
+        assert(I.equipSet(data,anchor) and data.equipped.bullets==bullet and data.equipped.tracers==tracer)
+        assert(not data.owned[anchor] and not data.owned.card_gravity_well)
+        local saved=assert(I.validate(data))
+        assert(saved.equipped.bullets==bullet and saved.equipped.tracers==tracer)
+    end)
     t.test("crate contents sort by descending rarity then collection before chance",function()
         local original=Catalog.byId
         Catalog.byId={

@@ -2,6 +2,7 @@ local ContentProvider=game:GetService("ContentProvider")
 local Players=game:GetService("Players")
 local RunService=game:GetService("RunService")
 local Pack=require(script.Parent.EventHorizonPack)
+local Effects=require(script.Parent.EventHorizonEffects)
 
 local Visuals={}
 local playing={}
@@ -55,15 +56,20 @@ local function start()
     if heartbeat then return end
     local lastFrame
     heartbeat=RunService.Heartbeat:Connect(function()
-        local step=math.floor(os.clock()*Pack.fps)
-        if lastFrame==step then return end
-        lastFrame=step
+        local now=os.clock()
+        local tick=math.floor(now*30)
+        if lastFrame==tick then return end
+        lastFrame=tick
+        local step=math.floor(now*Pack.fps)
         local player=Players.LocalPlayer
         local reduce=player and player:GetAttribute("ReducedEffects")==true
         for root,entry in playing do
             if visible(root) then
                 local still=reduce or root:GetAttribute("ReducedPrism")==true
                 showFrame(root,entry,still and 0 or step%Pack.frames)
+                entry.fx=entry.fx or Effects.new(root,entry.kind)
+                local compact=root:GetAttribute("CompactPrism")==true or entry.kind=="bullets" and root.AbsoluteSize.Y<12
+                Effects.update(entry.fx,now,still==true,compact)
             end
         end
     end)
@@ -78,11 +84,13 @@ local function unregister(root)
         heartbeat:Disconnect()
         heartbeat=nil
     end
-    return true
+    return entry
 end
 
 function Visuals.clear(root)
-    if not unregister(root) then return end
+    local entry=unregister(root)
+    if not entry then return end
+    if entry.fx then entry.fx.layer:Destroy() end
     root:SetAttribute(attribute,nil)
     root.Image=""
     root.ImageRectSize=Vector2.zero
@@ -93,7 +101,7 @@ function Visuals.apply(root,item)
     if root:GetAttribute(attribute)==item.id then return true end
     Visuals.clear(root)
     local atlas=Pack.atlases[item.category]
-    local entry={atlas=atlas}
+    local entry={atlas=atlas,kind=item.category}
     root:SetAttribute(attribute,item.id)
     root.Image=atlas.image
     root.ImageRectSize=Vector2.new(atlas.width,atlas.height)

@@ -182,6 +182,14 @@ function Catalog.crateOdds(crate)
     if result.equalItems then result.perItemPercent=100/result.items end
     return result
 end
+function Catalog.setItems(item)
+    if not item or not item.collectionId then return {} end
+    local members={}
+    for _,candidate in Catalog.items do
+        if candidate.collectionId==item.collectionId then table.insert(members,candidate) end
+    end
+    return members
+end
 function Catalog.get(equipped,category)
     local item=Catalog.byId[equipped and equipped[category]]
     return item and item.category==category and item or Catalog.byId[Catalog.defaults[category]]

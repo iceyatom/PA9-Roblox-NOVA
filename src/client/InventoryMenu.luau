@@ -120,10 +120,10 @@ function Menu.new(playerGui,clear,beforeOpen)
     self.itemRarity.TextTruncate=Enum.TextTruncate.None
     self.description=wrapped(details,"Description",18,233,304,74,"",18,C.muted)
     self.description.Font=Enum.Font.Gotham
-    self.previewButton=Style.button(details,"PreviewSound",18,detailPreviewY,304,detailButtonHeight,"Play sound preview",false)
+    self.previewButton=Style.button(details,"PreviewSound",18,detailPreviewY,304,detailButtonHeight,"Preview item",false)
     self.previewButton.Activated:Connect(function()
         local item=Catalog.byId[self.selected]
-        if item and not self.reveal.active then self.focus:show(item,self.data.equipped,Model.owns(self.data,item.id)) end
+        if item and not self.reveal.active then self:openPreview(item) end
     end)
     self.focus=require(script.Parent.InventoryFocus).new(gui,function()
         Gui.SelectedObject=gamepad() and (self.contents.root and (self.contents.selectedCard or self.contents.closeButton) or self.previewButton) or nil
@@ -131,7 +131,7 @@ function Menu.new(playerGui,clear,beforeOpen)
     self.contents=require(script.Parent.CrateContents).new(gui,function()
         Gui.SelectedObject=gamepad() and self.contentsButton or nil
     end,function(item)
-        self.focus:show(item,self.data.equipped,Model.owns(self.data,item.id))
+        self:openPreview(item)
     end,function(crate,count) self:request("open",crate.id,count) end)
     self.contentsButton=Style.button(details,"ViewContents",178,detailPreviewY,144,detailButtonHeight,"View contents",false)
     self.contentsButton.Visible=false
@@ -348,6 +348,7 @@ end
 function Menu:refresh()
     if not self.status then return end
     local data=self.data
+    self.focus:updateSet(data,self.profile and self.profile.ready,self.busy,self.setEquipMessage)
     local classPage=self.classPage~=nil
     for _,object in {self.search,self.rarityButton,self.sortButton,self.favoriteFilter,self.ownershipFilter,self.scroll,self.empty,self.count,self.details,self.status} do object.Visible=not classPage end
     for i,tab in self.tabs do tab.BackgroundColor3=i==(self.classPage or self.category) and C.purple or C.line end
@@ -472,7 +473,7 @@ function Menu:refresh()
         self.contentsButton.Size=UDim2.fromOffset((width-8)/2,detailButtonHeight)
         self.contentsButton.Visible=crate
         self.contentsButton.Active=not self.reveal.active;self.contentsButton.Selectable=self.contentsButton.Active
-        self.previewButton.Text="Focused preview"
+        self.previewButton.Text=item.collectionId and "Preview set" or "Preview item"
         self.previewButton.Visible=true; self.previewButton.Active=not self.reveal.active
         local retry=self.pendingOpen and self.pendingOpen.id==item.id
         self.action.Text=self.busy and "Working…" or retry and "Retry opening" or not Model.owns(data,item.id) and (category=="crates" and "Earn in a duel" or "Locked") or category=="crates" and "Open crate"
@@ -507,10 +508,22 @@ function Menu:refresh()
     self.status.Text=self.message or self.profile and self.profile.status or "Loading inventory…"
     self.contents:update(data,self.profile and self.profile.ready and not self.busy and not self.reveal.active)
 end
+function Menu:openPreview(item)
+    if not self.data then return end
+    self.setEquipMessage=nil
+    if item.collectionId then
+        self.focus:showSet(item,self.data,self.profile and self.profile.ready,function(id)
+            self:request("equipSet",id)
+        end)
+    else
+        self.focus:show(item,self.data.equipped,Model.owns(self.data,item.id))
+    end
+end
 function Menu:request(action,id,count)
     if self.busy or self.reveal.active or not self.data or not self.profile.ready then return end
     if action=="open" and self.pendingOpen and self.pendingOpen.id~=id then self.message="Retry the previous crate opening first."; self:refresh(); return end
     self.busy=true; self.message=nil
+    if action=="equipSet" then self.setEquipMessage=nil end
     local key
     if action=="open" then
         self.pendingOpen=self.pendingOpen or {id=id,key="open:"..(self.data.openSequence+1),count=count or 1}
@@ -537,6 +550,9 @@ function Menu:request(action,id,count)
                 self.message=response.receipt.duplicate and ("%s duplicate → +%d Shards"):format(item.name,response.receipt.shards) or "Received "..item.name
                 if self.opened and self.available then self.contents:hide();self.focus:hide();self.overlay.CanvasPosition=Vector2.zero; self.reveal:show(response.receipt) end
             end
+        end
+        if action=="equipSet" and self.focus.setView and self.focus.setView.item.id==id then
+            self.setEquipMessage=self.message
         end
         self:refresh()
     end)

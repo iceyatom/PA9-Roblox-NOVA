@@ -206,6 +206,28 @@ function Inventory.equip(data,id)
     data.equipped[item.category]=data.equipped[item.category]==id and Catalog.defaults[item.category] or id
     return true
 end
+function Inventory.setLoadout(data,id)
+    local anchor=Catalog.byId[id]
+    if not anchor or not anchor.collectionId then return nil end
+    local loadout={}
+    for _,item in Catalog.setItems(anchor) do
+        local category=item.category
+        if Catalog.defaults[category] and Inventory.owns(data,item.id)
+            and (not loadout[category] or data.equipped[category]==item.id) then
+            loadout[category]=item.id
+        end
+    end
+    if Catalog.defaults[anchor.category] and Inventory.owns(data,id) then
+        loadout[anchor.category]=id
+    end
+    return next(loadout) and loadout or nil
+end
+function Inventory.equipSet(data,id)
+    local loadout=Inventory.setLoadout(data,id)
+    if not loadout then return false,"You do not own an equippable piece of this set." end
+    for category,itemId in loadout do data.equipped[category]=itemId end
+    return true
+end
 function Inventory.favorite(data,id)
     if not Inventory.owns(data,id) then return false,"You do not own this item." end
     data.favorites[id]=not data.favorites[id] or nil

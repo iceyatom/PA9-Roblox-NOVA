@@ -1,6 +1,7 @@
 local W=require(script.Parent.Widgets)
 local Style=require(script.Parent.InventoryStyle)
 local Preview=require(script.Parent.InventoryPreview)
+local SetPreview=require(script.Parent.InventorySetPreview)
 local Batch=require(script.Parent.BatchOneVisuals)
 local Run=game:GetService("RunService")
 local Gui=game:GetService("GuiService")
@@ -10,12 +11,27 @@ function Focus.new(gui,onClose)
     return setmetatable({gui=gui,onClose=onClose},Focus)
 end
 function Focus:hide()
+    self.setView=nil
     if self.connection then self.connection:Disconnect(); self.connection=nil end
     if self.sizeConnection then self.sizeConnection:Disconnect(); self.sizeConnection=nil end
     if self.root then
         local root=self.root; self.root=nil
         Preview.stopSounds(root); root:Destroy()
     end
+end
+function Focus:showSet(item,data,ready,onEquip)
+    self:hide()
+    local root=W.box(self.gui,"FocusedPreview",0,0,0,0,W.colors.ink,60)
+    root.Size=UDim2.fromScale(1,1); root.BackgroundTransparency=.08; root.Active=true
+    self.root=root
+    self.setView=SetPreview.new(root,item,function() self:hide(); self.onClose() end,onEquip)
+    self:updateSet(data,ready,false)
+    if game:GetService("UserInputService"):GetLastInputType().Name:sub(1,7)=="Gamepad" then
+        Gui.SelectedObject=root.Panel.ClosePreview
+    end
+end
+function Focus:updateSet(data,ready,busy,message)
+    if self.setView then self.setView:update(data,ready,busy,message) end
 end
 function Focus:show(item,equipped,owned)
     self:hide()

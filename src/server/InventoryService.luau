@@ -274,6 +274,7 @@ function Service:request(player,action,id,key)
         elseif action=="checkIn" then return Model.checkIn(data,id,os.time())
         elseif action=="useToken" then return Model.useToken(data,id)
         elseif action=="equip" then return Model.equip(data,id)
+        elseif action=="equipSet" then return Model.equipSet(data,id)
         elseif action=="favorite" then return Model.favorite(data,id)
         elseif action=="effects" and (id=="on" or id=="off") then
             data.reducedEffects=id=="on"; return true
