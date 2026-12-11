@@ -90,6 +90,11 @@ local function syncMenus()
 end
 for _,menu in menus do menu.gui:GetAttributeChangedSignal("MenuOpen"):Connect(syncMenus) end
 syncMenus()
+game:GetService("ProximityPromptService").PromptTriggered:Connect(function(prompt,triggeredPlayer)
+    if triggeredPlayer==player and prompt:GetAttribute("NOVASeasonCrateShop")==true then
+        shop:openCrateOffers()
+    end
+end)
 settingsMenu.selectionOnClose=function()
     if practiceSnapshot then return practiceSnapshot.phase=="Results" and practice.retry or practice.leave end
     if not snapshot then return nil end

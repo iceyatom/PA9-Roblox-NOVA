@@ -508,6 +508,13 @@ function Menu:refresh()
     self:tick()
 end
 
+function Menu:openCrateOffers()
+    if not self.available or Gui.MenuIsOpen or self.confirmation or self.reveal.active
+        or not self.opened and self.beforeOpen and not self.beforeOpen() then return end
+    self:setSection(table.find(Shop.sections,Shop.sectionById.crates))
+    self:setOpen(true)
+end
+
 function Menu:setAvailable(available)
     self.available=available; self.gui.Enabled=available
     if not available then self:setOpen(false) end

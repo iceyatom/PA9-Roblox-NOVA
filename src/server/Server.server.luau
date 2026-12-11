@@ -43,6 +43,7 @@ lobbies = require(script.Parent.Lobbies).new(map,Config,Maps.choose,function(sim
 end)
 local LobbyWorld = require(script.Parent.LobbyWorld)
 local world = LobbyWorld.ensure()
+require(script.Parent.SeasonCrateStand).ensure(world)
 local practiceWorld=require(script.Parent.PracticeWorld).ensure(world)
 local botWorld=require(script.Parent.BotWorld).ensure(world)
 local practice=require(script.Parent.Practice).new()

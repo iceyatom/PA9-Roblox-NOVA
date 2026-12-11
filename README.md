@@ -95,6 +95,10 @@ Bot crate receipts carry `bot=true` and a chance below the online minimum of 25%
 
 The local suite simulates bot-versus-bot duels to check that each difficulty beats the one below it, and that a Veteran bot defeats a player who stands still on every map in the rotation.
 
+## Lobby crate display
+
+The Season 1 crate display sits to the right of the spawn deck. **Browse crates** opens the Shop directly to the crate bundles. The normal shop confirmation handles purchases. The Blender source and GLB export are under `assets/season1/`. The generated place includes the imported Roblox mesh references.
+
 ## Daily check-in
 
 The lobby's **Daily check-in** button shows a green badge when a reward is ready. Season One records one login day for each UTC calendar date the player is in the game. Missed dates leave the count intact. Each recorded day unlocks the next reward, and unlocked rewards can be collected later. The menu opens in the lobby when a reward is available and shows the complete schedule in one horizontal track. Existing profiles receive credit for their previously recorded check-ins.
