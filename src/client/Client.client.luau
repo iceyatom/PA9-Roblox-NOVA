@@ -53,22 +53,26 @@ local stats=require(script.Parent.StatsMenu).new(player.PlayerGui,clear,nil,inve
 local quests=require(script.Parent.QuestsMenu).new(player.PlayerGui,clear,nil,inventoryProfile)
 local menus={progressionMenu,inventory,shop,daily,stats,quests,settingsMenu}
 local mobileLobby
+local tutorial
 if mobile then
     mobileLobby=require(script.Parent.MobileLobby).new(player.PlayerGui,
-        {progressionMenu,inventory,shop,daily},{settingsMenu,quests,stats},shop.chipRow)
+        {progressionMenu,inventory,shop,daily},{settingsMenu,quests,stats},shop.chipRow,
+        function(toggle) return not tutorial or tutorial:allowsDrawer(toggle) end)
 end
 local function openMenu()
     for _,menu in menus do
         if menu.gui:GetAttribute("MenuOpen") then return menu end
     end
 end
-local function canOpenMenu() return openMenu()==nil end
-daily.canAutoOpen=canOpenMenu
+local function canOpenMenu(menu)
+    return openMenu()==nil and (not tutorial or tutorial:allowsMenu(menu))
+end
+daily.canAutoOpen=function() return canOpenMenu(daily) end
 local W=require(script.Parent.Widgets)
 local Style=require(script.Parent.InventoryStyle)
 local launchers={}
 for _,menu in menus do
-    menu.beforeOpen=canOpenMenu
+    menu.beforeOpen=function() return canOpenMenu(menu) end
     local gui,launcher=menu.gui,menu.launcher
     local shade=W.box(launcher,"MenuLocked",0,0,0,0,W.colors.ink,50)
     shade.Size=UDim2.fromScale(1,1);shade.BackgroundTransparency=.30
@@ -91,6 +95,7 @@ local function syncMenus()
 end
 for _,menu in menus do menu.gui:GetAttributeChangedSignal("MenuOpen"):Connect(syncMenus) end
 syncMenus()
+tutorial=require(script.Parent.FirstTimeTutorial).new(player.PlayerGui,daily,inventory,mobileLobby,openMenu)
 game:GetService("ProximityPromptService").PromptTriggered:Connect(function(prompt,triggeredPlayer)
     if triggeredPlayer==player and prompt:GetAttribute("NOVASeasonCrateShop")==true then
         shop:openCrateOffers()
@@ -118,6 +123,7 @@ local inDuel
 local function setMode(duel)
     if inDuel==duel then return end
     inDuel=duel
+    tutorial:setLobby(not duel)
     setLobbyCrates(not duel)
     lobbyMusic:setActive(not duel)
     settingsMenu:setAvailable(not duel)
@@ -150,6 +156,7 @@ end)
 state.OnClientEvent:Connect(function(nextState)
     practiceSnapshot=nil
     practice:hide()
+    if nextState.phase=="Results" then tutorial:finish() end
     if nextState.phase=="Lobby" then
         snapshot,seat=nil,nil
         clear()

@@ -22,6 +22,7 @@ lobbies = require(script.Parent.Lobbies).new(map,Config,Maps.choose,function(sim
     local bot=sim.botDuel==true
     for i,p in sim.seats do
         if Bots.is(p) then continue end
+        inventory:finishTutorial(p)
         if not bot then sim.questRecaps[i]=recordStats(p,sim,sim.winner==0 and "draw" or sim.winner==i and "win" or "loss",i) end
         local outcome=CrateDrop.outcome(sim.winner,sim.reason,i)
         if bot and outcome~="win" then outcome=nil end
@@ -183,13 +184,31 @@ end)
 
 -- Queue anyone standing on the pad and keep the sign's counts current.
 local status=world:FindFirstChild("Status",true)
+local tutorialAnchors={}
+local function setTutorialAnchor(player,locked)
+    local root=player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+    local anchored=tutorialAnchors[player]
+    if anchored and (anchored~=root or not locked) then
+        if anchored.Parent then anchored.Anchored=false end
+        tutorialAnchors[player]=nil
+    end
+    if locked and root and not root.Anchored then
+        root.Anchored=true
+        root.AssemblyLinearVelocity=Vector3.zero
+        root.AssemblyAngularVelocity=Vector3.zero
+        tutorialAnchors[player]=root
+    end
+end
 local scanElapsed=0
 Run.Heartbeat:Connect(function(dt)
     scanElapsed+=dt
     if scanElapsed<0.1 then return end
     scanElapsed=0
     for _,p in Players:GetPlayers() do
-        if not lobbies.membership[p] and not practice.sessions[p] then
+        local inLobby=not lobbies.membership[p] and not practice.sessions[p]
+        local canWalk=inventory:canMoveInTutorial(p)
+        setTutorialAnchor(p,inLobby and canWalk==false)
+        if inLobby and canWalk then
             if LobbyWorld.onPad(practiceWorld,p.Character,"PracticePad",9) then enterPractice(p)
             elseif LobbyWorld.onPad(botWorld,p.Character,"BotPad",9) then enterBots(p)
             elseif LobbyWorld.onPad(world,p.Character) then enterQueue(p) end
@@ -208,6 +227,7 @@ Run.Heartbeat:Connect(function(dt)
 end)
 
 Players.PlayerRemoving:Connect(function(p)
+    tutorialAnchors[p]=nil
     practice:remove(p)
     local entry=lobbies.membership[p]
     if entry and entry.room.sim.phase=="Playing" and not entry.room.sim.botDuel then recordStats(p,entry.room.sim,"loss",entry.seat) end

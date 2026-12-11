@@ -59,6 +59,12 @@ function Service:ready(player)
     local r=self.records[player]
     return r~=nil and r.data~=nil and not r.leaving and not r.pending and (not self.storage or r.expires>os.time())
 end
+function Service:canMoveInTutorial(player)
+    local r=self.records[player]
+    local data=r and r.data
+    if not data then return nil end
+    return data.tutorialEnded or r.tutorialWalkReady==true and Model.tutorialCrateStepDone(data)
+end
 function Service:snapshot(player)
     local r=self.records[player]
     return {data=r and r.data and Model.validate(r.data),version=r and r.version or 0,
@@ -142,7 +148,7 @@ function Service:maintain(player,r)
             -- Record each UTC day the player is present in the same leased save as inventory.
             local now=os.time()
             local login=Daily.canRecordLogin(r.data.daily,now)
-            if login or #(r.statsQueue or {})>0 or Quests.stale(r.data.quests,now) then
+            if login or #(r.statsQueue or {})>0 or r.tutorialFinished and not r.data.tutorialEnded or Quests.stale(r.data.quests,now) then
                 r.pending=Model.validate(r.data)
                 if login then Daily.recordLogin(r.pending.daily,now) end
                 self:mergeStats(r,r.pending)
@@ -171,6 +177,7 @@ end
 -- Bounded batches keep every queued result in the receipt window until its save
 -- is acknowledged, including an UpdateAsync timeout after the write committed.
 function Service:mergeStats(r,data)
+    if r.tutorialFinished then data.tutorialEnded=true end
     for i=1,math.min(64,#(r.statsQueue or {})) do
         local ok,replay=Stats.record(data.stats,r.statsQueue[i])
         assert(ok,"Invalid server stats event")
@@ -182,6 +189,14 @@ function Service:mergeStats(r,data)
         end
     end
     Model.rollQuests(data,os.time())
+end
+function Service:finishTutorial(player)
+    local r=self.records[player]
+    if not r or r.leaving or r.tutorialFinished or r.data and r.data.tutorialEnded then return end
+    r.tutorialFinished=true
+    task.defer(function()
+        if self.records[player]==r then self:maintain(player,r) end
+    end)
 end
 -- Quest rows this result moves, measured against every result already queued.
 function Service:questRecap(r,event)
@@ -254,7 +269,7 @@ function Service:remove(player)
     while r.busy do task.wait() end
     if r.data and (not self.storage or r.expires>os.time()) then
         if r.pending then self:flush(player,r) end
-        while not r.pending and #(r.statsQueue or {})>0 do
+        while not r.pending and (#(r.statsQueue or {})>0 or r.tutorialFinished and not r.data.tutorialEnded) do
             r.pending=Model.validate(r.data);self:mergeStats(r,r.pending)
             if not self:flush(player,r) then break end
         end
@@ -274,10 +289,24 @@ function Service:request(player,action,id,key)
     r.lastRequest=now
     if action=="read" and id==nil and key==nil then return {ok=true,profile=self:snapshot(player)} end
     if type(id)~="string" or #id>64 or (not openCount and key~=nil) then return {ok=false,message="Invalid request."} end
+    if action=="tutorialWalk" and id=="ready" then
+        if not self:ready(player) or self.canUse and not self.canUse(player) then
+            return {ok=false,message="Return to the lobby to continue the tutorial."}
+        end
+        if not r.data.tutorialEnded and not Model.tutorialCrateStepDone(r.data) then
+            return {ok=false,message="Finish opening your first crate."}
+        end
+        r.tutorialWalkReady=true
+        return {ok=true}
+    end
     local ok,result=self:mutate(player,function(data)
         if action=="ackRetirements" then return Model.ackRetirements(data,id) end
         if self.canUse and not self.canUse(player) then return false,"Return to the lobby to manage your inventory." end
-        if action=="claimQuest" then return Model.claimQuest(data,id,os.time())
+        if action=="skipTutorial" and id=="confirmed" then
+            if data.tutorialEnded then return true,nil,true end
+            data.tutorialEnded=true
+            return true
+        elseif action=="claimQuest" then return Model.claimQuest(data,id,os.time())
         elseif action=="claimQuestSet" then return Model.claimQuestSet(data,id,os.time())
         elseif action=="ackQuests" and id=="auto" then return Quests.ack(data.quests)
         elseif action=="checkIn" then return Model.checkIn(data,id,os.time())

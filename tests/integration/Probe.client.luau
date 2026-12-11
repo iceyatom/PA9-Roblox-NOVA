@@ -39,7 +39,15 @@ local function click(pos,hold)
 end
 local function center(f) return f.AbsolutePosition+f.AbsoluteSize/2 end
 local function handle(cmd,arg)
-    if cmd=="statsHidden" then
+    if cmd=="skipTutorial" then
+        for _=1,8 do
+            local result=shared.InventoryRequest:InvokeServer("skipTutorial","confirmed")
+            if result.ok then return true end
+            assert(result.message=="Please wait.",result.message)
+            task.wait(.2)
+        end
+        error("Tutorial skip stayed throttled")
+    elseif cmd=="statsHidden" then
         assert(not player.PlayerGui.NOVAStats.Enabled,"Career stats stayed visible during a duel")
         return true
     elseif cmd=="statsUI" then

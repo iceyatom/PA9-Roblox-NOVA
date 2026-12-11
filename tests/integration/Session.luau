@@ -46,9 +46,15 @@ return function()
     local function waitPhase(p,phase)
         return untilTrue(function() local r=read(p); return r.phase==phase and (phase~="Results" or r.resultsReady) and r end,phase=="Results" and 18 or 12,phase)
     end
-    -- Clients spawn in the 3D lobby. Standing on the pad queues them for Map 1.
+    local skippedTutorial={}
+    -- These match scenarios start after onboarding.
     local function queue(p)
         local root=untilTrue(function() return p.Character and p.Character:FindFirstChild("HumanoidRootPart") end,20,"lobby character for "..p.Name)
+        if not skippedTutorial[p] then
+            untilTrue(function() return p:GetAttribute("InventoryReady") end,15,"inventory for "..p.Name)
+            assert(request(p,"skipTutorial"))
+            skippedTutorial[p]=true
+        end
         local pad=workspace.NOVALobby.QueuePad
         root.Parent:PivotTo(CFrame.new(pad.Position+Vector3.new(0,4,0)))
         untilTrue(function()

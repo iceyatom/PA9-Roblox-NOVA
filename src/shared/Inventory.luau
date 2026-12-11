@@ -11,7 +11,7 @@ local GrantStackLimit=1000000
 local function integer(n,max) return type(n)=="number" and n==n and n>=0 and n<=max and n%1==0 end
 function Inventory.new()
     return {owned={},equipped=table.clone(Catalog.defaults),favorites={},shards=0,receipts={},receiptOrder={},wins={},openSequence=0,reducedEffects=false,retirementSequence=0,
-        musicMuted=false,soundEffectsMuted=false,crateChance=Drop.BaseChance,dropReceipts={},dropOrder={},boosts={xp=0,crate=0},purchases={},purchaseOrder={},daily=Daily.new(),stats=Stats.new(),quests=Quests.new()}
+        musicMuted=false,soundEffectsMuted=false,tutorialEnded=false,crateChance=Drop.BaseChance,dropReceipts={},dropOrder={},boosts={xp=0,crate=0},purchases={},purchaseOrder={},daily=Daily.new(),stats=Stats.new(),quests=Quests.new()}
 end
 -- Boosts are wall-clock expiry timestamps (os.time); 0 means never purchased.
 function Inventory.boostActive(data,kind,now)
@@ -21,6 +21,9 @@ function Inventory.owns(data,id)
     local item=Catalog.byId[id]
     return item~=nil and (item.default or (data.owned[id] or 0)>0)
 end
+function Inventory.tutorialCrateStepDone(data)
+    return data.daily.day>0 and (data.openSequence>0 or data.stats.cratesOpened>0 or not data.owned[SeasonOne.id])
+end
 function Inventory.validate(raw)
     if type(raw)~="table" or type(raw.owned)~="table" or type(raw.equipped)~="table"
         or type(raw.favorites)~="table" or not integer(raw.shards,1000000000) then return nil end
@@ -29,6 +32,9 @@ function Inventory.validate(raw)
     if not data.daily then return nil end
     data.stats=Stats.validate(raw.stats)
     if not data.stats then return nil end
+    -- Existing players who already know the flow do not get an introductory walkthrough.
+    data.tutorialEnded=raw.tutorialEnded==true or raw.tutorialEnded==nil
+        and (data.stats.matchesPlayed>0 or data.daily.day>1 or (type(raw.openSequence)=="number" and raw.openSequence>0))
     data.quests=Quests.validate(raw.quests)
     if not data.quests then return nil end
     if raw.stats==nil and integer(raw.openSequence,Stats.Limit) then data.stats.cratesOpened=raw.openSequence end
