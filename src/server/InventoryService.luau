@@ -107,6 +107,9 @@ function Service:flush(player,r)
             r.data=profile.data; r.expires=profile.expires; r.pending=nil
             self:ackStats(r)
             if candidate then r.version+=1 end
+            local opening=r.pendingCrateDisplay
+            r.pendingCrateDisplay=nil
+            if opening then task.defer(self.crateOpened,player,opening) end
             r.status=self.storage and "Inventory saved." or "Studio session inventory"
             return true
         end
@@ -128,7 +131,7 @@ function Service:maintain(player,r)
             if attempt<3 then task.wait(2^(attempt-1)) end
         end
         if profile then
-            r.data=profile.data; r.expires=profile.expires; r.pending=nil; r.version+=1
+            r.data=profile.data; r.expires=profile.expires; r.pending=nil; r.pendingCrateDisplay=nil; r.version+=1
             if r.questPaid==nil then r.questPaid=r.data.quests.claimedXP end
             r.status=self.storage and "Inventory saved." or "Studio session inventory"
         else r.status="Inventory unavailable. Retrying automatically…" end
@@ -298,7 +301,10 @@ function Service:request(player,action,id,key)
                 local rolls={};for _=1,openCount do table.insert(rolls,self.random:NextNumber()) end
                 success,receipt,replay=Model.openMany(data,id,key,openCount,rolls)
             end
-            if success and not replay then r.lastOpen=now end
+            if success and not replay then
+                r.lastOpen=now
+                if self.crateOpened then r.pendingCrateDisplay=openCount==1 and {receipt} or receipt end
+            end
             return success,receipt,replay
         end
         return false,"Unknown inventory action."

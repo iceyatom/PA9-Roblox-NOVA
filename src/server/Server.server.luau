@@ -70,6 +70,7 @@ local state = remote("State")
 local input = remote("Input")
 local practiceState=remote("PracticeState")
 local practiceInput=remote("PracticeInput")
+inventory.crateOpened=require(script.Parent.LobbyCrates).broadcast(world,remote("LobbyCrates"),inventory.canUse)
 local function sendPractice(p,s)
     if p.Parent~=Players then return end
     practiceState:FireClient(p,{id=s.id,phase=s.phase,starts=s.starts,ends=s.ends,score=s.score,

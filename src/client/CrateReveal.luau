@@ -8,6 +8,7 @@ local Catalog=require(game.ReplicatedStorage.NOVA.InventoryCatalog)
 local Preview=require(script.Parent.InventoryPreview)
 local Style=require(script.Parent.InventoryStyle)
 local ReelAudio=require(script.Parent.ReelAudio)
+local Reel=require(game.ReplicatedStorage.NOVA.CrateReel)
 local ItemUnlock=require(script.Parent.ItemUnlock)
 local itemTypes={skins="Skin",bullets="Bullet Skin",tracers="Tracer",backgrounds="Player Background",sounds="Sound Effect",tokens="2× Token"}
 local Reveal={}; Reveal.__index=Reveal
@@ -112,10 +113,9 @@ function Reveal:show(receipt)
     end
     Style.round(viewport,10)
     local strip=W.box(viewport,"Reel",0,0,6500,178,nil,42)
-    local random=Random.new(); local winner=36; local stride=142
-    for i=1,43 do
-        local entry=Catalog.byId[Catalog.roll(crate,random:NextNumber())]
-        if i==winner then entry=item end
+    local cards,winner=Reel.cards(receipt,1,1,game.Players.LocalPlayer.UserId)
+    local stride=142
+    for i,entry in cards do
         local card=W.box(strip,"Reward"..i,(i-1)*stride,8,132,162,C.ink,43)
         Style.round(card,8)
         W.box(card,"Rarity",0,156,132,6,W.rgb(Catalog.rarityColors[entry.rarity]),44)
@@ -144,7 +144,7 @@ function Reveal:show(receipt)
     end
     tickAudio()
     self.rollConnection=Run.RenderStepped:Connect(tickAudio)
-    self.tween=Tween:Create(strip,TweenInfo.new(5.8,Enum.EasingStyle.Quint,Enum.EasingDirection.Out),
+    self.tween=Tween:Create(strip,TweenInfo.new(Reel.RollTime,Enum.EasingStyle.Quint,Enum.EasingDirection.Out),
         {Position=UDim2.fromOffset(target,0)})
     self.tween.Completed:Once(function(state)
         if state~=Enum.PlaybackState.Completed or self.generation~=generation or not self.active then return end

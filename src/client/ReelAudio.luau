@@ -2,12 +2,17 @@
 local Content=game:GetService("ContentProvider")
 local Mix=require(script.Parent.AudioMix)
 local Audio={SoundId="rbxassetid://92334355914521",Volume=.5}; Audio.__index=Audio
-function Audio.new(parent,prefix)
+function Audio.new(parent,prefix,spatial)
     local self=setmetatable({sounds={},voice=0},Audio)
-    for i=1,24 do
+    for i=1,spatial and 4 or 24 do
         local sound=Instance.new("Sound")
         sound.Name=(prefix or "ReelClick")..i; sound.SoundId=Audio.SoundId; sound.Volume=Audio.Volume
         sound.SoundGroup=Mix.effects
+        if spatial then
+            sound.Volume=.22
+            sound.RollOffMinDistance=5
+            sound.RollOffMaxDistance=38
+        end
         sound.Parent=parent; table.insert(self.sounds,sound)
     end
     task.spawn(function() pcall(function() Content:PreloadAsync(self.sounds) end) end)

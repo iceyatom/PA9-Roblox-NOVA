@@ -40,6 +40,7 @@ end,settings,player.PlayerGui)
 local settingsMenu=require(script.Parent.SettingsMenu).new(player.PlayerGui,settings,clear)
 local progressionHud,progressionMenu=require(script.Parent.ProgressionHud).new(player.PlayerGui,clear)
 local inventory=require(script.Parent.InventoryMenu).new(player.PlayerGui,clear)
+local setLobbyCrates=require(script.Parent.LobbyCrates).listen(shared:WaitForChild("LobbyCrates"))
 local shop
 shop=require(script.Parent.ShopMenu).new(player.PlayerGui,clear,nil,{
     profile=function() return inventory.profile end,
@@ -117,6 +118,7 @@ local inDuel
 local function setMode(duel)
     if inDuel==duel then return end
     inDuel=duel
+    setLobbyCrates(not duel)
     lobbyMusic:setActive(not duel)
     settingsMenu:setAvailable(not duel)
     hud.gui.Enabled=duel

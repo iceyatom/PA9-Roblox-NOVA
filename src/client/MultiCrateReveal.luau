@@ -9,8 +9,8 @@ local Preview=require(script.Parent.InventoryPreview)
 local Batch=require(script.Parent.BatchOneVisuals)
 local Audio=require(script.Parent.ReelAudio)
 local RevealAudio=require(script.Parent.RevealAudio)
+local Reel=require(game.ReplicatedStorage.NOVA.CrateReel)
 local C=W.colors
-local rollTime=5.8
 local Multi={};Multi.__index=Multi
 local types={skins="Skin",bullets="Bullet skin",tracers="Tracer",backgrounds="Player background",sounds="Sound effect",tokens="2× token"}
 function Multi.new(panel,receipts,equipment,onDone,onReady)
@@ -105,20 +105,18 @@ function Multi:play()
     self.done.Activated:Connect(self.onDone)
     local rowHeight=#self.receipts==5 and 100 or 166
     self.reduced=Batch.reduced()
-    local random=Random.new()
     for index,receipt in self.receipts do
+        local delay,duration=Reel.timing(#self.receipts,index)
         local frame=W.box(self.root,"Opening"..index,12,54+(index-1)*(rowHeight+6),width-24,rowHeight,C.panel,41)
-        Style.round(frame,8);frame:SetAttribute("Phase","waiting");frame:SetAttribute("StartDelay",(index-1)*.24)
+        Style.round(frame,8);frame:SetAttribute("Phase","waiting");frame:SetAttribute("StartDelay",delay)
         local viewport=W.box(frame,"Viewport",0,0,width-24,rowHeight,nil,42);viewport.ClipsDescendants=true
         local row={frame=frame,viewport=viewport,item=Catalog.byId[receipt.itemId],receipt=receipt,audio=Audio.new(frame,"Reel"..index.."Click")}
         table.insert(self.rows,row)
         if not self.reduced then
             local stride,cardWidth=128,118
             local strip=W.box(viewport,"Reel",0,0,5500,rowHeight,nil,43)
-            local winner=32+index
-            local crate=Catalog.byId[receipt.crateId]
-            for i=1,40 do
-                local item=i==winner and row.item or Catalog.byId[Catalog.roll(crate,random:NextNumber())]
+            local cards,winner=Reel.cards(receipt,index,#self.receipts,game.Players.LocalPlayer.UserId)
+            for i,item in cards do
                 local card=W.box(strip,"Reward"..i,(i-1)*stride,5,cardWidth,rowHeight-10,C.ink,44)
                 Style.round(card,6)
                 local iconSize=math.min(92,rowHeight-44)
@@ -129,12 +127,11 @@ function Multi:play()
             end
             local pin=W.box(viewport,"Pin",(width-24)/2-2,0,4,rowHeight,C.mint,46);pin.BackgroundTransparency=.35
             local center=(width-24)/2
-            local target=center-((winner-1)*stride+cardWidth/2)+random:NextNumber(-12,12)
-            task.delay((index-1)*.24,function()
+            local target=center-((winner-1)*stride+cardWidth/2)
+            task.delay(delay,function()
                 if self.closed then return end
                 frame:SetAttribute("Phase","spinning")
                 row.connection=Run.RenderStepped:Connect(function() row.audio:advance(math.floor((center-strip.Position.X.Offset-cardWidth/2)/stride)) end)
-                local duration=rollTime+index*.13
                 row.tween=Tween:Create(strip,TweenInfo.new(duration,Enum.EasingStyle.Quint,Enum.EasingDirection.Out),{Position=UDim2.fromOffset(target,0)})
                 row.tween.Completed:Once(function(state) if state==Enum.PlaybackState.Completed then self:complete(row) end end)
                 row.tween:Play()
