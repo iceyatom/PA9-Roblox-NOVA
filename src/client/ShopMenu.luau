@@ -21,6 +21,11 @@ local mobile=UIS.TouchEnabled
 local Reveal=require(script.Parent.ShopReveal)
 local C=W.colors
 local robux=utf8.char(0xE002) -- Roblox's built-in Robux glyph
+local crateHighlights={
+    crates_50={tag="Popular",interval=8,delay=3.4},
+    crates_100={tag="Best Value",interval=4,delay=1.2},
+}
+local glintStart=UDim2.fromScale(-.58,0)
 local Menu={}; Menu.__index=Menu
 local function gamepad() return UIS:GetLastInputType().Name:sub(1,7)=="Gamepad" end
 local function rect(object,x,y,w,h) object.Position=UDim2.fromOffset(x,y); object.Size=UDim2.fromOffset(w,h) end
@@ -50,7 +55,7 @@ end
 -- links: profile() returns the inventory menu's latest profile; crates() and contents() open the inventory.
 function Menu.new(playerGui,clear,beforeOpen,links)
     local self=setmetatable({clear=clear,beforeOpen=beforeOpen,links=links or {},section=1,available=true,opened=false,
-        cards={},buttons={},chips={}},Menu)
+        cards={},buttons={},chips={},bundleEffects={}},Menu)
     local gui=Instance.new("ScreenGui"); gui.Name="NOVAShop"; gui.ResetOnSpawn=false; gui.DisplayOrder=8
     gui.ZIndexBehavior=Enum.ZIndexBehavior.Sibling; gui.Parent=playerGui; self.gui=gui
     local launcher=W.button(gui,"ShopButton",16,176,220,72,"",false); self.launcher=launcher
@@ -302,6 +307,19 @@ function Menu:tick()
         end
     end
     if not self.opened then return end
+    local animate=not self.reveal.active and not self.confirmation and player:GetAttribute("ReducedEffects")~=true
+    for _,effect in self.bundleEffects do
+        if not animate then
+            if effect.strip.Visible then
+                effect.sweep:Cancel();effect.strip.Visible=false
+                effect.pop:Cancel();effect.settle:Cancel();effect.scale.Scale=1
+            end
+        elseif now>=effect.next then
+            effect.next=now+effect.interval
+            effect.strip.Position=glintStart;effect.strip.Visible=true
+            effect.sweep:Play();effect.pop:Play()
+        end
+    end
     self.reveal:tick(now)
     local section=Shop.sections[self.section]
     if section.id=="crates" then
@@ -408,6 +426,48 @@ local function savingsBadge(card,product,x,y,small)
     local label=W.text(badge,"Label",0,0,width,24,(small and "-%d%%" or "SAVE %d%%"):format(savings),13,C.ink,Enum.Font.GothamBlack)
     label.TextXAlignment=Enum.TextXAlignment.Center
 end
+local function bundleBadge(card,highlight,compact)
+    local width=compact and 82 or 92
+    local height=compact and 20 or 24
+    local badge=W.box(card,"BundleBadge",0,0,width,height,W.rgb("cf3047"),7)
+    badge.AnchorPoint=Vector2.new(.5,.5)
+    badge.Position=UDim2.new(1,compact and -33 or -31,0,compact and 3 or 4)
+    badge.Rotation=14
+    Style.round(badge,6)
+    local label=W.text(badge,"Label",3,0,width-6,height,highlight.tag,14,C.white,Enum.Font.GothamBlack)
+    label.TextXAlignment=Enum.TextXAlignment.Center
+    label.TextScaled=true
+    local limit=Instance.new("UITextSizeConstraint");limit.MinTextSize=10;limit.MaxTextSize=14;limit.Parent=label
+    local scale=Instance.new("UIScale")
+    scale.Name="PopScale";scale.Parent=badge
+    return scale
+end
+local function bundleAnimation(card,highlight,compact)
+    local scale=bundleBadge(card,highlight,compact)
+    local layer=W.box(card,"Glint",0,0,0,0,nil,2)
+    layer.Size=UDim2.fromScale(1,1);layer.ClipsDescendants=true
+    Style.round(layer,10)
+    local strip=W.box(layer,"Sweep",0,0,0,0,W.rgb("f3e9ff"))
+    strip.Position=glintStart;strip.Size=UDim2.fromScale(.55,1);strip.Visible=false
+    local gradient=Instance.new("UIGradient")
+    gradient.Rotation=17
+    gradient.Transparency=NumberSequence.new({
+        NumberSequenceKeypoint.new(0,1),NumberSequenceKeypoint.new(.36,1),NumberSequenceKeypoint.new(.46,.83),
+        NumberSequenceKeypoint.new(.52,.34),NumberSequenceKeypoint.new(.59,.87),NumberSequenceKeypoint.new(.72,1),
+        NumberSequenceKeypoint.new(1,1),
+    })
+    gradient.Parent=strip
+    local sweep=Tween:Create(strip,TweenInfo.new(.9,Enum.EasingStyle.Linear),{Position=UDim2.fromScale(1.06,0)})
+    local pop=Tween:Create(scale,TweenInfo.new(.13,Enum.EasingStyle.Back,Enum.EasingDirection.Out),{Scale=1.13})
+    local settle=Tween:Create(scale,TweenInfo.new(.18,Enum.EasingStyle.Quad,Enum.EasingDirection.Out),{Scale=1})
+    sweep.Completed:Connect(function() strip.Visible=false end)
+    pop.Completed:Connect(function(state)
+        if state==Enum.PlaybackState.Completed then settle:Play() end
+    end)
+    card.Destroying:Once(function() sweep:Destroy();pop:Destroy();settle:Destroy() end)
+    return {strip=strip,sweep=sweep,scale=scale,pop=pop,settle=settle,
+        interval=highlight.interval,next=workspace:GetServerTimeNow()+highlight.delay}
+end
 -- Bundles read as a pile: more crates behind the front one, with the count on a tag.
 local function offerArt(card,product,x,y,size)
     local holder=W.box(card,"Art",x,y,size,size)
@@ -440,7 +500,7 @@ function Menu:refresh()
     self.contentsButton.Active=not self.reveal.active and not self.confirmation; self.contentsButton.Selectable=self.contentsButton.Visible and self.contentsButton.Active
     local focusId=Gui.SelectedObject and Gui.SelectedObject:GetAttribute("ProductId")
     for _,card in self.cards do card:Destroy() end
-    self.cards={}; self.buttons={}
+    self.cards={}; self.buttons={}; self.bundleEffects={}
     local products=section.products
     local inner=self.inner or 992
     local gap=#products>3 and 12 or 16
@@ -449,6 +509,7 @@ function Menu:refresh()
     for i,product in products do
         local card,button
         local title=Shop.title(product)
+        local highlight=crateHighlights[product.id]
         local text,active=self:offerState(product,profile)
         if self.compact then
             -- Phone-width rows: art, name and markdown on the left; sale price over the button on the right.
@@ -465,18 +526,19 @@ function Menu:refresh()
             local limit=Instance.new("UITextSizeConstraint"); limit.MinTextSize=11; limit.MaxTextSize=narrow and 17 or 20; limit.Parent=name
             W.text(card,"Kind",left,product.listPrice and 36 or 50,textWidth,20,section.unit,narrow and 13 or 14,C.muted,Enum.Font.GothamBold)
             savingsBadge(card,product,left,64,narrow)
+            local priceY,priceHeight=highlight and 27 or 8,highlight and 24 or 30
             if narrow then
                 priceRow(card,product,left+60,64,textWidth-52,24,Enum.HorizontalAlignment.Left,false,"list")
-                priceRow(card,product,inner-side-12,8,side,30,Enum.HorizontalAlignment.Right,false,"sale")
+                priceRow(card,product,inner-side-12,priceY,side,priceHeight,Enum.HorizontalAlignment.Right,false,"sale")
             else
-                priceRow(card,product,inner-side-12,8,side,30,Enum.HorizontalAlignment.Right,false)
+                priceRow(card,product,inner-side-12,priceY,side,priceHeight,Enum.HorizontalAlignment.Right,false)
             end
-            button=Style.button(card,"Buy",inner-side-12,44,side,42,text,true)
+            button=Style.button(card,"Buy",inner-side-12,highlight and 53 or 44,side,42,text,true)
         else
             card=W.box(self.offers,product.id,(i-1)*(cardWidth+gap),0,cardWidth,372,C.ink)
             local art=math.min(150,cardWidth-44)
             offerArt(card,product,(cardWidth-art)/2,30+(150-art)/2,art)
-            savingsBadge(card,product,12,12)
+            savingsBadge(card,product,12,12,highlight~=nil)
             local name=W.text(card,"Title",8,196,cardWidth-16,32,title,cardWidth<240 and 22 or 26,C.white,Enum.Font.GothamBlack)
             name.TextXAlignment=Enum.TextXAlignment.Center
             local kind=W.text(card,"Kind",8,228,cardWidth-16,20,section.unit,15,C.muted,Enum.Font.GothamBold)
@@ -485,6 +547,7 @@ function Menu:refresh()
             button=Style.button(card,"Buy",16,310,cardWidth-32,46,text,true)
         end
         Style.surface(card,10)
+        if highlight then table.insert(self.bundleEffects,bundleAnimation(card,highlight,self.compact)) end
         card:SetAttribute("ShopOffer",product.id)
         button:SetAttribute("ProductId",product.id)
         button.TextSize=#text>12 and 14 or 18

@@ -12,17 +12,16 @@ Shop.sections={
 }
 Shop.products={
     {id="xp_15",section="xp",minutes=15,price=99,productId=3730608242},
-    -- Product IDs and current prices match the Creator Dashboard configuration.
     {id="xp_30",section="xp",minutes=30,price=159,listPrice=198,productId=3730608283},
     {id="xp_60",section="xp",minutes=60,price=316,listPrice=396,productId=3730608303},
     {id="crate2x_15",section="crate",minutes=15,price=149,productId=3730608412},
     {id="crate2x_30",section="crate",minutes=30,price=238,listPrice=298,productId=3730608516},
     {id="crate2x_60",section="crate",minutes=60,price=476,listPrice=596,productId=3730608550},
-    {id="crates_1",section="crates",quantity=1,price=49,productId=3730605879},
-    {id="crates_5",section="crates",quantity=5,price=196,listPrice=245,productId=3730607863},
-    {id="crates_10",section="crates",quantity=10,price=392,listPrice=490,productId=3730607934},
-    {id="crates_50",section="crates",quantity=50,price=1960,listPrice=2450,productId=3730607984},
-    {id="crates_100",section="crates",quantity=100,price=3200,listPrice=4900,productId=3730608105},
+    {id="crates_1",section="crates",quantity=1,price=19,productId=3730605879},
+    {id="crates_5",section="crates",quantity=5,price=76,listPrice=95,productId=3730607863},
+    {id="crates_10",section="crates",quantity=10,price=152,listPrice=190,productId=3730607934},
+    {id="crates_50",section="crates",quantity=50,price=760,listPrice=950,productId=3730607984},
+    {id="crates_100",section="crates",quantity=100,price=1241,listPrice=1900,productId=3730608105},
 }
 Shop.byId,Shop.byProductId,Shop.sectionById={},{},{}
 for _,section in Shop.sections do Shop.sectionById[section.id]=section; section.products={} end

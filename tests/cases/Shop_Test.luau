@@ -5,10 +5,10 @@ return function(t)
     local Rewards=require(shared.XPRewards)
     local now=1800000000
     local function price(id) local p=Shop.byId[id];return p.price,p.listPrice end
-    t.test("shop offers match the published prices and markdowns",function()
+    t.test("shop offers use the configured prices and markdowns",function()
         local expected={xp_15={99},xp_30={159,198},xp_60={316,396},
             crate2x_15={149},crate2x_30={238,298},crate2x_60={476,596},
-            crates_1={49},crates_5={196,245},crates_10={392,490},crates_50={1960,2450},crates_100={3200,4900}}
+            crates_1={19},crates_5={76,95},crates_10={152,190},crates_50={760,950},crates_100={1241,1900}}
         local count=0
         for id,row in expected do
             local sale,list=price(id);count+=1
@@ -16,10 +16,11 @@ return function(t)
         end
         assert(count==#Shop.products)
         assert(Shop.savings(Shop.byId.xp_15)==0 and Shop.savings(Shop.byId.xp_30)==20 and Shop.savings(Shop.byId.xp_60)==20
-            and Shop.savings(Shop.byId.crates_5)==20 and Shop.savings(Shop.byId.crates_50)==20 and Shop.savings(Shop.byId.crates_100)==35)
+            and Shop.savings(Shop.byId.crates_5)==20 and Shop.savings(Shop.byId.crates_10)==20
+            and Shop.savings(Shop.byId.crates_50)==20 and Shop.savings(Shop.byId.crates_100)==35)
         for _,product in Shop.products do
             assert((product.minutes~=nil)~=(product.quantity~=nil) and Shop.sectionById[product.section])
-            if product.quantity and product.listPrice then assert(product.listPrice==49*product.quantity) end
+            if product.quantity and product.listPrice then assert(product.listPrice==19*product.quantity) end
         end
         assert(Shop.commas(1960)=="1,960" and Shop.commas(99)=="99" and Shop.clock(905)=="15:05" and Shop.clock(3725)=="1:02:05")
     end)

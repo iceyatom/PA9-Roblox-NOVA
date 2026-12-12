@@ -135,6 +135,14 @@ function Menu.new(playerGui,clear,beforeOpen)
     end,function(crate,count) self:request("open",crate.id,count) end)
     self.contentsButton=Style.button(details,"ViewContents",178,detailPreviewY,144,detailButtonHeight,"View contents",false)
     self.contentsButton.Visible=false
+    self.playSoundButton=Style.button(details,"PlaySound",178,detailPreviewY,144,detailButtonHeight,"Play sound",false)
+    self.playSoundButton.Visible=false
+    self.playSoundButton.Activated:Connect(function()
+        local item=Catalog.byId[self.selected]
+        if item and item.category=="sounds" and self.playSoundButton.Active then
+            Preview.stopSounds(self.gui); Preview.sound(self.gui,item)
+        end
+    end)
     self.contentsButton.Activated:Connect(function()
         local item=Catalog.byId[self.selected]
         if item and item.rewards and not self.reveal.active then
@@ -466,9 +474,20 @@ function Menu:refresh()
             self.description.Text=table.concat(lines,"\n")
         end
         local crate=item.rewards~=nil
+        local soundItem=item.category=="sounds"
+        local split=crate or soundItem
         local width=self.details.Size.X.Offset-36
-        self.previewButton.Size=UDim2.fromOffset(crate and (width-8)/2 or width,detailButtonHeight)
-        self.previewButton.TextSize=crate and 14 or 18
+        self.previewButton.Size=UDim2.fromOffset(split and (width-8)/2 or width,detailButtonHeight)
+        self.previewButton.TextSize=split and 14 or 18
+        local audible=soundItem and (item.setId~=nil or (item.sound~=nil and item.sound~=""))
+        self.playSoundButton.Visible=soundItem
+        self.playSoundButton.Position=UDim2.fromOffset(18+(width+8)/2,detailPreviewY)
+        self.playSoundButton.Size=UDim2.fromOffset((width-8)/2,detailButtonHeight)
+        self.playSoundButton.TextSize=14
+        self.playSoundButton.Text=audible and "Play sound" or "Silent"
+        self.playSoundButton.Active=audible and not self.reveal.active
+        self.playSoundButton.Selectable=soundItem and self.playSoundButton.Active
+        self.playSoundButton.AutoButtonColor=self.playSoundButton.Active
         self.contentsButton.Position=UDim2.fromOffset(18+(width+8)/2,detailPreviewY)
         self.contentsButton.Size=UDim2.fromOffset((width-8)/2,detailButtonHeight)
         self.contentsButton.Visible=crate
