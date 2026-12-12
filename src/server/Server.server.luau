@@ -50,6 +50,10 @@ local botWorld=require(script.Parent.BotWorld).ensure(world)
 local practice=require(script.Parent.Practice).new()
 progression.canPrestige=function(p) return not lobbies.membership[p] and not practice.sessions[p] end
 inventory.canUse=progression.canPrestige
+inventory.canUseResultToken=function(player)
+    local entry=lobbies.membership[player]
+    return entry and entry.room.sim.phase=="Results"
+end
 require(script.Parent.ShopService).new(inventory)
 local leaderboard=require(script.Parent.PracticeLeaderboard).new(practiceWorld.Leaderboard)
 local statsBoards=require(script.Parent.StatsWorld).ensure(world,practiceWorld.Leaderboard)
@@ -89,7 +93,7 @@ local function broadcast(room)
     for i=1,2 do
         local p,b = sim.seats[i],sim.bodies[i]
         local bot=Bots.is(p) and p.level or nil
-        snap.players[i] = {uid=p and p.UserId,name=p and p.DisplayName,bot=bot,x=b.x,y=b.y,hp=b.hp,acceptedShots=b.acceptedShots or 0,vote=sim.votes[i] == true,
+        snap.players[i] = {uid=p and p.UserId,name=p and p.DisplayName,username=p and not bot and p.Name or nil,bot=bot,x=b.x,y=b.y,hp=b.hp,acceptedShots=b.acceptedShots or 0,vote=sim.votes[i] == true,
             winStreak=p and not bot and p:GetAttribute("WinStreak") or 0,
             progression=p and progression:view(p),cosmetics=p and inventory:view(p),xpAward=sim.rewards[i],xpRecap=sim.xpRecaps[i],questRecap=sim.questRecaps[i]}
     end

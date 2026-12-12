@@ -1,5 +1,4 @@
 local Tween=game:GetService("TweenService")
-local player=game:GetService("Players").LocalPlayer
 local shared=game.ReplicatedStorage.NOVA
 local Quests=require(shared.Quests)
 local Catalog=require(shared.InventoryCatalog)
@@ -59,40 +58,72 @@ local function bar(parent,x,y,width,fraction,color)
 end
 
 function Board.new(parent)
-    return setmetatable({root=W.box(parent,"List",0,0,0,0),dials={},timers={},actions={}},Board)
+    return setmetatable({root=W.box(parent,"List",0,0,0,0),timers={},actions={},bursts={}},Board)
 end
 
-function Board:setMotion(active)
-    local enabled=active and player:GetAttribute("ReducedEffects")~=true
-    for _,dial in self.dials do
-        if enabled and not dial.tween then
-            dial.wheel.Rotation=0
-            dial.tween=Tween:Create(dial.wheel,TweenInfo.new(dial.period,Enum.EasingStyle.Linear,Enum.EasingDirection.InOut,-1),{Rotation=360})
-            dial.tween:Play()
-        elseif not enabled and dial.tween then
-            dial.tween:Cancel();dial.tween:Destroy();dial.tween=nil;dial.wheel.Rotation=0
+-- White rays fade out before the edge of each reward slot.
+local rayFade=NumberSequence.new({
+    NumberSequenceKeypoint.new(0,1),
+    NumberSequenceKeypoint.new(.12,.52),
+    NumberSequenceKeypoint.new(.30,.13),
+    NumberSequenceKeypoint.new(.5,0),
+    NumberSequenceKeypoint.new(.70,.13),
+    NumberSequenceKeypoint.new(.88,.52),
+    NumberSequenceKeypoint.new(1,1),
+})
+local function rewardIcon(parent,item,centerX,centerY,size)
+    local icon=Preview.icon(parent,item,centerX,centerY,size)
+    icon.AnchorPoint=Vector2.new(.5,.5)
+end
+
+function Board:rewardGlow(parent,centerX,centerY,size)
+    local glow=W.box(parent,"RewardGlow",centerX,centerY,size,size)
+    glow.AnchorPoint=Vector2.new(.5,.5)
+    local white=Color3.new(1,1,1)
+    for i=1,5 do
+        local diameter=size*(.82-i*.09)
+        local disk=W.box(glow,"Aura",0,0,diameter,diameter,white)
+        disk.AnchorPoint=Vector2.new(.5,.5)
+        disk.Position=UDim2.fromScale(.5,.5)
+        disk.BackgroundTransparency=.91
+        W.round(disk)
+    end
+    local rays=W.box(glow,"Rays",0,0,size,size)
+    self.bursts[rays]=false
+    for i=0,8 do
+        local length=size*(i%3==0 and 1 or .88)
+        local width=size*(i%3==0 and .18 or .11)
+        local rotation=8+i*20
+        -- Stack a soft outer beam and a narrow bright core.
+        for layer=1,2 do
+            local ray=W.box(rays,"Ray",0,0,width*(layer==1 and 1 or .46),length,white,2)
+            ray.AnchorPoint=Vector2.new(.5,.5)
+            ray.Position=UDim2.fromScale(.5,.5)
+            ray.Rotation=rotation
+            ray.BackgroundTransparency=layer==1 and .84 or .53
+            W.round(ray)
+            local fade=Instance.new("UIGradient")
+            fade.Rotation=90
+            fade.Transparency=rayFade
+            fade.Parent=ray
         end
     end
 end
 
-function Board:halo(parent,x,y,size,color,period)
-    local wheel=W.box(parent,"RewardDial",x,y,size,size,nil,1)
-    local ring=W.box(wheel,"OuterRing",3,3,size-6,size-6)
-    W.round(ring);W.stroke(ring,color,1);ring.UIStroke.Transparency=.68
-    local inner=W.box(wheel,"InnerRing",size*.13,size*.13,size*.74,size*.74,color)
-    inner.BackgroundTransparency=.85;W.round(inner);W.stroke(inner,color,1)
-    inner.UIStroke.Transparency=.58
-    for index=0,11 do
-        local angle=math.rad(index*30)
-        local long=index%3==0
-        local tick=W.box(wheel,"Tick",0,0,long and 3 or 2,math.max(3,size*(long and .09 or .055)),color)
-        tick.AnchorPoint=Vector2.new(.5,.5)
-        tick.Position=UDim2.fromScale(.5+.46*math.sin(angle),.5-.46*math.cos(angle))
-        tick.Rotation=index*30;tick.BackgroundTransparency=long and .20 or .55
-        Style.round(tick,2)
+local spin=TweenInfo.new(22,Enum.EasingStyle.Linear,Enum.EasingDirection.InOut,-1)
+function Board:setMotion(enabled)
+    for rays,tween in self.bursts do
+        if enabled and not tween then
+            local animation=Tween:Create(rays,spin,{Rotation=360})
+            self.bursts[rays]=animation
+            animation:Play()
+        elseif not enabled and tween then
+            tween:Cancel()
+            tween:Destroy()
+            rays.Rotation=0
+            self.bursts[rays]=false
+        end
     end
-    table.insert(self.dials,{wheel=wheel,period=period})
-    return wheel
 end
 
 function Board:updateTimers()
@@ -111,7 +142,7 @@ function Board:bonus(parent,kind,rotation,x,y,width,hero,compact,short,busy,clai
     local complete=0
     for _,row in rotation.list do if row.complete then complete+=1 end end
     local low=hero and short
-    local height=hero and (low and 158 or compact and 208 or 244) or 172
+    local height=hero and (low and 168 or compact and 224 or 268) or 194
     local color=ready and mint or isWeekly and lavender or W.rgb("81baff")
     local card=fill(parent,hero and "WeeklyBonus" or "DailyBonus",x,y,width,height,
         isWeekly and W.rgb("432777") or W.rgb("1a3862"),isWeekly and W.rgb("201533") or W.rgb("122039"),14)
@@ -120,15 +151,15 @@ function Board:bonus(parent,kind,rotation,x,y,width,hero,compact,short,busy,clai
     card.ClipsDescendants=true
 
     local pad=compact and 14 or 22
-    local artWidth=hero and (compact and 105 or math.min(268,math.floor(width*.30))) or 104
+    local artWidth=math.min(hero and 280 or 156,math.floor(width*(hero and .39 or .37)))
     local artX=width-artWidth-pad
     local mainWidth=artX-pad-12
-    local dialSize=hero and (low and math.min(126,artWidth) or compact and 112 or 206) or 94
+    local glowSize=math.min(artWidth,height-(hero and (low and 32 or 54) or 44))
     local center=artX+artWidth/2
-    local artY=(height-dialSize)/2
-    self:halo(card,center-dialSize/2,artY,dialSize,color,22)
-    local size=math.floor(dialSize*(hero and 1.01 or .88))
-    Preview.icon(card,Catalog.byId[Season.id],center-size/2,(height-size)/2-2,size)
+    local artCenterY=(height-(hero and (low and 32 or 54) or 44))/2
+    self:rewardGlow(card,center,artCenterY,glowSize)
+    local size=math.floor(glowSize*.80)
+    rewardIcon(card,Catalog.byId[Season.id],center,artCenterY,size)
     local quantity=Quests.SetBonusCrates[kind]
     local count=text(card,"CrateCount",artX,height-(low and 33 or hero and 54 or 46),artWidth,low and 26 or 36,
         "×"..quantity,low and 23 or hero and 32 or 25,C.white,Enum.Font.GothamBlack)
@@ -205,26 +236,28 @@ function Board:card(parent,row,x,y,width,height,compact,busy,claim)
     local area=W.box(card,"RewardArt",artX,5,artWidth,height-10,nil,1)
     if hasItems then
         local spacing=artWidth/#itemEntries
-        local ring=math.min(compact and 59 or 85,math.floor(spacing)+4)
-        self:halo(area,(artWidth-ring)/2,9,ring,color,18)
+        local glowSize=math.min(compact and 60 or 80,spacing-4)
+        local centerY=8+glowSize/2
         for i,entry in itemEntries do
             local item=Catalog.byId[entry.id]
             if not item then continue end
-            local size=math.min(compact and 57 or 67,spacing-2)
+            local size=math.floor(glowSize*.80)
             local center=(i-.5)*spacing
-            Preview.icon(area,item,center-size/2,10,size)
+            self:rewardGlow(area,center,centerY,glowSize)
+            rewardIcon(area,item,center,centerY,size)
             local amount=item.tokenKind and ("2× %s\n%dm"):format(item.tokenKind=="xp" and "XP" or "Crates",item.minutes)
                 or "×"..entry.quantity
-            local caption=fit(text(area,"ItemAmount",center-spacing/2,11+size,spacing,34,amount,
+            local caption=fit(text(area,"ItemAmount",center-spacing/2,10+glowSize,spacing,34,amount,
                 compact and 15 or 17,C.white),10)
             caption.TextXAlignment=Enum.TextXAlignment.Center
         end
     else
         local size=compact and 73 or 88
-        self:halo(area,(artWidth-size)/2,8,size,xpGold,20)
+        self:rewardGlow(area,artWidth/2,8+size/2,size)
         local coinSize=math.floor(size*.60)
-        local coin=fill(area,"XPBadge",(artWidth-coinSize)/2,8+(size-coinSize)/2,coinSize,coinSize,
+        local coin=fill(area,"XPBadge",artWidth/2,8+size/2,coinSize,coinSize,
             W.rgb("ffe6a7"),W.rgb("e59b3f"),30)
+        coin.AnchorPoint=Vector2.new(.5,.5)
         coin.ZIndex=2
         W.stroke(coin,W.rgb("fff4c9"),1)
         local glyph=text(coin,"XP",0,0,coinSize,coinSize,"XP",compact and 24 or 29,W.rgb("35200f"),Enum.Font.GothamBlack)
@@ -256,7 +289,8 @@ end
 function Board:render(tab,view,width,short,busy,claim)
     self:setMotion(false)
     self.root:ClearAllChildren()
-    self.dials,self.timers,self.actions,self.first={},{},{},nil
+    self.bursts={}
+    self.timers,self.actions,self.first={},{},nil
     local compact=width<540
     local height
     if not view then

@@ -13,12 +13,18 @@ Arena.__index=Arena
 function Arena.new(stage,selectedMap)
     local map=selectedMap or Maps.active()
     local self=setmetatable({map=map,stage=stage},Arena)
-    local unit=math.min(cfg.TilePixels,890/map.width,667/map.height)
+    -- Keep square tiles and leave room for the two side rails.
+    local maxWidth,maxHeight=924,770
+    local unit=math.min(maxWidth/map.width,maxHeight/map.height)
     self.unit=unit
     local width,height=unit*map.width,unit*map.height
-    local field=W.box(stage,"Map1",(1440-width)/2,76+(667-height)/2,width,height,W.rgb("080911"))
+    local field=W.box(stage,"Map1",(1440-width)/2,(810-height)/2,width,height,W.rgb("080911"))
     field.ClipsDescendants=true
     self.field=field
+    self.fieldScale=Instance.new("UIScale")
+    self.fieldScale.Parent=field
+    field.AnchorPoint=Vector2.new(.5,.5)
+    field.Position=UDim2.fromOffset(720,405)
     self.tailPool={}; self.tailCount=0
     self.mobile=game:GetService("UserInputService").TouchEnabled
     self.low=self.mobile; self.windowSeconds=0; self.windowFrames=0; self.slowFrames=0; self.headroom=0
@@ -118,14 +124,21 @@ function Arena:tail(tracer)
     node.Image=""; node.Visible=false; node.Parent=self.field
     return node
 end
+function Arena:fit(width,height)
+    self.fitWidth,self.fitHeight=width,height
+    self.fieldScale.Scale=math.min(width/(self.map.width*self.unit),height/(self.map.height*self.unit))
+end
+
 function Arena:setMap(id)
     if self.map.id==id then return end
     local masks=self.diagnostics.Visible
+    local width,height=self.fitWidth,self.fitHeight
     self.field:Destroy()
     local replacement=Arena.new(self.stage,Maps.load(id))
     for key in self do self[key]=nil end
     for key,value in replacement do self[key]=value end
     self.diagnostics.Visible=masks
+    if width then self:fit(width,height) end
 end
 
 function Arena:update(snap,time)

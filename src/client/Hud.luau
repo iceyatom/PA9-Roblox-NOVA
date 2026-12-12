@@ -31,23 +31,28 @@ function Hud.new(playerGui)
     local scale=Instance.new("UIScale")
     scale.Parent=origin
     self.stageScale=scale
-    local function resize()
-        scale.Scale=math.max(0.01,math.min(root.AbsoluteSize.X/1440,root.AbsoluteSize.Y/810))
-        if self.noticeScale and self.snap then self:update(self.snap,self.seat) end
-    end
-    root:GetPropertyChangedSignal("AbsoluteSize"):Connect(resize)
-    resize()
     local stage=W.box(origin,"Stage",-720,-405,1440,810,C.ink)
     self.stage=stage
-    self.mapCode=W.text(stage,"ArenaNumber",283,16,175,22,"MAP 01",15,C.purple)
-    self.mapTitle=W.text(stage,"ArenaTitle",283,34,420,34,"Split Circuit",31,C.white,heavy)
-    self.phaseLabel=W.text(stage,"Phase",865,15,292,52,"CONNECTING",17,C.muted)
-    self.phaseLabel.TextXAlignment=Enum.TextXAlignment.Right
-    self.phaseLabel.TextTruncate=Enum.TextTruncate.None
+    local leftRail=W.box(stage,"LeftRail",0,0,0,0)
+    local rightRail=W.box(stage,"RightRail",0,0,0,0)
+    function self:resize()
+        local viewport=root.AbsoluteSize
+        if viewport.X<1 or viewport.Y<1 then return end
+        scale.Scale=math.min(viewport.X/1440,viewport.Y/810)
+        local width,height=viewport.X/scale.Scale,viewport.Y/scale.Scale
+        local arenaHeight=height-36
+        local arenaWidth=math.min(968+math.max(0,width-1440),arenaHeight*1.38)
+        local railOffset=(arenaWidth-924)/2
+        leftRail.Position=UDim2.fromOffset(-railOffset,0)
+        rightRail.Position=UDim2.fromOffset(railOffset,0)
+        if self.resizeArena then self.resizeArena(arenaWidth,arenaHeight) end
+        if self.noticeScale and self.snap then self:update(self.snap,self.seat) end
+    end
+    root:GetPropertyChangedSignal("AbsoluteSize"):Connect(function() self:resize() end)
     -- Left rail: identity and player seats.
     local x=35
     local mobile=UIS.TouchEnabled
-    local identity=mobile and W.box(stage,"Identity",0,0,0,0) or stage
+    local identity=mobile and W.box(leftRail,"Identity",0,0,0,0) or leftRail
     W.text(identity,"Wordmark",x,161,230,63,"NOVA",59,C.white,heavy)
     W.text(identity,"Mode",x+3,225,225,25,"1v1",16,C.purple)
     W.box(identity,"RailRule",x,278,210,1,C.line)
@@ -55,7 +60,7 @@ function Hud.new(playerGui)
     self.seats={}
     for i=1,2 do
         local y=304+(i-1)*143
-        local rail=mobile and W.box(stage,"SeatRail"..i,0,0,0,0) or stage
+        local rail=mobile and W.box(leftRail,"SeatRail"..i,0,0,0,0) or leftRail
         local col=i==1 and C.blue or C.red
         local card=W.box(rail,"PlayerCard"..i,x-5,y-4,220,132,C.panel)
         card.BackgroundColor3=Color3.new(1,1,1)
@@ -76,28 +81,43 @@ function Hud.new(playerGui)
         for j=1,10 do cells[j]=W.box(rail,"HP",x+(j-1)*20.7,y+115,17,5,C.line) end
         self.seats[i]={who=who,name=name,rank=rank,rankIcon=rankIcon,avatar=avatar,hp=hp,cells=cells,color=col,card=card,gradient=gradient,streak=streak,mobileRail=mobile and rail or nil}
     end
-    local session=W.box(stage,"SessionScore",x,609,220,158)
+    local session=W.box(leftRail,"SessionScore",x,609,220,132)
     self.sessionPanel=session
     W.text(session,"Heading",0,0,220,20,"SESSION SCORE",13,C.muted,bold)
     self.sessionWins={}
+    self.sessionNames={}
     for i=1,2 do
         local sx=(i-1)*114
         local score=W.text(session,"Wins"..i,sx,23,94,38,"0",32,i==1 and C.blue or C.red,heavy)
         score.TextXAlignment=Enum.TextXAlignment.Center
         self.sessionWins[i]=score
-        local label=W.text(session,"Player"..i,sx,61,94,18,"PLAYER 0"..i,11,C.muted)
+        local label=W.text(session,"Player"..i,sx-4,58,102,29,"",13,C.muted,bold)
         label.TextXAlignment=Enum.TextXAlignment.Center
+        label.TextWrapped=true
+        label.TextScaled=true
+        local size=Instance.new("UITextSizeConstraint")
+        size.MinTextSize=9
+        size.MaxTextSize=13
+        size.Parent=label
+        self.sessionNames[i]=label
     end
     local versus=W.text(session,"Separator",95,27,18,32,"–",22,C.muted,bold)
     versus.TextXAlignment=Enum.TextXAlignment.Center
     self.sessionMatch=W.text(session,"MatchCount",0,85,220,22,"MATCH 1 OF 11",15,C.white,bold)
-    self.sessionDraws=W.text(session,"Draws",0,110,220,18,"",12,C.muted)
-    self.sessionReturn=W.text(session,"Return",0,135,220,22,"",14,C.mint,bold)
+    self.sessionReturn=W.text(session,"Return",0,110,220,22,"",14,C.mint,bold)
     session.Visible=false
     -- Right rail: persistent legend for the four collision behaviors.
-    local guide=mobile and W.box(stage,"GuideRail",0,0,0,0) or stage
+    local guide=mobile and W.box(rightRail,"GuideRail",0,0,0,0) or rightRail
     self.mobileGuide=mobile and guide or nil
     local rx=1195
+    self.mapCode=W.text(rightRail,"ArenaNumber",rx,112,218,22,"MAP 01",15,C.purple)
+    self.mapTitle=W.text(rightRail,"ArenaTitle",rx,135,218,78,"Split Circuit",36,C.white,heavy)
+    self.mapTitle.TextWrapped=true
+    self.mapTitle.TextScaled=true
+    local titleSize=Instance.new("UITextSizeConstraint")
+    titleSize.MinTextSize=15
+    titleSize.MaxTextSize=36
+    titleSize.Parent=self.mapTitle
     W.text(guide,"FieldGuide",rx,229,218,30,"Field guide",26,C.white,bold)
     W.box(guide,"LegendRule",rx,276,207,1,C.line)
     local keys={{"Solid wall","Blocks all",C.purple},{"Phase wall","Blocks players",C.dark},
@@ -156,6 +176,7 @@ function Hud.new(playerGui)
     self.saveChest=self.chestRoll.continueButton
     self.rematch.Visible=false
     self.leave.Visible=false
+    self:resize()
     return self
 end
 
@@ -226,21 +247,20 @@ function Hud:update(snap,seat)
     local complete=session and session.complete
     self.sessionPanel.Visible=session~=nil and (phase~="Waiting" or session.played>0)
     if session then
-        for i=1,2 do self.sessionWins[i].Text=tostring(session.wins[i]) end
+        for i=1,2 do
+            self.sessionWins[i].Text=tostring(session.wins[i])
+            local player=snap.players[i]
+            self.sessionNames[i].Text=player.username or player.name or "Open seat"
+        end
         -- A limit of 0 means no limit (bot duels).
         self.sessionMatch.Text=complete and "SESSION COMPLETE" or session.limit==0 and ("MATCH %d"):format(session.game)
             or ("MATCH %d OF %d"):format(session.game,session.limit)
-        self.sessionDraws.Text=(session.limit==0 and "%d played%s" or "%d of "..session.limit.." played%s"):format(session.played,
-            session.draws>0 and (" · %d %s"):format(session.draws,session.draws==1 and "draw" or "draws") or "")
         self.sessionReturn.Visible=complete==true
     end
     local resultKey=tostring(snap.lobby)..":"..snap.round
     if phase=="Results" then self.resultBanner:start(resultKey,snap.winner==0 and "draw" or snap.winner==seat and "win" or "loss")
     elseif phase~="Waiting" or not self.resultBanner.blocked then self.resultBanner:hide() end
     local blocked=self.resultBanner.blocked or phase=="Results" and not self.resultBanner:ready(resultKey)
-    local status=({Waiting="1 OF 2",Selecting="MAP SHUFFLE",Countdown="COUNTDOWN",Playing="LIVE",Results="FINAL"})[phase]
-    self.phaseLabel.Text=snap.private and ("BOT PRACTICE\n%s"):format(phase=="Waiting" and "SETUP" or status)
-        or ("LOBBY %02d\n%s%s"):format(snap.lobby,status,snap.botDuel and " (QUEUED)" or "")
     local rival=snap.players[3-seat]
     -- Offered to a lone player, and after a bot duel to change difficulty.
     local pick=not blocked and not complete and (phase=="Waiting" or phase=="Results" and (rival.bot~=nil or not rival.uid))

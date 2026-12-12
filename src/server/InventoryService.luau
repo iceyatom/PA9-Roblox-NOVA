@@ -301,7 +301,12 @@ function Service:request(player,action,id,key)
     end
     local ok,result=self:mutate(player,function(data)
         if action=="ackRetirements" then return Model.ackRetirements(data,id) end
-        if self.canUse and not self.canUse(player) then return false,"Return to the lobby to manage your inventory." end
+        if self.canUse and not self.canUse(player) then
+            local token=action=="useToken" and Catalog.byId[id]
+            if not (token and (token.tokenKind=="xp" or token.tokenKind=="crate") and self.canUseResultToken and self.canUseResultToken(player)) then
+                return false,"Return to the lobby to manage your inventory."
+            end
+        end
         if action=="skipTutorial" and id=="confirmed" then
             if data.tutorialEnded then return true,nil,true end
             data.tutorialEnded=true

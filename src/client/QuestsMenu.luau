@@ -79,10 +79,13 @@ function Menu.new(playerGui,clear,beforeOpen,getProfile)
         button.Activated:Connect(function() self:setTab(i) end);self.tabs[i]=button
     end
     self.board=QuestBoard.new(self.panel)
+    local function syncRewardMotion()
+        self.board:setMotion(self.overlay.Visible and player:GetAttribute("ReducedEffects")~=true)
+    end
+    self.syncRewardMotion=syncRewardMotion
+    self.overlay:GetPropertyChangedSignal("Visible"):Connect(syncRewardMotion)
+    player:GetAttributeChangedSignal("ReducedEffects"):Connect(syncRewardMotion)
     self.claim=function(action,key) self:requestClaim(action,key) end
-    player:GetAttributeChangedSignal("ReducedEffects"):Connect(function()
-        self.board:setMotion(self.opened and self.overlay.Visible)
-    end)
     self.note=label(self.panel,"Note","",18,C.muted)
     self.revealLayer=W.box(gui,"QuestCelebration",0,0,0,0,C.ink,40)
     self.revealLayer.Size=UDim2.fromScale(1,1);self.revealLayer.BackgroundTransparency=.08
@@ -163,7 +166,6 @@ function Menu:showBonus(reward)
         self.reveal.panel.Size=UDim2.fromOffset(math.min(900,math.max(300,screen.X-24)),screen.Y<560 and math.max(300,screen.Y-24) or 650)
     end
     self.overlay.Visible=false;self.revealLayer.Visible=true
-    self.board:setMotion(false)
     self.reveal:show({owned=reward.owned},{
         product={id="quest:"..reward.kind,section="crates",quantity=reward.quantity},
         title=reward.kind=="daily" and "DAILY CHALLENGES COMPLETE" or "WEEKLY CHALLENGES COMPLETE",
@@ -207,7 +209,7 @@ function Menu:refresh()
     self.badge.Visible=view~=nil and view.ready>0
     self.badge.Text=view and tostring(math.min(view.ready,99)) or ""
     self.shownDaily=view and view.daily.period;self.shownWeekly=view and view.weekly.period
-    if not self.opened then self.board:setMotion(false);return end
+    if not self.opened then return end
     local viewport=self.overlay.AbsoluteSize
     if viewport.X<220 then return end
     local profile=self:profile()
@@ -250,7 +252,7 @@ function Menu:refresh()
     local top=tabY+(short and 55 or 61)
     local height=self.board:render(tabs[self.tab].id,view,inner,short,self.busy,self.claim)
     rect(self.board.root,pad,top,inner,height)
-    self.board:setMotion(self.overlay.Visible)
+    self.syncRewardMotion()
     self.firstRow=self.board.first
     self.note.Text=self.message~="" and self.message
         or "Duels count when they finish. Quest XP is excluded from Double XP boosts."

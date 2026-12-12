@@ -163,7 +163,7 @@ function Menu.new(playerGui,clear,beforeOpen)
     end)
     self.favorite.Activated:Connect(function() if self.favorite.Active and self.selected then self:request("favorite",self.selected) end end)
     self.status=W.text(panel,"Status",24,622,992,20,"Loading inventory…",14,C.muted,Enum.Font.Gotham)
-    self.setup=require(script.Parent.ClassSetup).new(panel,function(id,complete)
+    self.useToken=function(id,complete)
         if self.busy or not self.profile or not self.profile.ready then complete(false,"Inventory is busy. Please try again.");return end
         self.busy=true;self:refresh()
         task.spawn(function()
@@ -172,7 +172,8 @@ function Menu.new(playerGui,clear,beforeOpen)
             if ok and response.profile then self:accept(response.profile) end
             self:refresh();complete(ok and response.ok,ok and response.message or "Connection interrupted. Please try again.")
         end)
-    end)
+    end
+    self.setup=require(script.Parent.ClassSetup).new(panel,self.useToken)
     for _,attribute in {"Level","Prestige","PrestigeMaster","ReducedEffects"} do
         player:GetAttributeChangedSignal(attribute):Connect(function() if self.classPage and self.opened then self:refresh() end end)
     end

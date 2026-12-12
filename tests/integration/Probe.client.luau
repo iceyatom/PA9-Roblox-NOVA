@@ -178,13 +178,13 @@ local function handle(cmd,arg)
     elseif cmd=="read" then
         local seat=stage.Seat1.Text:find("YOU",1,true) and 1 or 2
         local chance=assert(gui:FindFirstChild("CrateChance",true))
-        return {resultsReady=gui.ResultBanner:GetAttribute("AnimationComplete"),resultBannerVisible=gui.ResultBanner.Visible,dropSettled=chance.Visible and latest and latest.chest and chance:GetAttribute("ResultKey")==latest.chest.key and chance:GetAttribute("AnimationComplete"),chest=latest and latest.chest,seat=seat,title=notice.Title.Text,phase=latest and latest.phase or "",hud=stage.Phase.Text,
+        return {resultsReady=gui.ResultBanner:GetAttribute("AnimationComplete"),resultBannerVisible=gui.ResultBanner.Visible,dropSettled=chance.Visible and latest and latest.chest and chance:GetAttribute("ResultKey")==latest.chest.key and chance:GetAttribute("AnimationComplete"),chest=latest and latest.chest,seat=seat,title=notice.Title.Text,phase=latest and latest.phase or "",
             hp=stage.Vitals2.Text,seen=seen,round=latest and latest.round or 0,lobby=latest and latest.lobby,mapId=latest and latest.mapId,
             rollVisible=stage.MapShuffle.Visible,rollHeading=stage.MapShuffle.Heading.Text,
             p=latest and latest.players or {},vote=notice.Rematch.Text,session=latest and latest.session,
-            sessionVisible=stage.SessionScore.Visible,sessionWins={stage.SessionScore.Wins1.Text,stage.SessionScore.Wins2.Text},sessionMatch=stage.SessionScore.MatchCount.Text,rematchVisible=notice.Rematch.Visible,
+            sessionVisible=stage.LeftRail.SessionScore.Visible,sessionWins={stage.LeftRail.SessionScore.Wins1.Text,stage.LeftRail.SessionScore.Wins2.Text},sessionMatch=stage.LeftRail.SessionScore.MatchCount.Text,rematchVisible=notice.Rematch.Visible,
             visible=notice.Visible,bar=stage.Map1.Player2.Health.Fill.Size.X.Scale,trail=trail,
-            skinColor1=stage.Map1.Player1.BackgroundColor3:ToHex(),cardVisible1=stage.PlayerCard1.BackgroundTransparency==0,
+            skinColor1=stage.Map1.Player1.BackgroundColor3:ToHex(),cardVisible1=stage.LeftRail.PlayerCard1.BackgroundTransparency==0,
             inventoryVisible=player.PlayerGui.NOVAInventory.Enabled,cosmeticShot=table.clone(cosmeticShot)}
     elseif cmd=="keys" then
         virtual:SendKey(true,Enum.KeyCode[arg],false)

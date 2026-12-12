@@ -13,6 +13,8 @@ local practiceInput=shared:WaitForChild("PracticeInput")
 local practiceState=shared:WaitForChild("PracticeState")
 local hud=require(script.Parent.Hud).new(player:WaitForChild("PlayerGui"))
 local arena=require(script.Parent.Arena).new(hud.stage)
+hud.resizeArena=function(width,height) arena:fit(width,height) end
+hud:resize()
 local roller=require(script.Parent.MapRoller).new(hud.stage,mobile)
 hud.mapCode.Text=("MAP %s"):format(arena.map.code)
 hud.mapTitle.Text=arena.map.title
@@ -40,6 +42,7 @@ end,settings,player.PlayerGui)
 local settingsMenu=require(script.Parent.SettingsMenu).new(player.PlayerGui,settings,clear)
 local progressionHud,progressionMenu=require(script.Parent.ProgressionHud).new(player.PlayerGui,clear)
 local inventory=require(script.Parent.InventoryMenu).new(player.PlayerGui,clear)
+require(script.Parent.ResultTokens)(hud,inventory)
 local setLobbyCrates=require(script.Parent.LobbyCrates).listen(shared:WaitForChild("LobbyCrates"))
 local shop
 shop=require(script.Parent.ShopMenu).new(player.PlayerGui,clear,nil,{
@@ -176,7 +179,7 @@ state.OnClientEvent:Connect(function(nextState)
     arena:setMap(snapshot.mapId)
     arena.field.Visible=snapshot.phase~="Selecting"
     hud.mapCode.Text=snapshot.phase=="Selecting" and "MAP --" or ("MAP %s"):format(arena.map.code)
-    hud.mapTitle.Text=snapshot.phase=="Selecting" and "Selecting arena…" or arena.map.title
+    hud.mapTitle.Text=snapshot.phase=="Selecting" and "Selecting arena" or arena.map.title
     roller:update(snapshot)
     local newDuel=not previous or previous.lobby~=snapshot.lobby or previous.round~=snapshot.round
     if newDuel then sequence=0 end
