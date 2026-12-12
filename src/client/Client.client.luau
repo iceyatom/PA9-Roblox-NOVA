@@ -44,8 +44,8 @@ local setLobbyCrates=require(script.Parent.LobbyCrates).listen(shared:WaitForChi
 local shop
 shop=require(script.Parent.ShopMenu).new(player.PlayerGui,clear,nil,{
     profile=function() return inventory.profile end,
-    crates=function() shop:setOpen(false); inventory:showCrates() end,
-    contents=function() shop:setOpen(false); inventory:showCrateContents() end,
+    crates=function(id) shop:setOpen(false); inventory:showCrates(id) end,
+    contents=function(id) shop:setOpen(false); inventory:showCrateContents(id) end,
 })
 local function inventoryProfile() return inventory.profile end
 local daily=require(script.Parent.DailyRewardsMenu).new(player.PlayerGui,clear,nil,inventoryProfile)
@@ -98,7 +98,7 @@ syncMenus()
 tutorial=require(script.Parent.FirstTimeTutorial).new(player.PlayerGui,daily,inventory,mobileLobby,openMenu)
 game:GetService("ProximityPromptService").PromptTriggered:Connect(function(prompt,triggeredPlayer)
     if triggeredPlayer==player and prompt:GetAttribute("NOVASeasonCrateShop")==true then
-        shop:openCrateOffers()
+        shop:openCrateOffers(prompt:GetAttribute("CrateSection"))
     end
 end)
 settingsMenu.selectionOnClose=function()

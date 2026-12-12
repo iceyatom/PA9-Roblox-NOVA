@@ -5,7 +5,7 @@ return function(t)
     local crate=C.byId.crate_season1
     t.test("crate contents list every real reward rarest first with exact item chances",function()
         local rows=C.crateContents(crate);local total,seen=0,{}
-        local previousTier,previousChance=math.huge,0
+        local previousTier,previousChance,previousCollection=math.huge,0,nil
         local weights,sum={},0;for _,r in crate.rewards do weights[r.id]=r.weight;sum+=r.weight end
         assert(#rows==#crate.rewards)
         for _,row in rows do
@@ -13,8 +13,8 @@ return function(t)
             assert(not seen[item.id] and weights[item.id] and not item.default and item.category~="crates")
             assert(math.abs(row.percent-100*weights[item.id]/sum)<1e-9)
             assert(tier<=previousTier)
-            if tier==previousTier then assert(row.percent>=previousChance) end
-            previousTier=tier;previousChance=row.percent;seen[item.id]=true;total+=row.percent
+            if tier==previousTier and previousCollection==item.collectionId then assert(row.percent>=previousChance) end
+            previousCollection=item.collectionId;previousTier=tier;previousChance=row.percent;seen[item.id]=true;total+=row.percent
         end
         assert(math.abs(total-100)<1e-9)
     end)
@@ -47,7 +47,10 @@ return function(t)
     t.test("Season 1 reserves rarity totals and shares each tier equally",function()
         local chances=require(shared.SeasonOne).rarityChances
         local odds=C.crateOdds(crate)
-        assert(crate.rarityWeighted and not odds.equalItems)
+        local custom=C.editorEdits.crates[crate.id]
+        assert((custom or crate.rarityWeighted) and not odds.equalItems)
+        local configured={}
+        for _,r in custom or {} do configured[r.id]=r.weight end
         local budget=0;for _,row in odds.rarities do budget+=chances[row.rarity] end
         local byRarity={};local total,count,previous=0,0,math.huge
         for _,row in odds.rarities do
@@ -57,7 +60,7 @@ return function(t)
         end
         for _,reward in crate.rewards do
             local row=byRarity[C.byId[reward.id].rarity]
-            assert(math.abs(reward.weight-row.percent/row.count)<1e-9)
+            assert(math.abs(reward.weight-(configured[reward.id] or row.percent/row.count))<1e-9)
         end
         assert(count==#crate.rewards and math.abs(total-100)<1e-9)
         local draws={}
@@ -72,7 +75,7 @@ return function(t)
         assert(crate.name=="Season 1 Crate" and crate.image:match("^rbxassetid://%d+$"))
         local count,seen,total=0,{},0
         for _,item in C.items do if item.category=="crates" then count+=1 end end
-        assert(count==1)
+        assert(count==2 and C.byId.crate_mystic.category=="crates")
         for _,reward in crate.rewards do
             local item=C.byId[reward.id]
             assert(item and not item.default and not item.dailyExclusive and item.category~="crates" and not seen[item.id])

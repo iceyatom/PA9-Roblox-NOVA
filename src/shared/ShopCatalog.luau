@@ -1,14 +1,17 @@
 -- Robux item shop. Prices shown here are display copies; Roblox charges the developer product's own price.
 -- productId is the Roblox developer product for each offer (0 = not created yet; see README "Item shop").
 local Season=require(script.Parent.SeasonOne)
+local Mystic=require(script.Parent.Mystic)
 local Shop={CrateId=Season.id,LedgerLimit=64,MaxBoostSeconds=366*86400}
 Shop.sections={
     {id="xp",name="Double XP",unit="Double XP",
         blurb="Every duel pays double XP while a token is active. Buying more adds time."},
     {id="crate",name="Double Crates",unit="Double Crates",
         blurb="Crates won from match wins are doubled while a token is active. Buying more adds time."},
-    {id="crates",name=Season.name.."s",unit=Season.name,
+    {id="crates",crateId=Season.id,icon=Season.icon,name=Season.name.."s",unit=Season.name,
         blurb="Each crate holds one collectible cosmetic. Duplicates pay Shards."},
+    {id="mystic",crateId=Mystic.id,icon=Mystic.icon,name="Mystic Crates",unit=Mystic.name,
+        blurb="One Legendary or Cosmic Season 1 item. Duplicates pay Shards."},
 }
 Shop.products={
     {id="xp_15",section="xp",minutes=15,price=99,productId=3730608242},
@@ -22,6 +25,9 @@ Shop.products={
     {id="crates_10",section="crates",quantity=10,price=152,listPrice=190,productId=3730607934},
     {id="crates_50",section="crates",quantity=50,price=760,listPrice=950,productId=3730607984},
     {id="crates_100",section="crates",quantity=100,price=1241,listPrice=1900,productId=3730608105},
+    {id="mystic_1",section="mystic",quantity=1,price=119,productId=3743853901},
+    {id="mystic_5",section="mystic",quantity=5,price=476,listPrice=595,productId=3743853960},
+    {id="mystic_10",section="mystic",quantity=10,price=952,listPrice=1190,productId=3743854005},
 }
 Shop.byId,Shop.byProductId,Shop.sectionById={},{},{}
 for _,section in Shop.sections do Shop.sectionById[section.id]=section; section.products={} end

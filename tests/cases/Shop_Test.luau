@@ -6,7 +6,7 @@ return function(t)
     local now=1800000000
     local function price(id) local p=Shop.byId[id];return p.price,p.listPrice end
     t.test("shop offers use the configured prices and markdowns",function()
-        local expected={xp_15={99},xp_30={159,198},xp_60={316,396},
+        local expected={mystic_1={119},mystic_5={476,595},mystic_10={952,1190},xp_15={99},xp_30={159,198},xp_60={316,396},
             crate2x_15={149},crate2x_30={238,298},crate2x_60={476,596},
             crates_1={19},crates_5={76,95},crates_10={152,190},crates_50={760,950},crates_100={1241,1900}}
         local count=0
@@ -20,26 +20,57 @@ return function(t)
             and Shop.savings(Shop.byId.crates_50)==20 and Shop.savings(Shop.byId.crates_100)==35)
         for _,product in Shop.products do
             assert((product.minutes~=nil)~=(product.quantity~=nil) and Shop.sectionById[product.section])
-            if product.quantity and product.listPrice then assert(product.listPrice==19*product.quantity) end
+            if product.quantity and product.listPrice then assert(product.listPrice==(product.section=="mystic" and 119 or 19)*product.quantity) end
         end
         assert(Shop.commas(1960)=="1,960" and Shop.commas(99)=="99" and Shop.clock(905)=="15:05" and Shop.clock(3725)=="1:02:05")
     end)
     t.test("live developer product IDs map to the correct delivery and are idempotent",function()
-        local expected={xp_15=3730608242,xp_30=3730608283,xp_60=3730608303,crate2x_15=3730608412,crate2x_30=3730608516,crate2x_60=3730608550,crates_1=3730605879,crates_5=3730607863,crates_10=3730607934,crates_50=3730607984,crates_100=3730608105}
+        local expected={mystic_1=3743853901,mystic_5=3743853960,mystic_10=3743854005,xp_15=3730608242,xp_30=3730608283,xp_60=3730608303,crate2x_15=3730608412,crate2x_30=3730608516,crate2x_60=3730608550,crates_1=3730605879,crates_5=3730607863,crates_10=3730607934,crates_50=3730607984,crates_100=3730608105}
         for id,productId in expected do
             local product=Shop.byProductId[productId]
             assert(product and product.id==id and Shop.byId[id]==product)
             local data=I.new()
             local ok,receipt=I.purchase(data,product.id,"test:"..productId,now)
             assert(ok)
-            if product.quantity then assert(data.owned.crate_season1==product.quantity)
+            if product.quantity then assert(data.owned[Shop.sectionById[product.section].crateId]==product.quantity)
             else assert(data.boosts[product.section]==now+product.minutes*60) end
-            local before=product.quantity and data.owned.crate_season1 or data.boosts[product.section]
+            local before=product.quantity and data.owned[Shop.sectionById[product.section].crateId] or data.boosts[product.section]
             local replay,_,cached=I.purchase(data,product.id,"test:"..productId,now)
             assert(replay and cached)
-            assert((product.quantity and data.owned.crate_season1 or data.boosts[product.section])==before)
+            assert((product.quantity and data.owned[Shop.sectionById[product.section].crateId] or data.boosts[product.section])==before)
         end
         for _,product in Shop.products do assert(expected[product.id]==product.productId) end
+    end)
+    t.test("Mystic uses the Season 1 high tiers and shared opening receipts",function()
+        local catalog=require(shared.InventoryCatalog)
+        local id="crate_mystic"
+        local crate=catalog.byId[id]
+        local expected={}
+        for _,r in catalog.byId.crate_season1.rewards do
+            local rarity=catalog.byId[r.id].rarity
+            if rarity=="Legendary" or rarity=="Cosmic" then expected[r.id]=true end
+        end
+        for _,r in crate.rewards do assert(expected[r.id]);expected[r.id]=nil end
+        assert(next(expected)==nil)
+        local rows=catalog.crateOdds(crate).rarities
+        assert(#rows==2 and rows[1].rarity=="Legendary" and math.abs(rows[1].percent-75)<1e-6)
+        assert(rows[2].rarity=="Cosmic" and math.abs(rows[2].percent-25)<1e-6)
+        local data=I.new()
+        assert(I.purchase(data,"mystic_10","m10",now))
+        data=assert(I.validate(data))
+        assert(not data.owned.crate_season1 and data.owned[id]==10)
+        local ok,one=I.open(data,id,"open:1",0)
+        assert(ok and one.crateId==id and one.itemId==catalog.roll(crate,0))
+        for _,count in {3,5} do
+            local key="open:"..(data.openSequence+1)
+            local rolls=table.create(count,.99)
+            local success,batch=I.openMany(data,id,key,count,rolls)
+            assert(success and #batch==count)
+            for _,r in batch do assert(r.crateId==id and r.itemId==catalog.roll(crate,.99)) end
+            local _,_,cached=I.openMany(data,id,key,count,rolls)
+            assert(cached)
+        end
+        assert(data.owned[id]==1 and data.stats.cratesOpened==9 and I.validate(data))
     end)
     t.test("token purchases start now, stack remaining time and replay without regranting",function()
         local data=I.new()

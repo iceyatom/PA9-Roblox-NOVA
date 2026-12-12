@@ -40,9 +40,9 @@ local function wrapped(parent,name,x,y,w,h,text,size,color,font)
     label.TextWrapped=true; label.TextTruncate=Enum.TextTruncate.None
     return label
 end
-local function sectionArt(section) return section.id=="crates" and Season.icon or Art[section.id] end
-local function oddsLine()
-    local crate=Catalog.byId[Shop.CrateId]
+local function sectionArt(section) return section.icon or Art[section.id] end
+local function oddsLine(section)
+    local crate=Catalog.byId[section.crateId]
     if not crate or not crate.rewards then return "" end
     local parts={}
     for _,row in Catalog.crateOdds(crate).rarities do
@@ -109,13 +109,13 @@ function Menu.new(playerGui,clear,beforeOpen,links)
     self.contentsButton=Style.button(info,"ViewContents",806,9,170,40,"View contents",false)
     self.contentsButton.TextSize=15
     self.contentsButton.Activated:Connect(function()
-        if not self.reveal.active and self.links.contents then self.links.contents() end
+        if not self.reveal.active and self.links.contents then self.links.contents(Shop.sections[self.section].crateId) end
     end)
     self.offers=W.box(panel,"Offers",24,224,992,372)
     self.status=W.text(panel,"Status",24,622,992,20,"",14,C.muted,Enum.Font.Gotham)
     self.reveal=Reveal.new(panel,function()
         self:refresh(); Gui.SelectedObject=gamepad() and self.close or nil
-    end,self.links.crates and function() self.links.crates() end or nil)
+    end,self.links.crates and function(id) self.links.crates(id) end or nil)
     launcher.Activated:Connect(function() self:setOpen(not self.opened) end)
     self.close.Activated:Connect(function() self:setOpen(false) end)
     Gui.MenuOpened:Connect(function() self:setOpen(false) end)
@@ -230,7 +230,7 @@ function Menu:buy(product)
     root.Destroying:Once(function() connection:Disconnect() end);resize()
     local title=W.text(panel,"Title",24,18,532,34,"CONFIRM PURCHASE",25,C.white,Enum.Font.GothamBlack);title.TextXAlignment=Enum.TextXAlignment.Center
     icon(panel,sectionArt(Shop.sectionById[product.section]),246,65,88)
-    local description=product.quantity and (Shop.commas(product.quantity).." "..Season.name..(product.quantity==1 and "" or "s"))
+    local description=product.quantity and (Shop.commas(product.quantity).." "..Shop.sectionById[product.section].unit..(product.quantity==1 and "" or "s"))
         or (product.minutes.." minutes of "..Shop.sectionById[product.section].name)
     local summary=wrapped(panel,"Summary",24,163,532,56,description,26,C.white,Enum.Font.GothamBold);summary.TextXAlignment=Enum.TextXAlignment.Center
     local price=W.text(panel,"Price",24,223,532,38,robux.." "..Shop.commas(product.price).." Robux",26,C.mint,Enum.Font.GothamBlack);price.TextXAlignment=Enum.TextXAlignment.Center
@@ -322,8 +322,8 @@ function Menu:tick()
     end
     self.reveal:tick(now)
     local section=Shop.sections[self.section]
-    if section.id=="crates" then
-        self.state.Text=("OWNED  ×%s"):format(Shop.commas(data and data.owned[Shop.CrateId] or 0))
+    if section.crateId~=nil then
+        self.state.Text=("OWNED  ×%s"):format(Shop.commas(data and data.owned[section.crateId] or 0))
         self.state.TextColor3=C.white
     else
         local left=data and data.boosts and (data.boosts[section.id] or 0)-now or 0
@@ -356,7 +356,7 @@ function Menu:resize()
         rect(tab.Label,narrow and 4 or 48,0,narrow and tabWidth-8 or tabWidth-56,44)
         tab.Label.TextXAlignment=narrow and Enum.TextXAlignment.Center or Enum.TextXAlignment.Left
     end
-    local crates=Shop.sections[self.section].id=="crates"
+    local crates=Shop.sections[self.section].crateId~=nil
     local infoHeight=compact and (crates and 132 or 96) or 58
     rect(self.info,24,152,inner,infoHeight)
     if compact then
@@ -475,12 +475,12 @@ local function offerArt(card,product,x,y,size)
     local behind=product.quantity>=10 and 2 or product.quantity>=5 and 1 or 0
     local front=behind>0 and size*.82 or size
     if behind==2 then
-        icon(holder,Season.icon,-size*.06,size*.02,size*.6,2).ImageTransparency=.15
-        icon(holder,Season.icon,size*.46,size*.02,size*.6,2).ImageTransparency=.15
+        icon(holder,Shop.sectionById[product.section].icon,-size*.06,size*.02,size*.6,2).ImageTransparency=.15
+        icon(holder,Shop.sectionById[product.section].icon,size*.46,size*.02,size*.6,2).ImageTransparency=.15
     elseif behind==1 then
-        icon(holder,Season.icon,size*.36,0,size*.64,2).ImageTransparency=.15
+        icon(holder,Shop.sectionById[product.section].icon,size*.36,0,size*.64,2).ImageTransparency=.15
     end
-    icon(holder,Season.icon,(size-front)/2-(behind==1 and size*.1 or 0),size-front,front,3)
+    icon(holder,Shop.sectionById[product.section].icon,(size-front)/2-(behind==1 and size*.1 or 0),size-front,front,3)
     if product.quantity==1 then return holder end
     local tagWidth=math.max(46,size*.42)
     local tag=W.box(holder,"Quantity",size-tagWidth+6,size-30,tagWidth,28,C.purple,5); Style.round(tag,8)
@@ -493,9 +493,9 @@ function Menu:refresh()
     if not self.status then return end
     local data,profile=self:profile()
     local section=Shop.sections[self.section]
-    local crates=section.id=="crates"
+    local crates=section.crateId~=nil
     for i,tab in self.tabs do tab.BackgroundColor3=i==self.section and C.purple or C.line end
-    self.blurb.Text=crates and section.blurb.."\n"..oddsLine() or section.blurb
+    self.blurb.Text=crates and section.blurb.."\n"..oddsLine(section) or section.blurb
     self.contentsButton.Visible=crates and self.links.contents~=nil
     self.contentsButton.Active=not self.reveal.active and not self.confirmation; self.contentsButton.Selectable=self.contentsButton.Visible and self.contentsButton.Active
     local focusId=Gui.SelectedObject and Gui.SelectedObject:GetAttribute("ProductId")
@@ -571,10 +571,10 @@ function Menu:refresh()
     self:tick()
 end
 
-function Menu:openCrateOffers()
+function Menu:openCrateOffers(sectionId)
     if not self.available or Gui.MenuIsOpen or self.confirmation or self.reveal.active
         or not self.opened and self.beforeOpen and not self.beforeOpen() then return end
-    self:setSection(table.find(Shop.sections,Shop.sectionById.crates))
+    self:setSection(table.find(Shop.sections,Shop.sectionById[sectionId or "crates"]))
     self:setOpen(true)
 end
 
@@ -615,7 +615,7 @@ function Menu:setOpen(open)
         if self.policyFailed then task.spawn(function() self:checkPolicy() end) end
         if not self.preloaded then
             self.preloaded=true
-            task.spawn(function() pcall(function() Content:PreloadAsync({Art.xp,Art.crate,Art.xpFlip,Art.crateFlip,Season.icon}) end) end)
+            task.spawn(function() pcall(function() Content:PreloadAsync({Art.xp,Art.crate,Art.xpFlip,Art.crateFlip,Season.icon,Shop.sectionById.mystic.icon}) end) end)
         end
     else
         self:closeConfirmation();self.reveal:hide()

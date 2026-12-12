@@ -21,7 +21,11 @@ local function part(parent,name,size,x,y,z,color,material)
 end
 
 function Model.new(crate,spot)
-    local glow=Color3.fromRGB(101,225,255)
+    local mystic=crate.id=="crate_mystic"
+    local graphite=mystic and Color3.fromHex("652684") or graphite
+    local steel=mystic and Color3.fromHex("ffce54") or steel
+    local gold=mystic and Color3.fromHex("fff09a") or gold
+    local glow=mystic and Color3.fromHex("e484ff") or Color3.fromRGB(101,225,255)
     local model=Instance.new("Model")
     model.Name=crate.name
     model.WorldPivot=CFrame.identity
@@ -43,7 +47,7 @@ function Model.new(crate,spot)
             part(lid,"Lid guard",Vector3.new(.25,.22,.24),1.42*side,1.10,.88*endSide,steel)
         end
     end
-    part(lid,"Lid plate",Vector3.new(3.03,.17,1.93),0,1.08,0,graphite)
+    part(lid,"Lid plate",Vector3.new(3.03,.17,1.93),0,1.08,0,mystic and steel or graphite)
     for rail=-1,1 do
         part(lid,"Lid rib",Vector3.new(.10,.04,1.68),rail*.64,1.18,0,steel)
     end

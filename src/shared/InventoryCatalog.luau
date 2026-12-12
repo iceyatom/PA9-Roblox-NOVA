@@ -149,6 +149,16 @@ Catalog.collections=effective.collections
 local season=Catalog.byId[Season.id]
 season.description=("1 item from %d current rewards. %s Duplicates pay Shards."):format(#season.rewards,
     edits.crates[Season.id] and "Custom item chances." or "Fixed rarity chances, equal chance within each rarity.")
+-- Derive the premium pool after applying all Season 1 editor changes.
+local Mystic=require(script.Parent.Mystic)
+local eligible={}
+for _,reward in season.rewards do
+    if Mystic.rarityChances[Catalog.byId[reward.id].rarity] then table.insert(eligible,reward) end
+end
+add(Mystic.id,"crates",Mystic.name,"Chest","ffda68",false,{
+    image=Mystic.icon,rarityChances=Mystic.rarityChances,
+    rewards=EditorModel.rarityRewards(eligible,Catalog.byId,Mystic.rarityChances),
+    description="One Season 1 item. 75% Legendary, 25% Cosmic. Duplicates pay Shards."})
 function Catalog.roll(crate,value)
     local total=0
     for _,reward in crate.rewards do total+=reward.weight end

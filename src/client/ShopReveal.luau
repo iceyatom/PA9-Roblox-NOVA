@@ -24,7 +24,7 @@ local function centered(parent,name,y,width,height,value,size,color,font)
     label.ZIndex=48
     return label
 end
-function Reveal.still(product) return product.quantity and Season.icon or Art[product.section] end
+function Reveal.still(product) return product.quantity and Shop.sectionById[product.section].icon or Art[product.section] end
 function Reveal.new(panel,onDone,onViewCrates)
     return setmetatable({panel=panel,onDone=onDone,onViewCrates=onViewCrates,generation=0,active=false},Reveal)
 end
@@ -82,7 +82,7 @@ function Reveal:show(receipt,presentation)
     if crates then
         view=Style.button(root,"ViewCrates",24,buttonY,buttonWidth,buttonHeight,"View crates",false)
         view.ZIndex=49
-        view.Activated:Connect(function() self:hide(); self.onViewCrates() end)
+        view.Activated:Connect(function() self:hide(); self.onViewCrates(section.crateId) end)
         view.NextSelectionRight=done; done.NextSelectionLeft=view
     end
     local function ready()

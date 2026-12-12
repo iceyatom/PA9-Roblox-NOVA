@@ -385,7 +385,7 @@ function Menu:refresh()
     for _,card in self.cards do card:Destroy() end; self.cards={}
     local items={}
     if data then for _,item in Catalog.items do
-        if item.category==category and (Batch.hasOverlay(item) or item.id=="crate_season1" or (self.pendingOpen and self.pendingOpen.id==item.id) or Model.owns(data,item.id))
+        if item.category==category and (Batch.hasOverlay(item) or item.category=="crates" or (self.pendingOpen and self.pendingOpen.id==item.id) or Model.owns(data,item.id))
             and (self.ownership==0 or Model.owns(data,item.id)==(self.ownership==1))
             and (self.rarity==0 or item.rarity==Catalog.rarities[self.rarity])
             and (not self.onlyFavorites or data.favorites[item.id])
@@ -457,7 +457,7 @@ function Menu:refresh()
         end
         self.itemName.Text=item.name; self.itemRarity.Text=item.rarity..(item.setName and "\n"..item.setName or item.default and "\nDefault" or "")
         self.itemRarity.TextColor3=W.rgb(Catalog.rarityColors[item.rarity]); self.description.Text=item.description
-        self.description.TextSize=item.id=="crate_season1" and 14 or 17
+        self.description.TextSize=item.category=="crates" and 14 or 17
         if item.rewards then
             local odds=Catalog.crateOdds(item)
             local lines={("Drop chances per opening · %d items"):format(odds.items)}
@@ -576,20 +576,22 @@ function Menu:request(action,id,count)
         self:refresh()
     end)
 end
--- Opens the menu on the Season 1 crate (from the shop or a victory roll).
-function Menu:showCrates()
+-- Opens the menu on the selected crate (from the shop or a victory roll).
+function Menu:showCrates(id)
+    id=id or Catalog.rewardCrateId
     self.contents:hide()
     self:setOpen(true)
     if not self.opened then return false end
-    local owned=self.data and (self.data.owned[Catalog.rewardCrateId] or 0)>0
+    local owned=self.data and (self.data.owned[id] or 0)>0
     self.search.Text=""; self.rarity=0; self.ownership=owned and 1 or 0; self.onlyFavorites=false
     self:setCategory(#Catalog.categories)
-    self.selected=Catalog.rewardCrateId; self:refresh()
+    self.selected=id; self:refresh()
     return true
 end
-function Menu:showCrateContents()
-    if not self:showCrates() or not self.data or self.reveal.active then return end
-    self.contents:show(Catalog.byId[Catalog.rewardCrateId],self.data,self.profile and self.profile.ready and not self.busy)
+function Menu:showCrateContents(id)
+    id=id or Catalog.rewardCrateId
+    if not self:showCrates(id) or not self.data or self.reveal.active then return end
+    self.contents:show(Catalog.byId[id],self.data,self.profile and self.profile.ready and not self.busy)
 end
 function Menu:openVictoryChest()
     if self:showCrates() then self:request("open","crate_season1") end

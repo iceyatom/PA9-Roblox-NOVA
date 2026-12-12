@@ -2,7 +2,7 @@ local ServerStorage=game:GetService("ServerStorage")
 local Season=require(game.ReplicatedStorage.NOVA.SeasonOne)
 
 local Stand={}
-local name="SeasonOneCrateStand"
+local Mystic=require(game.ReplicatedStorage.NOVA.Mystic)
 local graphite=Color3.fromHex("1c2434")
 local cyan=Color3.fromHex("63ddff")
 
@@ -21,15 +21,18 @@ local function part(parent,name,size,cf,color,material,solid)
     return object
 end
 
-function Stand.ensure(lobby)
+local function ensure(lobby,mystic)
+    local name=mystic and "MysticCrateStand" or "SeasonOneCrateStand"
+    local crate=mystic and Mystic or Season
+    local trim=mystic and Color3.fromHex("ffce54") or cyan
     local existing=lobby:FindFirstChild(name)
     if existing then return existing end
-    local source=ServerStorage:FindFirstChild("NOVASeasonCrateArtwork")
+    local source=mystic and require(script.Parent.MysticArtwork) or ServerStorage:FindFirstChild("NOVASeasonCrateArtwork")
     local spawn=lobby:FindFirstChild("LobbySpawn")
     local floor=lobby:FindFirstChild("Floor")
     if not source or not spawn or not floor then return end
 
-    local location=spawn.Position+Vector3.new(24,0,-8)
+    local location=spawn.Position+Vector3.new(24,0,mystic and 8 or -8)
     local ray=RaycastParams.new()
     ray.FilterType=Enum.RaycastFilterType.Include
     ray.FilterDescendantsInstances={floor}
@@ -42,11 +45,11 @@ function Stand.ensure(lobby)
     display.Name=name
     display:SetAttribute("NOVAOwned",true)
     part(display,"Plinth",Vector3.new(11.2,.48,8),view*CFrame.new(0,.24,0),graphite,Enum.Material.Metal,true)
-    part(display,"Cyan trim",Vector3.new(10.9,.10,7.7),view*CFrame.new(0,.53,0),cyan,Enum.Material.Neon)
+    part(display,"Deck trim",Vector3.new(10.9,.10,7.7),view*CFrame.new(0,.53,0),trim,Enum.Material.Neon)
     part(display,"Crate deck",Vector3.new(10.6,.24,7.4),view*CFrame.new(0,.699,0),graphite,Enum.Material.DiamondPlate,true)
 
     local model=source:Clone()
-    model.Name="Season 1 Crate"
+    model.Name=crate.name
     local _,size=model:GetBoundingBox()
     model:PivotTo(view*CFrame.new(0,.82+size.Y/2,0))
     model.Parent=display
@@ -58,9 +61,10 @@ function Stand.ensure(lobby)
     anchor.Transparency=1
     anchor.CastShadow=false
     local prompt=Instance.new("ProximityPrompt")
-    prompt.Name="BrowseSeasonOneCrates"
+    prompt.Name=mystic and "BrowseMysticCrates" or "BrowseSeasonOneCrates"
+    prompt:SetAttribute("CrateSection",mystic and "mystic" or "crates")
     prompt:SetAttribute("NOVASeasonCrateShop",true)
-    prompt.ObjectText=Season.name
+    prompt.ObjectText=crate.name
     prompt.ActionText="Browse crates"
     prompt.KeyboardKeyCode=Enum.KeyCode.E
     prompt.GamepadKeyCode=Enum.KeyCode.ButtonR3
@@ -83,13 +87,13 @@ function Stand.ensure(lobby)
     label.Size=UDim2.fromScale(1,1)
     label.BackgroundColor3=Color3.fromHex("101827")
     label.BackgroundTransparency=.12
-    label.Text=string.upper(Season.name).." SHOP"
+    label.Text=string.upper(crate.name).." SHOP"
     label.TextSize=18
     label.TextColor3=Color3.fromHex("e8f6ff")
     label.Font=Enum.Font.GothamBold
     label.Parent=sign
     local border=Instance.new("UIStroke")
-    border.Color=cyan
+    border.Color=trim
     border.Transparency=.58
     border.ApplyStrokeMode=Enum.ApplyStrokeMode.Border
     border.Parent=label
@@ -98,12 +102,18 @@ function Stand.ensure(lobby)
     corners.Parent=label
 
     local light=Instance.new("PointLight")
-    light.Color=Color3.fromHex("9be0ff")
+    light.Color=mystic and trim or Color3.fromHex("9be0ff")
     light.Brightness=1.5
     light.Range=14
     light.Parent=anchor
     display.Parent=lobby
     return display
+end
+
+function Stand.ensure(lobby)
+    local season=ensure(lobby,false)
+    ensure(lobby,true)
+    return season
 end
 
 return Stand

@@ -307,9 +307,10 @@ function Inventory.purchase(data,productId,purchaseId,now)
     if data.purchases[purchaseId] then return true,nil,true end
     local receipt={productId=product.id,purchaseId=purchaseId}
     if product.quantity then
-        local total=(data.owned[Shop.CrateId] or 0)+product.quantity
-        if total>3000000 then return false,"Chest inventory full." end
-        data.owned[Shop.CrateId]=total
+        local crateId=Shop.sectionById[product.section].crateId
+        local total=(data.owned[crateId] or 0)+product.quantity
+        if total>(crateId==Shop.CrateId and 3000000 or 1000000) then return false,"Chest inventory full." end
+        data.owned[crateId]=total
         receipt.quantity=product.quantity;receipt.owned=total
     else
         local expires=math.max(now,data.boosts[product.section] or 0)+product.minutes*60
