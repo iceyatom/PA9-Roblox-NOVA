@@ -100,8 +100,7 @@ function Reveal.new(gui,onFinished)
     self.loading=W.text(stage,"Loading",170,264,600,32,"Revealing your new rank…",18,pale,Enum.Font.GothamBold)
     self.loading.TextXAlignment=Enum.TextXAlignment.Center
     for _,label in {self.heading,self.title,self.item} do label.TextXAlignment=Enum.TextXAlignment.Center end
-    self.continue=W.button(stage,"Continue",382,594,176,40,"Continue",true)
-    self.continue.BackgroundColor3=gold; self.continue.TextColor3=C.ink
+    self.continue=W.actionButton(stage,"Continue",382,594,176,40,"Continue",W.buttonColors.yellow)
     self.continue.Activated:Connect(function() self:hide(true) end)
     self.flash=W.box(root,"StampFlash",0,0,0,0,pale,10)
     self.flash.Size=UDim2.fromScale(1,1); self.flash.Active=false

@@ -149,10 +149,10 @@ function Menu.new(playerGui,clear,beforeOpen)
             self.contents:show(item,self.data,self.profile and self.profile.ready and not self.busy)
         end
     end)
-    self.action=Style.button(details,"EquipOrOpen",18,detailActionY,196,detailButtonHeight,"Equip",true)
+    self.action=Style.actionButton(details,"EquipOrOpen",18,detailActionY,196,detailButtonHeight,"Equip")
     self.batchButtons={}
     for _,count in {3,5} do
-        local button=Style.button(details,"Open"..count,18,detailActionY,80,detailButtonHeight,"Open "..count,true)
+        local button=Style.actionButton(details,"Open"..count,18,detailActionY,80,detailButtonHeight,"Open "..count)
         button.Visible=false;button.TextSize=14;self.batchButtons[count]=button
         button.Activated:Connect(function() if button.Active and self.selected then self:request("open",self.selected,count) end end)
     end
@@ -515,13 +515,16 @@ function Menu:refresh()
                 button.BackgroundColor3=active and C.purple or C.line
             end
             local size=(width-44-#choices*6)/#choices
-            for i,button in choices do button.Position=UDim2.fromOffset(18+(i-1)*(size+6),detailActionY);button.Size=UDim2.fromOffset(size,detailButtonHeight);button.TextSize=14 end
+            for i,button in choices do
+                W.placeAction(button,18+(i-1)*(size+6),detailActionY,size,detailButtonHeight)
+                button.TextSize=14
+            end
             self.favorite.Position=UDim2.fromOffset(18+width-44,detailActionY);self.favorite.Size=UDim2.fromOffset(44,detailButtonHeight)
             self.favorite.Text=data.favorites[item.id] and "★" or "☆"
             if retry then self.action.Text="Retry "..(self.pendingOpen.count or 1)
             elseif (data.owned[item.id] or 0)>0 then self.action.Text="Open 1" end
         else
-            self.action.Position=UDim2.fromOffset(18,detailActionY);self.action.Size=UDim2.fromOffset(width-108,detailButtonHeight)
+            W.placeAction(self.action,18,detailActionY,width-108,detailButtonHeight)
             self.favorite.Position=UDim2.fromOffset(18+width-96,detailActionY);self.favorite.Size=UDim2.fromOffset(96,detailButtonHeight)
         end
     end

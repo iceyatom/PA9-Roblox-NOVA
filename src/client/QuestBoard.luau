@@ -179,8 +179,8 @@ function Board:bonus(parent,kind,rotation,x,y,width,hero,compact,short,busy,clai
 
     local stateY=progressY+42
     if ready then
-        local button=Style.button(card,"ClaimCrates",pad,stateY,math.min(mainWidth,190),hero and not low and 38 or 32,
-            busy and "Claiming…" or "Claim crates",true)
+        local button=Style.actionButton(card,"ClaimCrates",pad,stateY,math.min(mainWidth,190),hero and not low and 38 or 32,
+            busy and "Claiming…" or "Claim crates")
         button.BackgroundColor3=W.rgb("5b35ba")
         button.TextSize=compact and 17 or 20
         button.Active=not busy;button.Selectable=not busy

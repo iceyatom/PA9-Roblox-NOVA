@@ -65,7 +65,7 @@ function Menu.new(playerGui,clear,beforeOpen,profile)
     grid.Active=true;grid.Parent=self.panel;self.grid=grid
     self:buildTrack()
     self.rules=wrapped(self.panel,"Rules",24,480,990,48,"Each UTC login day unlocks a reward. Missed days do not reset your progress.",20,C.white)
-    self.claim=Style.button(self.panel,"Claim",24,537,420,64,"Claim reward",true)
+    self.claim=Style.actionButton(self.panel,"Claim",24,537,420,64,"Claim reward")
     self.status=wrapped(self.panel,"Status",24,610,990,46,"",20,C.muted)
     -- Keep the celebration outside the scrolling forecast, including on phones.
     self.revealLayer=W.box(gui,"DailyCelebration",0,0,0,0,C.ink,40)
@@ -231,8 +231,7 @@ function Menu:refresh()
     end
 
     local claimTop=layout(self.rules,gridTop+trackHeight+16,42)+10
-    self.claim.Position=UDim2.fromOffset(24,claimTop)
-    self.claim.Size=UDim2.fromOffset(width-48,64)
+    W.placeAction(self.claim,24,claimTop,width-48,64)
     self.claim.TextSize=width<500 and 23 or 28
     local active=claimable and not self.pending
     self.claim.Active=active==true;self.claim.Selectable=active==true;self.claim.AutoButtonColor=active==true

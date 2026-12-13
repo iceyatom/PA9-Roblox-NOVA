@@ -75,7 +75,8 @@ function Reveal:show(receipt,presentation)
     local buttonY,buttonHeight=short and height-40 or 590,short and 36 or 44
     local crates=product.quantity~=nil and self.onViewCrates~=nil
     local buttonWidth=crates and (width-60)/2 or width-48
-    local done=Style.button(root,"Continue",crates and 36+buttonWidth or 24,buttonY,buttonWidth,buttonHeight,"Continue",true)
+    local buttonX=crates and 36+buttonWidth or 24
+    local done=Style.actionButton(root,"Continue",buttonX,buttonY,buttonWidth,buttonHeight,"Continue")
     done.ZIndex=49
     done.Activated:Connect(function() self:hide(); if self.onDone then self.onDone() end end)
     local view
@@ -100,7 +101,7 @@ function Reveal:show(receipt,presentation)
         if presentation and presentation.item then require(script.Parent.BatchOneVisuals).apply(icon,presentation.item) end
         if not short then
             result.Position=UDim2.fromOffset(24,presentation and 344 or 360); detail.Position=UDim2.fromOffset(24,presentation and 420 or 408)
-            done.Position=UDim2.fromOffset(done.Position.X.Offset,474)
+            W.placeAction(done,buttonX,474,buttonWidth,buttonHeight)
             if view then view.Position=UDim2.fromOffset(24,474) end
         end
         title.Visible=true

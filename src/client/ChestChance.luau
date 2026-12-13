@@ -49,7 +49,7 @@ function Chance.new(gui,onDismiss,stage)
     self.amount=centerText(panel,"Chance",416,480,48,"25%",40,C.white)
     self.caption=centerText(panel,"Caption",466,488,24,"CHANCE ON THIS WIN",16,C.muted)
     self.detail=centerText(panel,"Detail",497,480,43,"Waiting for your saved result…",16,C.muted)
-    self.openButton=Style.button(panel,"OpenNow",36,556,238,44,"Open now",true)
+    self.openButton=Style.actionButton(panel,"OpenNow",36,556,238,44,"Open now")
     self.continueButton=Style.button(panel,"SaveLater",286,556,238,44,"Save for later",false)
     local function resize()
         fit.Scale=mobile and .9 or stage and .72
@@ -58,8 +58,9 @@ function Chance.new(gui,onDismiss,stage)
             local scale=math.max(.01,root.AbsoluteSize.X/1440*fit.Scale)
             local height=math.clamp(math.ceil(44/scale),80,150)
             local textSize=math.clamp(math.ceil(14/scale),24,38)
+            W.placeAction(self.openButton,36,556,238,height)
+            self.continueButton.Size=UDim2.fromOffset(self.continueButton.Size.X.Offset,height)
             for _,button in {self.openButton,self.continueButton} do
-                button.Size=UDim2.fromOffset(button.Size.X.Offset,height)
                 button.TextSize=textSize
                 button.TextWrapped=true
             end

@@ -43,4 +43,9 @@ function Style.button(parent,name,x,y,width,height,text,primary)
     button.SelectionLost:Connect(function() highlight(false) end)
     return button
 end
+function Style.actionButton(parent,name,x,y,width,height,text,color)
+    local button=W.actionButton(parent,name,x,y,width,height,text,color)
+    button.TextSize=18
+    return button
+end
 return Style

@@ -88,11 +88,11 @@ function Multi:finish()
         for _,count in {1,3,5} do if remaining>=count then table.insert(choices,count) end end
         local width=(self.width-48-8*#choices)/(#choices+1)
         for index,count in choices do
-            local button=Style.button(self.root,"OpenAgain"..count,24+(index-1)*(width+8),590,width,44,count==1 and "Open again" or "Open "..count,false)
+            local button=Style.actionButton(self.root,"OpenAgain"..count,24+(index-1)*(width+8),590,width,44,count==1 and "Open again" or "Open "..count)
             button.ZIndex=49;button.TextSize=self.width<600 and 12 or 16
             button.Activated:Connect(function() if not self.equipping then self.equipment.open(crateId,count) end end)
         end
-        self.done.Position=UDim2.fromOffset(24+#choices*(width+8),590);self.done.Size=UDim2.fromOffset(width,44)
+        W.placeAction(self.done,24+#choices*(width+8),590,width,44)
     end
     if self.onReady then self.onReady() end
     if UIS:GetLastInputType().Name:sub(1,7)=="Gamepad" then Gui.SelectedObject=self.done end
@@ -101,7 +101,7 @@ function Multi:play()
     local width=self.width
     local title=W.text(self.root,"Title",24,10,width-48,34,"OPENING "..#self.receipts.." CRATES",23,C.white,Enum.Font.GothamBlack)
     title.TextXAlignment=Enum.TextXAlignment.Center;self.title=title
-    self.done=Style.button(self.root,"Continue",24,590,width-48,44,"Continue",true);self.done.ZIndex=49;self.done.Visible=false
+    self.done=Style.actionButton(self.root,"Continue",24,590,width-48,44,"Continue");self.done.ZIndex=49;self.done.Visible=false
     self.done.Activated:Connect(self.onDone)
     local rowHeight=#self.receipts==5 and 100 or 166
     self.reduced=Batch.reduced()

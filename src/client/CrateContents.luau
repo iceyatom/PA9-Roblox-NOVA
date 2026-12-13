@@ -80,8 +80,8 @@ function Contents:resize()
     local area=compact and width-36 or math.min(420,width-260)
     local buttonWidth=(area-(#choices-1)*8)/#choices
     for index,button in choices do
-        button.Position=UDim2.fromOffset(width-18-area+(index-1)*(buttonWidth+8),height-62)
-        button.Size=UDim2.fromOffset(buttonWidth,44);button.TextSize=compact and 13 or 16
+        W.placeAction(button,width-18-area+(index-1)*(buttonWidth+8),height-62,buttonWidth,44)
+        button.TextSize=compact and 13 or 16
     end
     if compact then
         self.owned.Position=UDim2.fromOffset(22,height-114);self.hint.Position=UDim2.fromOffset(22,height-90)
@@ -204,14 +204,14 @@ function Contents:show(crate,data,canOpen)
     end
     self.owned=text(panel,"OwnedCrates",22,0,400,24,"",18,C.mint);self.owned.Font=Enum.Font.GothamBold
     self.hint=text(panel,"Hint",22,0,400,20,"Select an item to preview",13,C.muted)
-    self.openButton=Style.button(panel,"OpenCrate",0,0,208,44,"Open crate",true)
+    self.openButton=Style.actionButton(panel,"OpenCrate",0,0,208,44,"Open crate")
     self.openButton.Activated:Connect(function()
         if not self.openButton.Active then return end
         self:hide();if self.onOpen then self.onOpen(crate,1) end
     end)
     self.batchButtons={}
     for _,count in {3,5} do
-        local button=Style.button(panel,"Open"..count,0,0,100,44,"Open "..count,true);self.batchButtons[count]=button
+        local button=Style.actionButton(panel,"Open"..count,0,0,100,44,"Open "..count);self.batchButtons[count]=button
         button.Activated:Connect(function()
             if not button.Active then return end
             self:hide();if self.onOpen then self.onOpen(crate,count) end

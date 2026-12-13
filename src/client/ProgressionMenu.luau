@@ -181,7 +181,7 @@ function Menu:buildRequirements(page)
     local track=W.box(page,"RequirementTrack",284,235,608,8,C.line)
     self.requirementFill=W.box(track,"Fill",0,0,0,8,C.purple)
     self.requirementProgress=W.text(page,"RequirementProgress",284,252,608,22,"",13,C.muted)
-    self.claim=W.button(page,"PrestigeAction",284,289,608,42,"",true)
+    self.claim=W.actionButton(page,"PrestigeAction",284,289,608,42,"")
     self.claimHint=W.text(page,"Confirmation",284,337,608,24,"",12,C.muted)
     self.claim.Activated:Connect(function() self:activatePrestige() end)
 end
