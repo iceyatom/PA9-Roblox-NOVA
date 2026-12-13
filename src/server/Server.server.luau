@@ -44,6 +44,8 @@ lobbies = require(script.Parent.Lobbies).new(map,Config,Maps.choose,function(sim
 end)
 local LobbyWorld = require(script.Parent.LobbyWorld)
 local world = LobbyWorld.ensure()
+local SideDuelWorld=require(script.Parent.SideDuelWorld)
+local sideDuels=SideDuelWorld.build(world)
 require(script.Parent.SeasonCrateStand).ensure(world)
 local practiceWorld=require(script.Parent.PracticeWorld).ensure(world)
 local botWorld=require(script.Parent.BotWorld).ensure(world)
@@ -88,7 +90,7 @@ leaderboard.updated=function(uid,status)
 end
 local function broadcast(room)
     local sim=room.sim
-    local snap = {lobby=room.id,private=room.private,botDuel=sim.botDuel==true,phase=sim.phase,round=sim.round,mapId=sim.map.id,tick=sim.stepNumber,ends=workspace:GetServerTimeNow()+sim.count,
+    local snap = {lobby=room.id,private=room.private,sideDuel=room.sideDuel,botDuel=sim.botDuel==true,phase=sim.phase,round=sim.round,mapId=sim.map.id,tick=sim.stepNumber,ends=workspace:GetServerTimeNow()+sim.count,
         winner=sim.winner,reason=sim.reason,players={},shots={},maxHP=sim.cfg.Health,session=sim:sessionView(workspace:GetServerTimeNow())}
     for i=1,2 do
         local p,b = sim.seats[i],sim.bodies[i]
@@ -135,21 +137,29 @@ end
 Players.PlayerAdded:Connect(track)
 for _,p in Players:GetPlayers() do task.spawn(track,p) end
 
-local function enterQueue(p)
-    if lobbies.membership[p] or practice.sessions[p] or not progression:ready(p) or not inventory:ready(p) then return end
-    lobbies:join(p)
+local function removeCharacter(p)
     local character=p.Character
     p.Character=nil
     if character then character:Destroy() end
+end
+local function enterQueue(p)
+    if lobbies.membership[p] or practice.sessions[p] or not progression:ready(p) or not inventory:ready(p) then return end
+    lobbies:join(p)
+    removeCharacter(p)
     flush()
 end
 local function enterBots(p)
     if lobbies.membership[p] or practice.sessions[p] or not progression:ready(p) or not inventory:ready(p) then return end
     lobbies:joinPrivate(p)
-    local character=p.Character
-    p.Character=nil
-    if character then character:Destroy() end
+    removeCharacter(p)
     flush()
+end
+local function enterSideDuel(left,right)
+    if not lobbies:joinSideDuel(left,right) then return false end
+    removeCharacter(left)
+    removeCharacter(right)
+    flush()
+    return true
 end
 local function returnToLobby(p)
     lobbies:remove(p)
@@ -158,8 +168,12 @@ local function returnToLobby(p)
     spawnInLobby(p)
 end
 
-lobbies.sessionEnded=function(p)
+lobbies.sessionEnded=function(p,sideDuel)
     if p.Parent~=Players then return end
+    if sideDuel then
+        lobbies:join(p)
+        return
+    end
     state:FireClient(p,{phase="Lobby"})
     task.spawn(spawnInLobby,p)
 end
@@ -167,9 +181,7 @@ end
 local function enterPractice(p)
     if lobbies.membership[p] or practice.sessions[p] or not progression:ready(p) or not inventory:ready(p) then return end
     local s=practice:start(p,workspace:GetServerTimeNow())
-    local character=p.Character
-    p.Character=nil
-    if character then character:Destroy() end
+    removeCharacter(p)
     sendPractice(p,s)
 end
 practiceInput.OnServerEvent:Connect(function(p,kind,id,sequence)
@@ -208,6 +220,7 @@ Run.Heartbeat:Connect(function(dt)
     scanElapsed+=dt
     if scanElapsed<0.1 then return end
     scanElapsed=0
+    local sideCandidates={}
     for _,p in Players:GetPlayers() do
         local inLobby=not lobbies.membership[p] and not practice.sessions[p]
         local canWalk=inventory:canMoveInTutorial(p)
@@ -215,9 +228,11 @@ Run.Heartbeat:Connect(function(dt)
         if inLobby and canWalk then
             if LobbyWorld.onPad(practiceWorld,p.Character,"PracticePad",9) then enterPractice(p)
             elseif LobbyWorld.onPad(botWorld,p.Character,"BotPad",9) then enterBots(p)
-            elseif LobbyWorld.onPad(world,p.Character) then enterQueue(p) end
+            elseif LobbyWorld.onPad(world,p.Character) then enterQueue(p)
+            elseif progression:ready(p) and inventory:ready(p) then table.insert(sideCandidates,p) end
         end
     end
+    SideDuelWorld.update(sideDuels,sideCandidates,workspace:GetServerTimeNow(),enterSideDuel)
     if status then
         local queued,live=0,0
         for _,room in lobbies.rooms do
@@ -246,7 +261,13 @@ input.OnServerEvent:Connect(function(p,kind,lobbyId,round,a,b)
     if not entry or entry.room.id~=lobbyId or entry.room.sim.round~=round then return end
     local phase=entry.room.sim.phase
     if kind == "leave" and (phase == "Results" or phase == "Waiting") then
-        returnToLobby(p)
+        if entry.room.sideDuel then
+            lobbies:remove(p)
+            lobbies:join(p)
+            flush()
+        else
+            returnToLobby(p)
+        end
     else
         lobbies:intent(p,lobbyId,round,kind,a,b)
         flush()

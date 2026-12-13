@@ -345,7 +345,72 @@ return function()
         note("Queueing again created a fresh 0-0 session at match 1 / 11")
         Match.new=original
     end
-    local driver=({["NOVA/batch1"]=batch,["NOVA/batch-stress"]=stress,["NOVA/stats"]=stats,["NOVA/session"]=session})[test:GetTestArgs()] or exercise
+    local function sideDuels()
+        local Match=require(game.ServerScriptService.NOVA.Match)
+        local original=Match.new
+        Match.new=function(map,cfg,choose)
+            local tuned=table.clone(cfg);tuned.Countdown=.25;tuned.MapRollDuration=.5;tuned.SessionReturnDelay=15
+            return original(map,tuned,choose)
+        end
+        local function view(p) return request(p,"sideDuelState") end
+        local function phase(p,name)
+            return untilTrue(function()
+                local snapshot=view(p)
+                return snapshot.phase==name and (name~="Results" or snapshot.resultsReady) and snapshot
+            end,15,name)
+        end
+        local function prepare(p)
+            untilTrue(function()
+                return p.Character and p:GetAttribute("InventoryReady") and p:GetAttribute("ProgressionReady")
+            end,20,"lobby profiles")
+            assert(request(p,"skipTutorial"))
+        end
+        local function stand(p,pad)
+            p.Character:PivotTo(CFrame.new(pad.Position+Vector3.new(0,3.8,0)))
+        end
+        local regular=untilTrue(function() return next(ready) end,45,"first client")
+        prepare(regular)
+        stand(regular,workspace.NOVALobby.QueuePad)
+        local publicRoom=phase(regular,"Waiting").lobby
+        test:AddPlayers(2)
+        local pair=untilTrue(function()
+            local found={}
+            for p in ready do if p~=regular then table.insert(found,p) end end
+            if #found==2 then return found end
+        end,55,"direct-duel clients")
+        local left,right=table.unpack(pair)
+        for _,p in pair do prepare(p) end
+        local stations=workspace.NOVALobby.SideDuels
+        assert(#stations:GetChildren()==4)
+        local first,second=stations.Station01,stations.Station02
+        stand(left,first.Blue.Pad)
+        stand(right,second.Red.Pad)
+        untilTrue(function()
+            return first.Blue.LightRing.Material==Enum.Material.Neon and second.Red.LightRing.Material==Enum.Material.Neon
+        end,5,"pads show occupancy")
+        task.wait(2)
+        assert(left.Character and right.Character and view(regular).phase=="Waiting","Different stations must not pair")
+        stand(right,first.Red.Pad)
+        local a,b=phase(left,"Playing"),phase(right,"Playing")
+        assert(a.lobby==b.lobby and a.lobby~=publicRoom and a.session.limit==1)
+        assert(a.players[1].uid==left.UserId and a.players[2].uid==right.UserId and view(regular).phase=="Waiting")
+        assert(first.Blue.LightRing.Material~=Enum.Material.Neon and first.Red.LightRing.Material~=Enum.Material.Neon)
+        assert(second.Red.LightRing.Material~=Enum.Material.Neon,"Stepping off did not clear the other station")
+        request(left,"sessionWin")
+        a,b=phase(left,"Results"),phase(right,"Results")
+        assert(a.session.complete and b.session.complete and not a.rematch and not b.rematch)
+        request(left,"leave")
+        local joined=phase(left,"Playing")
+        assert(joined.lobby==publicRoom and joined.session.limit>1)
+        local timed=untilTrue(function()
+            local snapshot=view(right)
+            return snapshot.phase=="Waiting" and snapshot.lobby~=a.lobby and snapshot
+        end,20,"automatic public queue handoff")
+        assert(timed.session.played==0 and not right.Character)
+        Match.new=original
+        note("Verified station isolation, occupancy feedback, one direct round, and both paths into the regular queue")
+    end
+    local driver=({["NOVA/batch1"]=batch,["NOVA/batch-stress"]=stress,["NOVA/stats"]=stats,["NOVA/session"]=session,["NOVA/side-duels"]=sideDuels})[test:GetTestArgs()] or exercise
     local ok,err=xpcall(driver,debug.traceback)
     if not ok then note(tostring(err)) end
     test:EndTest({passed=ok,observations=log})

@@ -56,6 +56,18 @@ function Lobbies:joinPrivate(player)
     return entry
 end
 
+function Lobbies:joinSideDuel(left,right)
+    if left==right or self.membership[left] or self.membership[right] then return false end
+    local room=self:create(true)
+    room.sideDuel=true
+    room.sim.cfg.SessionMatchLimit=1
+    for _,player in {left,right} do
+        self.membership[player]={room=room,seat=assert(room.sim:join(player))}
+    end
+    self.dirty[room.id]=true
+    return true
+end
+
 function Lobbies:remove(player)
     local entry=self.membership[player]
     if not entry then return end
@@ -66,6 +78,8 @@ function Lobbies:remove(player)
         table.clear(room.sim.seats)
         self.rooms[room.id]=nil
         self.dirty[room.id]=nil
+    elseif room.sideDuel and room.sim.phase=="Waiting" then
+        self:closeSession(room)
     else
         self.dirty[room.id]=true
     end
@@ -107,7 +121,9 @@ end
 
 -- Detach both seats before callbacks so neither can pair into another duel here.
 function Lobbies:closeSession(room)
-    if self.rooms[room.id]~=room or not room.sim.session.complete or room.sim.session.remaining>0 then return false end
+    local sim=room.sim
+    local cancelled=room.sideDuel and sim.phase=="Waiting"
+    if self.rooms[room.id]~=room or not (cancelled or sim.session.complete and sim.session.remaining<=0) then return false end
     local players={}
     for _,player in room.sim.seats do
         local entry=self.membership[player]
@@ -120,7 +136,7 @@ function Lobbies:closeSession(room)
     self.dirty[room.id]=nil
     table.clear(room.sim.seats)
     for _,player in players do
-        if self.sessionEnded then self.sessionEnded(player) end
+        if self.sessionEnded then self.sessionEnded(player,room.sideDuel) end
     end
     return true
 end

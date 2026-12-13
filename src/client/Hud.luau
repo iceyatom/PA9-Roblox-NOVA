@@ -339,9 +339,9 @@ function Hud:update(snap,seat)
     end
     if self.noticeScale then self:layoutMobileNotice(phase,pick,complete,recapHeight) end
     self.noticeHome=self.notice.Position
-    self.chestRoll:update(phase=="Results" and not blocked and snap.chest or nil,not blocked)
+    self.chestRoll:update(phase=="Results" and not blocked and snap.chest or nil,not blocked,snap.sideDuel)
     self:layoutResults()
-    self.leave.Text=phase=="Waiting" and not snap.private and "Leave queue" or "Lobby"
+    self.leave.Text=snap.sideDuel and "Join queue" or phase=="Waiting" and not snap.private and "Leave queue" or "Lobby"
     if phase=="Waiting" and snap.private then
         self.kicker.Text,self.title.Text,self.note.Text="BOT PRACTICE","Choose your opponent","Bot duels do not count for stats or quests."
     elseif phase=="Waiting" then
@@ -350,7 +350,7 @@ function Hud:update(snap,seat)
         self.kicker.Text,self.note.Text="BOTH PLAYERS READY","Movement and fire unlock together."
         self:tick()
     elseif phase=="Results" then
-        self.kicker.Text=complete and "SESSION COMPLETE" or "ROUND COMPLETE"
+        self.kicker.Text=snap.sideDuel and "DIRECT DUEL COMPLETE" or complete and "SESSION COMPLETE" or "ROUND COMPLETE"
         self.title.Text=snap.winner==0 and "Draw" or snap.winner==seat and "Victory" or "Defeat"
         self.note.Text=snap.reason=="Disconnect" and "Your rival disconnected." or snap.winner==0 and "Both players landed the final hit." or "Ten hits. Duel complete."
         local reward=snap.players[seat].xpAward
@@ -380,10 +380,10 @@ function Hud:tick()
     end
     local session=self.snap and self.snap.session
     if session and session.complete then
-        self.sessionReturn.Text=("Lobby in %ds"):format(math.max(0,math.ceil(session.returnAt-workspace:GetServerTimeNow())))
+        self.sessionReturn.Text=("%s in %ds"):format(self.snap.sideDuel and "Queue" or "Lobby",math.max(0,math.ceil(session.returnAt-workspace:GetServerTimeNow())))
     end
     self.xpRecap:tick()
-    self.chestRoll:update(self.snap and self.snap.phase=="Results" and self:resultsReady() and self.snap.chest or nil,not self.resultBanner.blocked)
+    self.chestRoll:update(self.snap and self.snap.phase=="Results" and self:resultsReady() and self.snap.chest or nil,not self.resultBanner.blocked,self.snap and self.snap.sideDuel)
     self:layoutResults()
     if self.snap and self.snap.phase=="Countdown" then
         self.title.Text="Duel in "..math.clamp(math.ceil(self.snap.ends-workspace:GetServerTimeNow()),1,3)

@@ -3,6 +3,24 @@ local Run=game:GetService("RunService")
 local core=game:GetService("StarterGui")
 local UIS=game:GetService("UserInputService")
 local mobile=UIS.TouchEnabled
+local collection=game:GetService("CollectionService")
+local Portrait=require(script.Parent.Portrait)
+local portraitTag="NOVASideDuelPortrait"
+local portraitConnections={}
+local function bindSidePortrait(image)
+    if portraitConnections[image] then return end
+    local function update()
+        Portrait.set(image,image:GetAttribute("OccupantUserId"))
+    end
+    portraitConnections[image]=image:GetAttributeChangedSignal("OccupantUserId"):Connect(update)
+    update()
+end
+collection:GetInstanceAddedSignal(portraitTag):Connect(bindSidePortrait)
+collection:GetInstanceRemovedSignal(portraitTag):Connect(function(image)
+    local connection=portraitConnections[image]
+    if connection then connection:Disconnect();portraitConnections[image]=nil end
+end)
+for _,image in collection:GetTagged(portraitTag) do bindSidePortrait(image) end
 -- Cursor opt-in is exposed on some engine channels; otherwise CoreScripts own the default.
 pcall(function() core.VirtualCursorMode=Enum.VirtualCursorMode.Enabled end)
 local player=Players.LocalPlayer
@@ -18,7 +36,6 @@ hud:resize()
 local roller=require(script.Parent.MapRoller).new(hud.stage,mobile)
 hud.mapCode.Text=("MAP %s"):format(arena.map.code)
 hud.mapTitle.Text=arena.map.title
-local lobbyCard=require(script.Parent.LobbyHud).new(player.PlayerGui,mobile)
 local lobbyMusic=require(script.Parent.LobbyMusic).new()
 local snapshot,seat,sequence
 local practice,practiceSnapshot,practiceSequence
@@ -131,7 +148,6 @@ local function setMode(duel)
     lobbyMusic:setActive(not duel)
     settingsMenu:setAvailable(not duel)
     hud.gui.Enabled=duel
-    lobbyCard.Enabled=not duel
     if mobileLobby then mobileLobby.Enabled=not duel end
     progressionHud.Enabled=not duel
     if duel then progressionMenu:setOpen(false) end

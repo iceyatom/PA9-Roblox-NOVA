@@ -110,7 +110,7 @@ end
 function Chance:dismiss()
     self.dismissed=self.key;self:hide();if self.onDismiss then self.onDismiss() end
 end
-function Chance:finish(receipt,generation)
+function Chance:finish(receipt,generation,sideDuel)
     if generation~=self.generation or not self.root.Visible then return end
     local won=receipt.awarded
     self.root:SetAttribute("Outcome",won and "earned" or receipt.outcome=="win" and "miss" or "boost")
@@ -144,13 +144,14 @@ function Chance:finish(receipt,generation)
         self:tween(self.fill,reduced() and 0 or .8,{Value=receipt.nextChance})
     end
     self.settled=true;self.root:SetAttribute("AnimationComplete",true);self.root:SetAttribute("Phase","settled")
-    self.openButton.Visible=won;self.openButton.Active=won;self.openButton.Selectable=won
+    local canOpen=won and not sideDuel
+    self.openButton.Visible=canOpen;self.openButton.Active=canOpen;self.openButton.Selectable=canOpen
     self.continueButton.Visible=true;self.continueButton.Text=won and "Save for later" or "Continue"
-    self.continueButton.Position=UDim2.fromOffset(won and 286 or 36,556)
-    self.continueButton.Size=UDim2.fromOffset(won and 238 or 488,self.openButton.Size.Y.Offset)
+    self.continueButton.Position=UDim2.fromOffset(canOpen and 286 or 36,556)
+    self.continueButton.Size=UDim2.fromOffset(canOpen and 238 or 488,self.openButton.Size.Y.Offset)
     if gamepad() and not self.docked then Gui.SelectedObject=self.continueButton end
 end
-function Chance:update(result,ready)
+function Chance:update(result,ready,sideDuel)
     if not result or self.dismissed==result.key then if self.root.Visible then self:hide() end;return end
     if not ready then return end
     if self.key~=result.key then
@@ -176,10 +177,10 @@ function Chance:update(result,ready)
         if receipt.outcome=="win" then
             self.root:SetAttribute("Phase","spinning");self.detail.Text="Land on the lit arc to unlock a crate."
             local target=4*360+receipt.landing*360
-            if reduced() then self.rotor.Rotation=target;self:finish(receipt,generation)
+            if reduced() then self.rotor.Rotation=target;self:finish(receipt,generation,sideDuel)
             else
                 self:tween(self.rotor,rollTime,{Rotation=target}).Completed:Once(function(state)
-                    if state==Enum.PlaybackState.Completed then self:finish(receipt,generation) end
+                    if state==Enum.PlaybackState.Completed then self:finish(receipt,generation,sideDuel) end
                 end)
                 if receipt.awarded then
                     task.delay(rollTime-Audio.RiseTime,function()
@@ -187,7 +188,7 @@ function Chance:update(result,ready)
                     end)
                 end
             end
-        else self.rotor.Visible=false;self:finish(receipt,generation) end
+        else self.rotor.Visible=false;self:finish(receipt,generation,sideDuel) end
     elseif not receipt then self.detail.Text=result.status..". Your reward will update when saved." end
 end
 return Chance

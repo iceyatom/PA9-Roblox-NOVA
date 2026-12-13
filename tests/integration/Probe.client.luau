@@ -175,6 +175,10 @@ local function handle(cmd,arg)
     elseif cmd=="batchReveal" then
         local overlay=player.PlayerGui.NOVAInventory:FindFirstChild("CrateReveal",true)
         return overlay and overlay:GetAttribute("Phase")
+    elseif cmd=="sideDuelState" then
+        if not latest then return {} end
+        return {phase=latest.phase,lobby=latest.lobby,players=latest.players,session=latest.session,
+            rematch=notice.Rematch.Visible,resultsReady=gui.ResultBanner:GetAttribute("AnimationComplete")}
     elseif cmd=="read" then
         local seat=stage.Seat1.Text:find("YOU",1,true) and 1 or 2
         local chance=assert(gui:FindFirstChild("CrateChance",true))
