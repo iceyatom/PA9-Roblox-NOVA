@@ -77,6 +77,9 @@ local state = remote("State")
 local input = remote("Input")
 local practiceState=remote("PracticeState")
 local practiceInput=remote("PracticeInput")
+local sideDuelInvite=Instance.new("RemoteFunction")
+sideDuelInvite.Name="SideDuelInvite"
+sideDuelInvite.Parent=shared
 inventory.crateOpened=require(script.Parent.LobbyCrates).broadcast(world,remote("LobbyCrates"),inventory.canUse)
 local function sendPractice(p,s)
     if p.Parent~=Players then return end
@@ -200,6 +203,36 @@ end)
 
 -- Queue anyone standing on the pad and keep the sign's counts current.
 local status=world:FindFirstChild("Status",true)
+local nextInviteRequest={}
+local function canJoinSideDuel(p)
+    if p.Parent~=Players or lobbies.membership[p] or practice.sessions[p] then return false end
+    local character=p.Character
+    local humanoid=character and character:FindFirstChildOfClass("Humanoid")
+    return humanoid~=nil and humanoid.Health>0 and character:FindFirstChild("HumanoidRootPart")~=nil
+        and inventory:canMoveInTutorial(p)==true and progression:ready(p) and inventory:ready(p)
+end
+
+sideDuelInvite.OnServerInvoke=function(p,index,userId)
+    local station=type(index)=="number" and index%1==0 and sideDuels[index]
+    if not station or type(userId)~="number" or userId==p.UserId then return false end
+    local attr="Station"..index
+    if sideDuelInvite:GetAttribute(attr)~=userId or not canJoinSideDuel(p) then return false end
+    local now=os.clock()
+    if now<(nextInviteRequest[p] or 0) then return false end
+    nextInviteRequest[p]=now+.5
+    local candidates={}
+    for _,candidate in Players:GetPlayers() do
+        if canJoinSideDuel(candidate) then table.insert(candidates,candidate) end
+    end
+    local opponent,seat=SideDuelWorld.waitingPlayer(station,candidates)
+    if not opponent or opponent.UserId~=userId then return false end
+    local left,right=opponent,p
+    if seat==2 then left,right=p,opponent end
+    if not enterSideDuel(left,right) then return false end
+    sideDuelInvite:SetAttribute(attr,nil)
+    return true
+end
+
 local tutorialAnchors={}
 local function setTutorialAnchor(player,locked)
     local root=player.Character and player.Character:FindFirstChild("HumanoidRootPart")
@@ -228,11 +261,19 @@ Run.Heartbeat:Connect(function(dt)
         if inLobby and canWalk then
             if LobbyWorld.onPad(practiceWorld,p.Character,"PracticePad",9) then enterPractice(p)
             elseif LobbyWorld.onPad(botWorld,p.Character,"BotPad",9) then enterBots(p)
-            elseif LobbyWorld.onPad(world,p.Character) then enterQueue(p)
-            elseif progression:ready(p) and inventory:ready(p) then table.insert(sideCandidates,p) end
+            elseif LobbyWorld.onPad(world,p.Character) then enterQueue(p) end
         end
+        local eligible=canJoinSideDuel(p)
+        if eligible then table.insert(sideCandidates,p) end
+        if p:GetAttribute("SideDuelInviteReady")~=eligible then p:SetAttribute("SideDuelInviteReady",eligible) end
     end
     SideDuelWorld.update(sideDuels,sideCandidates,workspace:GetServerTimeNow(),enterSideDuel)
+    for i,station in sideDuels do
+        local waiting=SideDuelWorld.waitingPlayer(station)
+        local userId=waiting and waiting.UserId or nil
+        local attr="Station"..i
+        if sideDuelInvite:GetAttribute(attr)~=userId then sideDuelInvite:SetAttribute(attr,userId) end
+    end
     if status then
         local queued,live=0,0
         for _,room in lobbies.rooms do
@@ -246,6 +287,7 @@ Run.Heartbeat:Connect(function(dt)
 end)
 
 Players.PlayerRemoving:Connect(function(p)
+    nextInviteRequest[p]=nil
     tutorialAnchors[p]=nil
     practice:remove(p)
     local entry=lobbies.membership[p]

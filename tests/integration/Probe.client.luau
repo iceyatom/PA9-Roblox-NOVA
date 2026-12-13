@@ -175,6 +175,15 @@ local function handle(cmd,arg)
     elseif cmd=="batchReveal" then
         local overlay=player.PlayerGui.NOVAInventory:FindFirstChild("CrateReveal",true)
         return overlay and overlay:GetAttribute("Phase")
+    elseif cmd=="sideDuelInvite" then
+        local invite=player.PlayerGui:WaitForChild("NOVASideDuelInvite")
+        local daily=player.PlayerGui.NOVADailyRewards
+        if daily.DailyOverlay.Visible then click(center(daily.DailyOverlay.Panel.Close));task.wait(.2) end
+        return invite.Enabled and invite.Invite.WaitingPlayer.Text or ""
+    elseif cmd=="sideDuelJoin" then
+        click(center(player.PlayerGui.NOVASideDuelInvite.Invite.Join),.1)
+    elseif cmd=="sideDuelTryStaleInvite" then
+        return shared.SideDuelInvite:InvokeServer(1,arg)==false
     elseif cmd=="sideDuelState" then
         if not latest then return {} end
         return {phase=latest.phase,lobby=latest.lobby,players=latest.players,session=latest.session,

@@ -37,6 +37,8 @@ local roller=require(script.Parent.MapRoller).new(hud.stage,mobile)
 hud.mapCode.Text=("MAP %s"):format(arena.map.code)
 hud.mapTitle.Text=arena.map.title
 local lobbyMusic=require(script.Parent.LobbyMusic).new()
+local setSideInviteAvailable=require(script.Parent.SideDuelInvite).new(player,shared:WaitForChild("SideDuelInvite"))
+local inDuel
 local snapshot,seat,sequence
 local practice,practiceSnapshot,practiceSequence
 local function fire(kind,a,b)
@@ -101,6 +103,7 @@ for _,menu in menus do
 end
 local function syncMenus()
     local current=openMenu()
+    setSideInviteAvailable(not inDuel and current==nil)
     for menu,appearance in launchers do
         local launcher=menu.launcher
         local blocked=current~=nil and current~=menu
@@ -139,10 +142,10 @@ end)
 local record
 if Run:IsStudio() then record=require(script.Parent.Diagnostics).attach(hud,arena,shared:WaitForChild("StudioControls")) end
 -- The lobby uses the normal Roblox character, camera and core UI. The duel uses the 2D stage.
-local inDuel
 local function setMode(duel)
     if inDuel==duel then return end
     inDuel=duel
+    setSideInviteAvailable(not duel and openMenu()==nil)
     tutorial:setLobby(not duel)
     setLobbyCrates(not duel)
     lobbyMusic:setActive(not duel)

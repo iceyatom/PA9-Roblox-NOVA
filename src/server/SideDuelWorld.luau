@@ -163,6 +163,17 @@ local function findOccupant(slot,players)
     return closest
 end
 
+function SideDuelWorld.waitingPlayer(station,players)
+    local blue,red=table.unpack(station.slots)
+    local left,right=blue.occupant,red.occupant
+    if players then
+        left,right=findOccupant(blue,players),findOccupant(red,players)
+    end
+    if left and not right then return left,1 end
+    if right and not left then return right,2 end
+    return nil
+end
+
 local function setOccupant(slot,player)
     if slot.occupant==player then return end
     slot.occupant=player

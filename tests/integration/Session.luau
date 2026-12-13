@@ -390,7 +390,21 @@ return function()
         end,5,"pads show occupancy")
         task.wait(2)
         assert(left.Character and right.Character and view(regular).phase=="Waiting","Different stations must not pair")
-        stand(right,first.Red.Pad)
+        if test:GetTestArgs()=="NOVA/side-duel-invite" then
+            untilTrue(function() return request(right,"sideDuelInvite")==left.DisplayName end,6,"waiting opponent popup")
+            assert(request(regular,"sideDuelInvite")=="","Regular queue showed a direct-duel invite")
+            local offset=workspace.NOVALobby.Floor.CFrame.RightVector*10+Vector3.new(0,3.8,0)
+            left.Character:PivotTo(CFrame.new(first.Blue.Pad.Position+offset))
+            untilTrue(function() return request(right,"sideDuelInvite")=="" end,6,"invite clears after leaving pad")
+            assert(request(right,"sideDuelTryStaleInvite",left.UserId)==true,"Accepted an expired invite")
+            right.Character:PivotTo(CFrame.new(second.Red.Pad.Position+offset))
+            stand(left,first.Blue.Pad)
+            untilTrue(function() return request(right,"sideDuelInvite")==left.DisplayName end,6,"new invite after returning to pad")
+            request(right,"sideDuelJoin")
+            note("Invite showed the waiting player, expired off the pad, and paired through the Join button")
+        else
+            stand(right,first.Red.Pad)
+        end
         local a,b=phase(left,"Playing"),phase(right,"Playing")
         assert(a.lobby==b.lobby and a.lobby~=publicRoom and a.session.limit==1)
         assert(a.players[1].uid==left.UserId and a.players[2].uid==right.UserId and view(regular).phase=="Waiting")
@@ -410,7 +424,8 @@ return function()
         Match.new=original
         note("Verified station isolation, occupancy feedback, one direct round, and both paths into the regular queue")
     end
-    local driver=({["NOVA/batch1"]=batch,["NOVA/batch-stress"]=stress,["NOVA/stats"]=stats,["NOVA/session"]=session,["NOVA/side-duels"]=sideDuels})[test:GetTestArgs()] or exercise
+    local driver=({["NOVA/batch1"]=batch,["NOVA/batch-stress"]=stress,["NOVA/stats"]=stats,["NOVA/session"]=session,
+        ["NOVA/side-duels"]=sideDuels,["NOVA/side-duel-invite"]=sideDuels})[test:GetTestArgs()] or exercise
     local ok,err=xpcall(driver,debug.traceback)
     if not ok then note(tostring(err)) end
     test:EndTest({passed=ok,observations=log})
