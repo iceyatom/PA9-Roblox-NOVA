@@ -1,4 +1,4 @@
--- Server-owned fire-rate policy, shared by duel and practice shot acceptance.
+-- Server-owned fire-rate policy, shared by all duel modes.
 -- ConfigService updates the limit; clients cannot set it or supply the clock.
 local Limiter={Key="NOVA_MaxShotsPerSecond",Default=12,Minimum=1,Maximum=60}
 local rate=Limiter.Default

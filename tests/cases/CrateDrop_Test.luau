@@ -5,7 +5,7 @@ return function(t)
     t.test("only completed elimination wins spin; losses boost and other results are excluded",function()
         assert(Drop.outcome(1,"Elimination",1)=="win" and Drop.outcome(1,"Elimination",2)=="loss")
         assert(Drop.outcome(2,"Elimination",2)=="win" and Drop.outcome(2,"Elimination",1)=="loss")
-        for _,reason in {"Disconnect","Draw","Waiting","Practice"} do assert(not Drop.outcome(1,reason,1)) end
+        for _,reason in {"Disconnect","Draw","Waiting","Selecting"} do assert(not Drop.outcome(1,reason,1)) end
         assert(not Drop.outcome(0,"Elimination",1))
     end)
     t.test("new and legacy profiles start at 25 percent without free crates",function()

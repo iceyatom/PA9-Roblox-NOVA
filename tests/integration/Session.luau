@@ -424,7 +424,50 @@ return function()
         Match.new=original
         note("Verified station isolation, occupancy feedback, one direct round, and both paths into the regular queue")
     end
-    local driver=({["NOVA/batch1"]=batch,["NOVA/batch-stress"]=stress,["NOVA/stats"]=stats,["NOVA/session"]=session,
+    local function party()
+        local p1=untilTrue(function() return next(ready) end,45,"party pad client")
+        local function prepare(p)
+            untilTrue(function() return p:GetAttribute("InventoryReady") and p.Character end,15,"party profile")
+            assert(request(p,"skipTutorial"))
+            untilTrue(function() return p:GetAttribute("LobbyPlayReady") end,10,"party access")
+        end
+        prepare(p1)
+        local lobby=workspace.NOVALobby
+        assert(not lobby:FindFirstChild("HighScorePractice") and #lobby.StatsLeaderboards:GetChildren()==4)
+        p1.Character:PivotTo(CFrame.new(lobby.PartyGames.PartyPad.Position+Vector3.new(0,4,0)))
+        untilTrue(function() return not p1.Character end,6,"party pad")
+        test:AddPlayers(1)
+        local p2=untilTrue(function() for p in ready do if p~=p1 then return p end end end,55,"party menu client")
+        prepare(p2)
+        assert(request(p2,"partyQueue"))
+        local function phase(p,name)
+            return untilTrue(function()
+                local s=request(p,"partyState")
+                return s.phase==name and s
+            end,15,name)
+        end
+        local a,b=phase(p1,"Selecting"),phase(p2,"Selecting")
+        local rule=require(shared.PartyModes).list[a.modifier]
+        assert(a.party and b.party and a.lobby==b.lobby and a.map==b.map and a.modifier==b.modifier)
+        assert(a.rolling and b.rolling and a.selection==rule.title and b.selection==rule.title)
+        note("Party pad and Play paired both clients on "..a.map.." with "..rule.title)
+        for _,p in {p1,p2} do
+            local s=phase(p,"Playing")
+            assert(s.rule==rule.title and s.hp==(rule.health or require(shared.Config).Health))
+        end
+        request(p1,"sessionWin")
+        for _,p in {p1,p2} do
+            local s=phase(p,"Results")
+            assert(s.result==1 and s.xp>0)
+            assert(request(p,"batchProfile").stats.matchesPlayed==0)
+        end
+        note("Party win awarded XP without changing career match counts")
+        request(p1,"forceRematch");request(p2,"forceRematch")
+        local c,d=phase(p1,"Selecting"),phase(p2,"Selecting")
+        assert(c.round==2 and d.round==2 and c.modifier~=a.modifier and c.modifier==d.modifier and c.map==d.map)
+        note("Both clients rerolled the same new modifier on rematch")
+    end
+    local driver=({["NOVA/party"]=party,["NOVA/batch1"]=batch,["NOVA/batch-stress"]=stress,["NOVA/stats"]=stats,["NOVA/session"]=session,
         ["NOVA/side-duels"]=sideDuels,["NOVA/side-duel-invite"]=sideDuels})[test:GetTestArgs()] or exercise
     local ok,err=xpcall(driver,debug.traceback)
     if not ok then note(tostring(err)) end

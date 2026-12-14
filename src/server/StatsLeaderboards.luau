@@ -1,10 +1,10 @@
 local Metrics=require(game.ReplicatedStorage.NOVA.Stats).boards
-local Leaderboard=require(script.Parent.PracticeLeaderboard)
+local Leaderboard=require(script.Parent.CareerLeaderboard)
 local Service={};Service.__index=Service
 function Service.new(boards)
     local self=setmetatable({boards={}},Service)
     for _,metric in Metrics do
-        self.boards[metric.id]=Leaderboard.new(boards[metric.id],{storeName=metric.store,deferredWrites=true})
+        self.boards[metric.id]=Leaderboard.new(boards[metric.id],metric.store)
     end
     return self
 end

@@ -1,5 +1,13 @@
 # NOVA v1 acceptance record
 
+## Party Games - December 13, 2026
+
+All 209 local logic cases passed. All 180 Luau files parsed. The Studio server passed the four Party Games cases and both career leaderboard cases. The four career boards remained in the edited lobby, and the former solo challenge entry was rejected.
+
+In Studio Play, the new artwork loaded alongside Bot Duels and Standard 1v1. Clicking Party Games and selecting the Beginner bot showed two scrolling rows, then Nexus with One Shot, One Kill and 1 HP per player.
+
+The two-client Studio test `NOVA/party` paired a player on the pink pad with one entering through the Play remote. Both clients rolled Split Circuit and One Shot, One Kill. The winner earned XP, both career match counts stayed at zero, and both clients agreed on a different modifier for round two. No live score data was changed.
+
 ## AI opponents - November 16, 2026
 
 Added server-run bots at four difficulties (Beginner, Intermediate, Experienced, Veteran). A queued player can start a bot duel from the waiting screen and stays in the queue; a real opponent ends the bot duel at once with no result. A new Bot Practice beacon opens a private room with unlimited rematches and a difficulty picker on the results screen. Bot duels pay half XP and roll for crates at half the saved chance without changing it. They do not count toward stats, streaks, leaderboards or quests.

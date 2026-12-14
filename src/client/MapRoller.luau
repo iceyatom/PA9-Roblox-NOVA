@@ -3,6 +3,7 @@ local C=W.colors
 local Maps=require(game.ReplicatedStorage.NOVA.Map1)
 local cfg=require(game.ReplicatedStorage.NOVA.Config)
 local ReelAudio=require(script.Parent.ReelAudio)
+local PartyModes=require(game.ReplicatedStorage.NOVA.PartyModes)
 local Roller={}
 Roller.__index=Roller
 local pitch,cardWidth,landing=280,260,23
@@ -22,12 +23,27 @@ local function card(parent,arena,index)
     return frame
 end
 
+-- The lower track travels in the opposite direction and stops just after the map.
+local ruleLanding=3
+local function ruleCard(parent,rule,index)
+    local accent=W.rgb(rule.color)
+    local frame=W.box(parent,"RuleCard"..index,(index-1)*pitch,1,cardWidth,90,C.panel)
+    W.stroke(frame,C.line)
+    W.box(frame,"Accent",0,0,cardWidth,4,accent)
+    local tag=W.text(frame,"Tag",8,10,244,21,rule.tag,16,accent,Enum.Font.GothamBold)
+    tag.TextXAlignment=Enum.TextXAlignment.Center
+    local title=W.text(frame,"Title",8,31,244,52,rule.title,20,C.white,Enum.Font.GothamBold)
+    title.TextXAlignment=Enum.TextXAlignment.Center
+    title.TextWrapped=true
+    return frame
+end
+
 function Roller.new(stage,mobile)
     local self=setmetatable({},Roller)
     local overlay=W.box(stage,"MapShuffle",273,220,894,366,C.ink,9)
+    overlay.AnchorPoint=Vector2.new(.5,.5)
+    overlay.Position=UDim2.fromOffset(720,403)
     if mobile then
-        overlay.AnchorPoint=Vector2.new(.5,.5)
-        overlay.Position=UDim2.fromOffset(720,403)
         local scale=Instance.new("UIScale")
         scale.Scale=1.15
         scale.Parent=overlay
@@ -44,6 +60,14 @@ function Roller.new(stage,mobile)
     self.window=window
     W.box(overlay,"SelectionTop",445,48,4,10,C.purple,4)
     W.box(overlay,"SelectionBottom",445,316,4,10,C.purple,4)
+    local rules=W.box(overlay,"Modifiers",12,333,870,148)
+    self.rules=rules
+    local label=W.text(rules,"Heading",0,0,870,28,"PARTY MODIFIER",18,W.rgb("ff72d9"),Enum.Font.GothamBold)
+    label.TextXAlignment=Enum.TextXAlignment.Center
+    self.ruleWindow=W.box(rules,"RuleWindow",0,42,870,92)
+    self.ruleWindow.ClipsDescendants=true
+    W.box(rules,"PinTop",433,32,4,10,W.rgb("ff72d9"),4)
+    W.box(rules,"PinBottom",433,134,4,10,W.rgb("ff72d9"),4)
     self.detail=W.text(overlay,"Detail",24,333,846,22,"The next arena is on its way.",14,C.muted)
     self.detail.TextXAlignment=Enum.TextXAlignment.Center
     overlay.Visible=false
@@ -84,6 +108,20 @@ function Roller:update(snap)
         local frame=card(self.strip,arena,i)
         if i==landing then self.winner=frame end
     end
+    self.rule=PartyModes.list[snap.modifier]
+    self.rules.Visible=self.rule~=nil
+    self.overlay.Size=UDim2.fromOffset(894,self.rule and 522 or 366)
+    self.detail.Position=UDim2.fromOffset(24,self.rule and 489 or 333)
+    if self.ruleStrip then self.ruleStrip:Destroy();self.ruleStrip=nil end
+    if self.rule then
+        self.ruleStrip=W.box(self.ruleWindow,"Strip",0,0,(landing+2)*pitch,92)
+        local rules=PartyModes.list
+        for i=1,landing+2 do
+            local rule=rules[(i-ruleLanding+snap.modifier-1)%#rules+1]
+            local frame=ruleCard(self.ruleStrip,rule,i)
+            if i==ruleLanding then self.ruleWinner=frame end
+        end
+    end
     self.overlay.Visible=true
     self:tick()
 end
@@ -104,5 +142,12 @@ function Roller:tick()
     self.heading.Text=landed and "ARENA SELECTED" or "SHUFFLING MAPS"
     self.detail.Text=landed and "Get ready for "..self.selected.title or "The next arena is on its way."
     self.winner.BackgroundColor3=landed and W.rgb("2a1b43") or C.panel
+    if self.rule then
+        local spin=math.clamp(elapsed/(cfg.MapRollDuration*.88),0,1)
+        local offset=(ruleLanding-1+(landing-ruleLanding)*(1-spin)^3)*pitch
+        self.ruleStrip.Position=UDim2.fromOffset((870-cardWidth)/2-offset,0)
+        self.ruleWinner.BackgroundColor3=spin>=1 and W.rgb("492343") or C.panel
+        self.detail.Text=spin>=1 and (self.selected.title.."  /  "..self.rule.title) or "The same modifier applies to both players."
+    end
 end
 return Roller
