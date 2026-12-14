@@ -125,8 +125,8 @@ function Menu:layout()
     local portrait=viewport.X<600 and viewport.X<viewport.Y
     local width,height=portrait and 368 or 868,portrait and 475 or 438
     self.canvas.Size=UDim2.fromOffset(width,height)
-    self.fit.Scale=math.max(.45,math.min((viewport.X-32)/width,(viewport.Y-32)/height,1))
-    self.dockScale.Scale=math.clamp(viewport.X/650,.74,1)
+    self.fit.Scale=math.clamp(math.min((viewport.X-24)/width,(viewport.Y-24)/height),.01,1.22)
+    self.dockScale.Scale=math.clamp(math.min(viewport.X/650,viewport.Y/300),.01,1)
     for i,card in self.cards do
         local button=card.button
         local central=i==2
@@ -161,17 +161,17 @@ function Menu.new(player,remote)
     gui.Parent=player.PlayerGui
     self.gui=gui
 
-    local dock=W.box(gui,"Dock",0,0,236,62)
+    local dock=W.box(gui,"Dock",0,0,344,90)
     dock.AnchorPoint=Vector2.new(.5,1)
     dock.Position=UDim2.new(.5,0,1,-26)
     self.dock=dock
     local dockScale=Instance.new("UIScale")
     dockScale.Parent=dock
     self.dockScale=dockScale
-    local shadow=W.box(dock,"Shadow",0,7,236,57,Color3.fromHex("1e0d42"))
+    local shadow=W.box(dock,"Shadow",0,8,344,82,Color3.fromHex("1e0d42"))
     corner(shadow,10)
-    local launcher=W.actionButton(dock,"OpenPlay",0,0,236,57,"Play")
-    launcher.TextSize=29
+    local launcher=W.actionButton(dock,"OpenPlay",0,0,344,82,"Play")
+    launcher.TextSize=42
     self.launcher=launcher
 
     local overlay=W.box(gui,"Overlay",0,0,0,0,C.ink,20)

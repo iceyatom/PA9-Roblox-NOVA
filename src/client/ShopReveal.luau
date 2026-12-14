@@ -141,7 +141,7 @@ function Reveal:showDaily(reward,data)
     local kind=reward.kind
     local name=kind=="xp" and "DOUBLE XP" or "DOUBLE CRATES"
     local headline=pack and require(shared.DailyRewards).PackName:upper() or crates and ("%d CRATE%s"):format(reward.quantity,reward.quantity==1 and "" or "S")
-        or ("%d × %d MINUTES\n%s"):format(reward.quantity,reward.minutes,name)
+        or ("%d \u{00D7} %d MINUTES\n%s"):format(reward.quantity,reward.minutes,name)
     local note=pack and (data.daily.packDelivered and "All four cosmetics are in your inventory." or "Pack reserved. Delivered when it releases.")
         or crates and "Added to your inventory." or (UIS.TouchEnabled and "Tokens saved. Activate from Boosts." or "Tokens saved. Activate from Class setup.")
     local item

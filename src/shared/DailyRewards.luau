@@ -42,7 +42,7 @@ end
 function Daily.title(reward)
     if reward.kind=="pack" then return Daily.PackName.." pack" end
     if reward.kind=="crates" then return ("%d crate%s"):format(reward.quantity,reward.quantity==1 and "" or "s") end
-    return ("%d × %d min\n2× %s"):format(reward.quantity,reward.minutes,reward.kind=="xp" and "XP" or "Crates")
+    return ("%d \u{00D7} %d min\n2\u{00D7} %s"):format(reward.quantity,reward.minutes,reward.kind=="xp" and "XP" or "Crates")
 end
 function Daily.canRecordLogin(state,now)
     return integer(now,2^52) and now>0 and state.loggedDays<2^52
