@@ -86,7 +86,7 @@ function PracticeHud:pulse()
     local trail
     if tracer.length and tracer.length>0 then
         trail=W.box(pulse,"Tracer",0,0,0,4,Preview.color(tracer))
-        if Batch.hasOverlay(tracer) and (not Batch.reduced() or tracer.visual=="event_horizon") then
+        if Batch.hasOverlay(tracer) and (not Batch.reduced() or tracer.visual=="event_horizon" or tracer.prestigePack) then
             trail.Size=UDim2.fromOffset(0,11); trail.BackgroundTransparency=1; Batch.overlay(trail,tracer,"wakes")
         end
     end
@@ -153,7 +153,7 @@ function PracticeHud:tick()
                 local length=math.min(alpha*779,p.tracer.length*24)
                 p.trail.Position=UDim2.fromOffset(-length,0); p.trail.Size=UDim2.fromOffset(length,p.trail.Size.Y.Offset)
                 local art=p.trail:FindFirstChild("BatchArt")
-                if art then Batch.apply(art,p.tracer,"wakes",math.floor(clock*18)%p.tracer.frames) end
+                if art and Batch.tracerMode(p.tracer)=="sprite" then Batch.apply(art,p.tracer,"wakes",math.floor(clock*18)%p.tracer.frames) end
             end
         end
     end

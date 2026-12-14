@@ -12,12 +12,12 @@ function Style.surface(object,radius)
     if not object:FindFirstChildOfClass("UIStroke") then W.stroke(object,W.colors.line) end
     return object
 end
-function Style.button(parent,name,x,y,width,height,text,primary)
+function Style.button(parent,name,x,y,width,height,text,primary,keepBorderVisible)
     local button=W.button(parent,name,x,y,width,height,text,primary)
     button.TextSize=18
     Style.round(button,8)
-    W.stroke(button,W.colors.white,1)
-    local stroke=button:FindFirstChildOfClass("UIStroke"); stroke.Transparency=.88
+    W.stroke(button,W.colors.white,keepBorderVisible and 2 or 1)
+    local stroke=button:FindFirstChildOfClass("UIStroke"); stroke.Transparency=keepBorderVisible and 0 or .88
     local face=Instance.new("UIGradient")
     face.Name="RaisedFace"; face.Rotation=90
     face.Color=ColorSequence.new(Color3.new(1,1,1),Color3.fromRGB(202,207,225)); face.Parent=button
@@ -34,7 +34,7 @@ function Style.button(parent,name,x,y,width,height,text,primary)
     button:GetPropertyChangedSignal("ZIndex"):Connect(sync)
     button.Destroying:Once(function() shadow:Destroy() end)
     local function highlight(on)
-        stroke.Transparency=button:GetAttribute("InventoryCard") and 0 or (on and .45 or .88)
+        stroke.Transparency=keepBorderVisible and 0 or (on and .45 or .88)
         shadow.BackgroundColor3=on and W.rgb("111025") or W.rgb("05070d")
     end
     button.MouseEnter:Connect(function() highlight(true) end)

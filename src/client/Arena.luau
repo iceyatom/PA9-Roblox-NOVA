@@ -258,7 +258,7 @@ function Arena:draw(time,dt)
             local animated=mode~="line"
             shot.tail.Visible=length>0 and active<=(simple and 64 or 128)
             shot.tail.Position=UDim2.fromOffset(mid.X*self.unit,mid.Y*self.unit)
-            shot.tail.Size=UDim2.fromOffset(length*self.unit,animated and 3*cfg.BulletRadius*self.unit or 3)
+            shot.tail.Size=UDim2.fromOffset(length*self.unit,animated and (shot.tracer.prestigePack and 4.8 or 3)*cfg.BulletRadius*self.unit or 3)
             shot.tail:SetAttribute("ReducedPrism",reducedEffects)
             shot.tail:SetAttribute("CompactPrism",simple)
             shot.tail:SetAttribute("TracerMode",mode)

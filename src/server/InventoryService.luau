@@ -5,6 +5,7 @@ local shared=game.ReplicatedStorage.NOVA
 local Model=require(shared.Inventory)
 local Daily=require(shared.DailyRewards)
 local Catalog=require(shared.InventoryCatalog)
+local PrestigePacks=require(shared.PrestigePacks)
 local Store=require(script.Parent.InventoryStore)
 local Stats=require(shared.Stats)
 local Quests=require(shared.Quests)
@@ -79,6 +80,11 @@ function Service:publish(player)
         player:SetAttribute("ReducedEffects",r.data.reducedEffects)
         player:SetAttribute("MusicMuted",r.data.musicMuted)
         player:SetAttribute("SoundEffectsMuted",r.data.soundEffectsMuted)
+        local redeemed=0
+        for index,pack in PrestigePacks.list do
+            if PrestigePacks.owned(r.data.owned,pack) then redeemed+=2^(index-1) end
+        end
+        player:SetAttribute("RedeemedPrestigePacks",redeemed)
         for category,id in r.data.equipped do player:SetAttribute("Cosmetic_"..category,id) end
     end
     self.changed:FireClient(player,self:snapshot(player))
@@ -299,7 +305,7 @@ function Service:request(player,action,id,key)
         r.tutorialWalkReady=true
         return {ok=true}
     end
-    local ok,result=self:mutate(player,function(data)
+    local ok,result,replay=self:mutate(player,function(data)
         if action=="ackRetirements" then return Model.ackRetirements(data,id) end
         if self.canUse and not self.canUse(player) then
             local token=action=="useToken" and Catalog.byId[id]
@@ -311,6 +317,14 @@ function Service:request(player,action,id,key)
             if data.tutorialEnded then return true,nil,true end
             data.tutorialEnded=true
             return true
+        elseif action=="redeemPrestige" then
+            local rank=self.savedPrestige and self.savedPrestige(player)
+            if not rank then return false,"Waiting for progression to load." end
+            local pack=PrestigePacks.byKey[id]
+            if pack and not PrestigePacks.reached(rank,pack) and self.currentPrestige and PrestigePacks.reached(self.currentPrestige(player),pack) then
+                return false,"Your rank is saving. Try again shortly."
+            end
+            return Model.redeemPrestige(data,id,rank)
         elseif action=="claimQuest" then return Model.claimQuest(data,id,os.time())
         elseif action=="claimQuestSet" then return Model.claimQuestSet(data,id,os.time())
         elseif action=="ackQuests" and id=="auto" then return Quests.ack(data.quests)
@@ -344,6 +358,7 @@ function Service:request(player,action,id,key)
         return false,"Unknown inventory action."
     end)
     return {ok=ok,message=not ok and result or nil,profile=self:snapshot(player),dailyReward=ok and action=="checkIn" and result or nil,quest=ok and action=="claimQuest" and result or nil,
+        redeemedPack=ok and action=="redeemPrestige" and not replay and id or nil,
         questSet=ok and action=="claimQuestSet" and result or nil,receipt=ok and openCount==1 and result or nil,receipts=ok and openCount and openCount>1 and result or nil}
 end
 return Service

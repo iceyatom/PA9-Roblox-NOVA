@@ -19,7 +19,7 @@ local C=W.colors
 local Menu={};Menu.__index=Menu
 local function gamepad() return UIS:GetLastInputType().Name:sub(1,7)=="Gamepad" end
 local function wrapped(parent,name,x,y,w,h,text,size,color)
-    local label=W.text(parent,name,x,y,w,h,text,size,color,Enum.Font.Gotham)
+    local label=W.text(parent,name,x,y,w,h,text,size,color,Enum.Font.GothamBold)
     label.TextWrapped=true;label.TextTruncate=Enum.TextTruncate.None
     return label
 end

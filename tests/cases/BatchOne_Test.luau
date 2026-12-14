@@ -10,7 +10,7 @@ return function(t)
         assert(#rows==#crate.rewards)
         for _,row in rows do
             local item=row.item;local tier=C.rarityIndex(item.rarity)
-            assert(not seen[item.id] and weights[item.id] and not item.default and item.category~="crates")
+            assert(not seen[item.id] and weights[item.id] and not item.default and not item.prestigePack and item.category~="crates")
             assert(math.abs(row.percent-100*weights[item.id]/sum)<1e-9)
             assert(tier<=previousTier)
             if tier==previousTier and previousCollection==item.collectionId then assert(row.percent>=previousChance) end
@@ -78,11 +78,11 @@ return function(t)
         assert(count==2 and C.byId.crate_mystic.category=="crates")
         for _,reward in crate.rewards do
             local item=C.byId[reward.id]
-            assert(item and not item.default and not item.dailyExclusive and item.category~="crates" and not seen[item.id])
+            assert(item and not item.default and not item.dailyExclusive and not item.prestigePack and item.category~="crates" and not seen[item.id])
             assert(C.roll(crate,(total+reward.weight/2)/100)==item.id)
             seen[item.id]=true;total+=reward.weight
         end
-        for _,item in C.items do if not item.default and item.category~="crates" then assert((seen[item.id]==true)~= (item.dailyExclusive==true),item.id) end end
+        for _,item in C.items do if not item.default and item.category~="crates" then assert((seen[item.id]==true)==(not item.dailyExclusive and not item.prestigePack),item.id) end end
         assert(math.abs(total-100)<.000001)
     end)
     t.test("Season 1 duplicate receipts survive serialization and eviction",function()

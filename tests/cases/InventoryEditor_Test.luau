@@ -132,12 +132,12 @@ return function(t)
         local seen,total,within={},0,{}
         for _,reward in crate.rewards do
             local item=C.byId[reward.id]
-            assert(item and not item.default and not item.dailyExclusive and item.category~="crates" and not seen[item.id])
+            assert(item and not item.default and not item.dailyExclusive and not item.prestigePack and item.category~="crates" and not seen[item.id])
             if within[item.rarity] then assert(math.abs(reward.weight-within[item.rarity])<1e-9) end
             within[item.rarity]=reward.weight
             seen[item.id]=true;total+=reward.weight
         end
-        for _,item in C.items do if not item.default and not item.dailyExclusive and item.category~="crates" then assert(seen[item.id],item.id) end end
+        for _,item in C.items do if not item.default and not item.dailyExclusive and not item.prestigePack and item.category~="crates" then assert(seen[item.id],item.id) end end
         assert(math.abs(total-100)<.000001)
     end)
 end

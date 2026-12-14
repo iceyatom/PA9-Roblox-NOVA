@@ -56,6 +56,8 @@ inventory.canUseResultToken=function(player)
     local entry=lobbies.membership[player]
     return entry and entry.room.sim.phase=="Results"
 end
+inventory.currentPrestige=function(p) return progression:view(p) end
+inventory.savedPrestige=function(p) return progression:savedRank(p) end
 require(script.Parent.ShopService).new(inventory)
 local leaderboard=require(script.Parent.PracticeLeaderboard).new(practiceWorld.Leaderboard)
 local statsBoards=require(script.Parent.StatsWorld).ensure(world,practiceWorld.Leaderboard)

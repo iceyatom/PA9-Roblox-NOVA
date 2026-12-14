@@ -13,8 +13,10 @@ local Starfade=require(script.Parent.StarfadeVisuals)
 local Armory=require(script.Parent.ArmoryVisuals)
 local EventHorizon=require(script.Parent.EventHorizonVisuals)
 local V={}
+local Prestige=require(script.Parent.PrestigeVisuals)
 local preloaded={}
 function V.preload(item)
+    if item and item.prestigePack then Prestige.preload(item); return end
     EventHorizon.preload(item)
     Armory.preload(item)
     Starfade.preload(item)
@@ -143,6 +145,7 @@ local function start()
 end
 function V.clear(root)
     EventHorizon.clear(root)
+    Prestige.clear(root)
     Armory.clear(root)
     Starfade.clear(root)
     Supernova.clear(root)
@@ -164,6 +167,11 @@ function V.apply(root,item,kind)
         return EventHorizon.apply(root,item)
     end
     EventHorizon.clear(root)
+    if type(item)=="table" and item.prestigePack then
+        if not root:GetAttribute("PrestigeArtwork") then V.clear(root) end
+        return Prestige.apply(root,item)
+    end
+    if root:GetAttribute("PrestigeArtwork") then Prestige.clear(root) end
     if type(item)=="table" and item.visual=="armory" then
         if root:GetAttribute("PrismVeil") or root:GetAttribute("Dragonforge") or root:GetAttribute("Riftglass") or root:GetAttribute("Cipher") or root:GetAttribute("Supernova") or root:GetAttribute("Starfade") then V.clear(root) end
         return Armory.apply(root,item)

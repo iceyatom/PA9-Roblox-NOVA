@@ -10,6 +10,19 @@ function Info.next(data)
     return current>0 and current<12 and current+1 or nil
 end
 
+local function xpThrough(level)
+    local completed=level-1
+    return completed*(P.cost(1)+P.cost(math.max(1,completed)))/2
+end
+local prestigeXP=xpThrough(P.PrestigeLevel)
+
+function Info.trackPosition(data)
+    if not data then return 0,0 end
+    local base=Info.current(data)-1
+    local fraction=data.master and 0 or math.clamp((xpThrough(data.level)+data.xp)/prestigeXP,0,1)
+    return base+fraction,base
+end
+
 function Info.title(index)
     return index==12 and "Prestige Master" or ("Prestige %d"):format(index-1)
 end

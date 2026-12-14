@@ -32,7 +32,7 @@ function Banner.new(gui)
     local limit=Instance.new("UITextSizeConstraint");limit.MinTextSize=64;limit.MaxTextSize=108;limit.Parent=self.title
     local track=W.box(group,"Track",330,251,240,3,C.line)
     self.progress=W.box(track,"Progress",0,0,0,3,C.mint)
-    self.hint=text("Hint",274,28,"Results in a moment…",16,C.muted,Enum.Font.Gotham)
+    self.hint=text("Hint",274,28,"Results in a moment…",16,C.muted,Enum.Font.GothamBold)
     local function began(input)
         self.held[inputId(input)]=input
         if self.blocked and self:activation(input) then self.lastActivity=os.clock() end
