@@ -78,7 +78,7 @@ function Invite.new(player,remote)
     local offers={}
     local selected,pending,failed
     local function draw()
-        gui.Enabled=available and player:GetAttribute("SideDuelInviteReady")==true and selected~=nil
+        gui.Enabled=available and player:GetAttribute("LobbyPlayReady")==true and selected~=nil
         if not gui.Enabled then return end
         local offer=offers[selected]
         local opponent=Players:GetPlayerByUserId(offer.userId)
@@ -131,7 +131,7 @@ function Invite.new(player,remote)
         refresh()
     end)
     remote.AttributeChanged:Connect(refresh)
-    player:GetAttributeChangedSignal("SideDuelInviteReady"):Connect(draw)
+    player:GetAttributeChangedSignal("LobbyPlayReady"):Connect(draw)
     Players.PlayerAdded:Connect(draw)
     Run.RenderStepped:Connect(function()
         if not gui.Enabled then return end

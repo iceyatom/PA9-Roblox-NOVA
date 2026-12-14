@@ -73,7 +73,8 @@ local function inventoryProfile() return inventory.profile end
 local daily=require(script.Parent.DailyRewardsMenu).new(player.PlayerGui,clear,nil,inventoryProfile)
 local stats=require(script.Parent.StatsMenu).new(player.PlayerGui,clear,nil,inventoryProfile)
 local quests=require(script.Parent.QuestsMenu).new(player.PlayerGui,clear,nil,inventoryProfile)
-local menus={progressionMenu,inventory,shop,daily,stats,quests,settingsMenu}
+local playMenu=require(script.Parent.PlayMenu).new(player,shared:WaitForChild("LobbyPlay"))
+local menus={progressionMenu,inventory,shop,daily,stats,quests,settingsMenu,playMenu}
 local mobileLobby
 local tutorial
 if mobile then
@@ -87,7 +88,7 @@ local function openMenu()
     end
 end
 local function canOpenMenu(menu)
-    return openMenu()==nil and (not tutorial or tutorial:allowsMenu(menu))
+    return openMenu()==nil and (menu==playMenu or not tutorial or tutorial:allowsMenu(menu))
 end
 daily.canAutoOpen=function() return canOpenMenu(daily) end
 local W=require(script.Parent.Widgets)
@@ -110,7 +111,7 @@ local function syncMenus()
         launcher.Interactable=not blocked
         launcher.Active=not blocked
         launcher.Selectable=not blocked
-        launcher.AutoButtonColor=not blocked
+        launcher.AutoButtonColor=not blocked and menu~=playMenu
         appearance.shade.Visible=blocked
         menu.gui.DisplayOrder=menu==current and 20 or appearance.closedOrder
     end
@@ -159,6 +160,7 @@ local function setMode(duel)
     daily:setAvailable(not duel)
     stats:setAvailable(not duel)
     quests:setAvailable(not duel)
+    playMenu:setAvailable(not duel)
     local camera=workspace.CurrentCamera
     if camera then
         camera.CameraType=duel and Enum.CameraType.Scriptable or Enum.CameraType.Custom

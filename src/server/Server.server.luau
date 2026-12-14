@@ -145,17 +145,26 @@ local function removeCharacter(p)
     p.Character=nil
     if character then character:Destroy() end
 end
+local function canEnterFromLobby(p)
+    if p.Parent~=Players or lobbies.membership[p] or practice.sessions[p] then return false end
+    local character=p.Character
+    local humanoid=character and character:FindFirstChildOfClass("Humanoid")
+    return humanoid~=nil and humanoid.Health>0 and character:FindFirstChild("HumanoidRootPart")~=nil
+        and inventory:canMoveInTutorial(p)==true and progression:ready(p) and inventory:ready(p)
+end
 local function enterQueue(p)
-    if lobbies.membership[p] or practice.sessions[p] or not progression:ready(p) or not inventory:ready(p) then return end
+    if not canEnterFromLobby(p) then return false end
     lobbies:join(p)
     removeCharacter(p)
     flush()
+    return true
 end
 local function enterBots(p)
-    if lobbies.membership[p] or practice.sessions[p] or not progression:ready(p) or not inventory:ready(p) then return end
+    if not canEnterFromLobby(p) then return false end
     lobbies:joinPrivate(p)
     removeCharacter(p)
     flush()
+    return true
 end
 local function enterSideDuel(left,right)
     if not lobbies:joinSideDuel(left,right) then return false end
@@ -182,11 +191,21 @@ lobbies.sessionEnded=function(p,sideDuel)
 end
 
 local function enterPractice(p)
-    if lobbies.membership[p] or practice.sessions[p] or not progression:ready(p) or not inventory:ready(p) then return end
+    if not canEnterFromLobby(p) then return false end
     local s=practice:start(p,workspace:GetServerTimeNow())
     removeCharacter(p)
     sendPractice(p,s)
+    return true
 end
+local playModes={bots=enterBots,duels=enterQueue,practice=enterPractice}
+local lobbyPlay=Instance.new("RemoteFunction")
+lobbyPlay.Name="LobbyPlay"
+lobbyPlay.OnServerInvoke=function(p,mode)
+    local enter=type(mode)=="string" and playModes[mode]
+    if not enter then return false end
+    return enter(p)
+end
+lobbyPlay.Parent=shared
 practiceInput.OnServerEvent:Connect(function(p,kind,id,sequence)
     local s=practice.sessions[p]
     if not s or s.id~=id or p.Parent~=Players then return end
@@ -204,25 +223,18 @@ end)
 -- Queue anyone standing on the pad and keep the sign's counts current.
 local status=world:FindFirstChild("Status",true)
 local nextInviteRequest={}
-local function canJoinSideDuel(p)
-    if p.Parent~=Players or lobbies.membership[p] or practice.sessions[p] then return false end
-    local character=p.Character
-    local humanoid=character and character:FindFirstChildOfClass("Humanoid")
-    return humanoid~=nil and humanoid.Health>0 and character:FindFirstChild("HumanoidRootPart")~=nil
-        and inventory:canMoveInTutorial(p)==true and progression:ready(p) and inventory:ready(p)
-end
 
 sideDuelInvite.OnServerInvoke=function(p,index,userId)
     local station=type(index)=="number" and index%1==0 and sideDuels[index]
     if not station or type(userId)~="number" or userId==p.UserId then return false end
     local attr="Station"..index
-    if sideDuelInvite:GetAttribute(attr)~=userId or not canJoinSideDuel(p) then return false end
+    if sideDuelInvite:GetAttribute(attr)~=userId or not canEnterFromLobby(p) then return false end
     local now=os.clock()
     if now<(nextInviteRequest[p] or 0) then return false end
     nextInviteRequest[p]=now+.5
     local candidates={}
     for _,candidate in Players:GetPlayers() do
-        if canJoinSideDuel(candidate) then table.insert(candidates,candidate) end
+        if canEnterFromLobby(candidate) then table.insert(candidates,candidate) end
     end
     local opponent,seat=SideDuelWorld.waitingPlayer(station,candidates)
     if not opponent or opponent.UserId~=userId then return false end
@@ -263,9 +275,9 @@ Run.Heartbeat:Connect(function(dt)
             elseif LobbyWorld.onPad(botWorld,p.Character,"BotPad",9) then enterBots(p)
             elseif LobbyWorld.onPad(world,p.Character) then enterQueue(p) end
         end
-        local eligible=canJoinSideDuel(p)
+        local eligible=canEnterFromLobby(p)
         if eligible then table.insert(sideCandidates,p) end
-        if p:GetAttribute("SideDuelInviteReady")~=eligible then p:SetAttribute("SideDuelInviteReady",eligible) end
+        if p:GetAttribute("LobbyPlayReady")~=eligible then p:SetAttribute("LobbyPlayReady",eligible) end
     end
     SideDuelWorld.update(sideDuels,sideCandidates,workspace:GetServerTimeNow(),enterSideDuel)
     for i,station in sideDuels do
