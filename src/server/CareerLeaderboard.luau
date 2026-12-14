@@ -3,11 +3,10 @@ local Run=game:GetService("RunService")
 local Leaderboard={}
 Leaderboard.__index=Leaderboard
 
-function Leaderboard.new(board,options)
-    options=options or {}
-    local self=setmetatable({board=board,best={},names={},pending={},saving={},global={},ready=false,deferredWrites=options.deferredWrites},Leaderboard)
+function Leaderboard.new(board,storeName)
+    local self=setmetatable({board=board,best={},names={},pending={},saving={},global={},ready=false},Leaderboard)
     -- Studio deliberately never reads or changes the live rankings.
-    self.store=not Run:IsStudio() and game:GetService("DataStoreService"):GetOrderedDataStore(options.storeName or "NOVA_HighScorePractice_v1") or nil
+    self.store=not Run:IsStudio() and game:GetService("DataStoreService"):GetOrderedDataStore(storeName) or nil
     self:render()
     task.spawn(function()
         while true do
@@ -40,12 +39,9 @@ function Leaderboard:render()
         local row=sign:FindFirstChild("Row"..i)
         local entry=sorted[i]
         if row then
-            if row:IsA("TextLabel") then row.Text=entry and ("%02d   %-20s   %d"):format(i,self.names[entry.uid] or ("User "..entry.uid),entry.score) or ("%02d   —"):format(i)
-            else
-                row.Rank.Text=("%02d"):format(i)
-                row.PlayerName.Text=entry and (self.names[entry.uid] or ("User "..entry.uid)) or "—"
-                row.Score.Text=entry and require(game.ReplicatedStorage.NOVA.ShopCatalog).commas(entry.score) or "—"
-            end
+            row.Rank.Text=("%02d"):format(i)
+            row.PlayerName.Text=entry and (self.names[entry.uid] or ("User "..entry.uid)) or "—"
+            row.Score.Text=entry and require(game.ReplicatedStorage.NOVA.ShopCatalog).commas(entry.score) or "—"
         end
     end
     sign.Status.Text=not self.store and "STUDIO SESSION SCORES"
@@ -73,7 +69,7 @@ function Leaderboard:refresh()
         end
         self.global=entries
         self.ready=true
-    else warn("[NOVA] Practice leaderboard could not refresh: "..tostring(page)) end
+    else warn("[NOVA] Career leaderboard could not refresh: "..tostring(page)) end
     self:render()
 end
 
@@ -92,10 +88,9 @@ function Leaderboard:persist(uid)
     if ok then
         self.best[uid]=math.max(self.best[uid] or 0,value)
         if self.pending[uid]==score then self.pending[uid]=nil end
-    else warn("[NOVA] Practice score save will retry: "..tostring(value)) end
+    else warn("[NOVA] Career score save will retry: "..tostring(value)) end
     self.saving[uid]=nil
     self:render()
-    if self.updated then self.updated(uid,not ok and "Retrying" or self.pending[uid]~=nil and "Saving" or "Saved") end
     if ok and self.pending[uid]~=nil then task.defer(function() self:persist(uid) end) end
 end
 
@@ -105,9 +100,7 @@ function Leaderboard:submit(player,score)
     self.best[uid]=math.max(self.best[uid] or 0,score)
     if self.store then
         self.pending[uid]=math.max(self.pending[uid] or 0,score)
-        if not self.deferredWrites then task.defer(function() self:persist(uid) end) end
     end
     self:render()
-    return self.store and "Saving" or "SessionOnly"
 end
 return Leaderboard

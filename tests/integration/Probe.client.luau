@@ -184,6 +184,17 @@ local function handle(cmd,arg)
         click(center(player.PlayerGui.NOVASideDuelInvite.Invite.Join),.1)
     elseif cmd=="sideDuelTryStaleInvite" then
         return shared.SideDuelInvite:InvokeServer(1,arg)==false
+    elseif cmd=="partyQueue" then
+        assert(not shared.LobbyPlay:InvokeServer("practice"))
+        return shared.LobbyPlay:InvokeServer("party")
+    elseif cmd=="partyState" then
+        if not latest then return {} end
+        local roll=stage.MapShuffle
+        local rules=roll.Modifiers
+        return {phase=latest.phase,round=latest.round,lobby=latest.lobby,map=latest.mapId,modifier=latest.modifier,
+            party=latest.party,hp=latest.maxHP,rolling=roll.Visible and rules.Visible,
+            selection=rules.RuleWindow.Strip.RuleCard3.Title.Text,rule=stage.RightRail.PartyRule.Text,
+            result=latest.winner,xp=latest.players[1].xpAward}
     elseif cmd=="sideDuelState" then
         if not latest then return {} end
         return {phase=latest.phase,lobby=latest.lobby,players=latest.players,session=latest.session,

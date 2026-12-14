@@ -27,8 +27,6 @@ local player=Players.LocalPlayer
 local shared=game.ReplicatedStorage:WaitForChild("NOVA")
 local input=shared:WaitForChild("Input")
 local state=shared:WaitForChild("State")
-local practiceInput=shared:WaitForChild("PracticeInput")
-local practiceState=shared:WaitForChild("PracticeState")
 local hud=require(script.Parent.Hud).new(player:WaitForChild("PlayerGui"))
 local arena=require(script.Parent.Arena).new(hud.stage)
 hud.resizeArena=function(width,height) arena:fit(width,height) end
@@ -40,23 +38,15 @@ local lobbyMusic=require(script.Parent.LobbyMusic).new()
 local setSideInviteAvailable=require(script.Parent.SideDuelInvite).new(player,shared:WaitForChild("SideDuelInvite"))
 local inDuel
 local snapshot,seat,sequence
-local practice,practiceSnapshot,practiceSequence
 local function fire(kind,a,b)
-    if practiceSnapshot then
-        if kind=="move" or kind=="jump" then return end
-        if kind=="fire" then practiceSequence+=1; a=practiceSequence end
-        practiceInput:FireServer(kind,practiceSnapshot.id,a)
-        return
-    end
     if not snapshot or not seat then return end
     if kind=="fire" then sequence+=1; a=sequence end
     input:FireServer(kind,snapshot.lobby,snapshot.round,a,b)
 end
 local settings=require(script.Parent.ControlSettings).new()
 hud.resultBanner.getBindings=function() return settings.bindings end
-practice=require(script.Parent.PracticeHud).new(player.PlayerGui,fire,mobile)
 local clear,showTouch=require(script.Parent.Input).connect(fire,function()
-    return not settings.opened and ((practiceSnapshot and practiceSnapshot.phase=="Playing") or (seat and snapshot.phase=="Playing"))
+    return not settings.opened and seat and snapshot.phase=="Playing"
 end,settings,player.PlayerGui)
 local settingsMenu=require(script.Parent.SettingsMenu).new(player.PlayerGui,settings,clear)
 local progressionHud,progressionMenu=require(script.Parent.ProgressionHud).new(player.PlayerGui,clear)
@@ -126,7 +116,6 @@ game:GetService("ProximityPromptService").PromptTriggered:Connect(function(promp
     end
 end)
 settingsMenu.selectionOnClose=function()
-    if practiceSnapshot then return practiceSnapshot.phase=="Results" and practice.retry or practice.leave end
     if not snapshot then return nil end
     return snapshot.phase=="Results" and hud:resultsReady() and (snapshot.session and snapshot.session.complete and hud.leave or hud.rematch) or snapshot.phase=="Waiting" and not hud.resultBanner.blocked and hud.leave or nil
 end
@@ -178,15 +167,13 @@ player.CharacterAdded:Connect(function(character)
     end
 end)
 state.OnClientEvent:Connect(function(nextState)
-    practiceSnapshot=nil
-    practice:hide()
     if nextState.phase=="Results" then tutorial:finish() end
     if nextState.phase=="Lobby" then
         snapshot,seat=nil,nil
         clear()
         roller:hide()
         setMode(false)
-        if showTouch then showTouch(false,false) end
+        if showTouch then showTouch(false) end
         arena:clearShots()
         if openAfterLobby then openAfterLobby=false; inventory:openVictoryChest() end
         return
@@ -214,32 +201,12 @@ state.OnClientEvent:Connect(function(nextState)
         end
     end
     hud:update(snapshot,seat)
-    if showTouch then showTouch(snapshot.phase=="Playing",false) end
+    if showTouch then showTouch(snapshot.phase=="Playing") end
     if not settings.opened and (newDuel or previous.phase~=snapshot.phase)
         and game:GetService("UserInputService"):GetLastInputType().Name:sub(1,7)=="Gamepad" then
         game:GetService("GuiService").SelectedObject=settingsMenu.selectionOnClose()
     end
     arena:update(snapshot,os.clock())
 end)
-practiceState.OnClientEvent:Connect(function(nextState)
-    local previous=practiceSnapshot
-    if nextState.phase=="Lobby" then
-        practiceSnapshot=nil; snapshot,seat=nil,nil
-        clear(); practice:hide(); setMode(false)
-        if showTouch then showTouch(false,false) end
-        return
-    end
-    snapshot,seat=nil,nil
-    practiceSnapshot=nextState
-    if not previous or previous.id~=nextState.id then practiceSequence=0 end
-    if not previous or previous.id~=nextState.id or previous.phase~=nextState.phase then clear() end
-    setMode(true); hud.gui.Enabled=false; roller:hide()
-    practice:update(nextState)
-    if showTouch then showTouch(nextState.phase=="Playing",true) end
-    if not settings.opened and (not previous or previous.phase~=nextState.phase)
-        and game:GetService("UserInputService"):GetLastInputType().Name:sub(1,7)=="Gamepad" then
-        game:GetService("GuiService").SelectedObject=settingsMenu.selectionOnClose()
-    end
-end)
-Run.RenderStepped:Connect(function(dt) if snapshot then arena:draw(os.clock(),dt) end; hud:tick(); roller:tick(); practice:tick() end)
+Run.RenderStepped:Connect(function(dt) if snapshot then arena:draw(os.clock(),dt) end; hud:tick(); roller:tick() end)
 setMode(false)

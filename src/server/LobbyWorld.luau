@@ -164,32 +164,6 @@ local function build()
     anchor.Transparency=1
     anchor.CanCollide=false
     anchor.CanQuery=false
-    local board=Instance.new("BillboardGui")
-    board.Name="Billboard"
-    board.Size=UDim2.fromScale(22,8)
-    board.LightInfluence=0
-    board.MaxDistance=220
-    board.Parent=anchor
-    local card=Instance.new("Frame")
-    card.Name="Card"
-    card.Size=UDim2.fromScale(1,1)
-    card.BackgroundColor3=C.panel
-    card.BackgroundTransparency=0.12
-    card.BorderSizePixel=0
-    card.Parent=board
-    local stroke=Instance.new("UIStroke")
-    stroke.Color=C.line
-    stroke.Thickness=2
-    stroke.Parent=card
-    local accent=Instance.new("Frame")
-    accent.Name="Signal"
-    accent.Size=UDim2.new(0,6,1,0)
-    accent.BackgroundColor3=C.purple
-    accent.BorderSizePixel=0
-    accent.Parent=card
-    label(card,"Kicker","01  SPLIT CIRCUIT",0.08,0.18,28,C.purple,Enum.Font.Code)
-    label(card,"Title","1v1",0.26,0.38,80,C.white,Enum.Font.GothamBlack)
-    label(card,"Status","STEP ON THE PAD TO QUEUE",0.68,0.2,30,C.muted)
     -- Back-wall wordmark.
     local plate=part(lobby,"Wordmark",Vector3.new(48,10,0.4),CFrame.new(0,8,-half+1.25),C.ink)
     plate.CanCollide=false

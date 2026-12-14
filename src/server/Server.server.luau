@@ -9,6 +9,7 @@ local inventory=require(script.Parent.InventoryService).new()
 local CrateDrop=require(shared.CrateDrop)
 local Bots=require(shared.Bots)
 local function recordStats(player,sim,outcome,seat)
+    if sim.party then return end -- Modified rounds never affect career stats or quests.
     local body=sim.bodies[seat]
     -- Returns the quest rows this result moved, for the results screen.
     return inventory:recordStats(player,{key=("%s/%d/%d/%d"):format(inventory.session,sim.roomId,sim.round,player.UserId),
@@ -47,10 +48,8 @@ local world = LobbyWorld.ensure()
 local SideDuelWorld=require(script.Parent.SideDuelWorld)
 local sideDuels=SideDuelWorld.build(world)
 require(script.Parent.SeasonCrateStand).ensure(world)
-local practiceWorld=require(script.Parent.PracticeWorld).ensure(world)
-local botWorld=require(script.Parent.BotWorld).ensure(world)
-local practice=require(script.Parent.Practice).new()
-progression.canPrestige=function(p) return not lobbies.membership[p] and not practice.sessions[p] end
+local botWorld,partyWorld=require(script.Parent.DuelPads).ensure(world)
+progression.canPrestige=function(p) return not lobbies.membership[p] end
 inventory.canUse=progression.canPrestige
 inventory.canUseResultToken=function(player)
     local entry=lobbies.membership[player]
@@ -59,12 +58,10 @@ end
 inventory.currentPrestige=function(p) return progression:view(p) end
 inventory.savedPrestige=function(p) return progression:savedRank(p) end
 require(script.Parent.ShopService).new(inventory)
-local leaderboard=require(script.Parent.PracticeLeaderboard).new(practiceWorld.Leaderboard)
-local statsBoards=require(script.Parent.StatsWorld).ensure(world,practiceWorld.Leaderboard)
+local statsBoards=require(script.Parent.StatsWorld).ensure(world)
 local statsLeaderboards=require(script.Parent.StatsLeaderboards).new(statsBoards)
 inventory.statsChanged=function(player,stats) statsLeaderboards:submit(player,stats) end
-local signKicker = world:FindFirstChild("Kicker",true)
-if signKicker then signKicker.Text = ("%d MAPS IN RANDOM ROTATION"):format(#Maps.pool()) end
+local status,partyStatus=require(script.Parent.PadBanners)(world,#Maps.pool())
 if Run:IsStudio() then print(("[NOVA] Map rotation: %d maps"):format(#Maps.pool())) end
 -- Characters exist only in the 3D lobby. Queued and dueling players use the 2D stage.
 Players.CharacterAutoLoads = false
@@ -77,25 +74,13 @@ local function remote(name)
 end
 local state = remote("State")
 local input = remote("Input")
-local practiceState=remote("PracticeState")
-local practiceInput=remote("PracticeInput")
 local sideDuelInvite=Instance.new("RemoteFunction")
 sideDuelInvite.Name="SideDuelInvite"
 sideDuelInvite.Parent=shared
 inventory.crateOpened=require(script.Parent.LobbyCrates).broadcast(world,remote("LobbyCrates"),inventory.canUse)
-local function sendPractice(p,s)
-    if p.Parent~=Players then return end
-    practiceState:FireClient(p,{id=s.id,phase=s.phase,starts=s.starts,ends=s.ends,score=s.score,
-        best=leaderboard.best[p.UserId],saveStatus=s.saveStatus})
-end
-leaderboard.updated=function(uid,status)
-    for p,s in practice.sessions do
-        if p.UserId==uid and s.phase=="Results" then s.saveStatus=status; sendPractice(p,s) end
-    end
-end
 local function broadcast(room)
     local sim=room.sim
-    local snap = {lobby=room.id,private=room.private,sideDuel=room.sideDuel,botDuel=sim.botDuel==true,phase=sim.phase,round=sim.round,mapId=sim.map.id,tick=sim.stepNumber,ends=workspace:GetServerTimeNow()+sim.count,
+    local snap = {lobby=room.id,party=sim.party,modifier=sim.modifier,bulletRadius=sim.cfg.BulletRadius,private=room.private,sideDuel=room.sideDuel,botDuel=sim.botDuel==true,phase=sim.phase,round=sim.round,mapId=sim.map.id,tick=sim.stepNumber,ends=workspace:GetServerTimeNow()+sim.count,
         winner=sim.winner,reason=sim.reason,players={},shots={},maxHP=sim.cfg.Health,session=sim:sessionView(workspace:GetServerTimeNow())}
     for i=1,2 do
         local p,b = sim.seats[i],sim.bodies[i]
@@ -126,7 +111,7 @@ local function flush()
 end
 
 local function spawnInLobby(p)
-    if p.Parent==Players and not lobbies.membership[p] and not practice.sessions[p] then p:LoadCharacter() end
+    if p.Parent==Players and not lobbies.membership[p] then p:LoadCharacter() end
 end
 local function track(p)
     task.spawn(function() progression:load(p) end)
@@ -148,15 +133,15 @@ local function removeCharacter(p)
     if character then character:Destroy() end
 end
 local function canEnterFromLobby(p)
-    if p.Parent~=Players or lobbies.membership[p] or practice.sessions[p] then return false end
+    if p.Parent~=Players or lobbies.membership[p] then return false end
     local character=p.Character
     local humanoid=character and character:FindFirstChildOfClass("Humanoid")
     return humanoid~=nil and humanoid.Health>0 and character:FindFirstChild("HumanoidRootPart")~=nil
         and inventory:canMoveInTutorial(p)==true and progression:ready(p) and inventory:ready(p)
 end
-local function enterQueue(p)
+local function enterQueue(p,party)
     if not canEnterFromLobby(p) then return false end
-    lobbies:join(p)
+    lobbies:join(p,party)
     removeCharacter(p)
     flush()
     return true
@@ -192,14 +177,7 @@ lobbies.sessionEnded=function(p,sideDuel)
     task.spawn(spawnInLobby,p)
 end
 
-local function enterPractice(p)
-    if not canEnterFromLobby(p) then return false end
-    local s=practice:start(p,workspace:GetServerTimeNow())
-    removeCharacter(p)
-    sendPractice(p,s)
-    return true
-end
-local playModes={bots=enterBots,duels=enterQueue,practice=enterPractice}
+local playModes={bots=enterBots,duels=enterQueue,party=function(p) return enterQueue(p,true) end}
 local lobbyPlay=Instance.new("RemoteFunction")
 lobbyPlay.Name="LobbyPlay"
 lobbyPlay.OnServerInvoke=function(p,mode)
@@ -208,22 +186,7 @@ lobbyPlay.OnServerInvoke=function(p,mode)
     return enter(p)
 end
 lobbyPlay.Parent=shared
-practiceInput.OnServerEvent:Connect(function(p,kind,id,sequence)
-    local s=practice.sessions[p]
-    if not s or s.id~=id or p.Parent~=Players then return end
-    if kind=="fire" then
-        if practice:fire(p,id,sequence,workspace:GetServerTimeNow()) then sendPractice(p,s) end
-    elseif kind=="leave" then
-        practice:remove(p)
-        practiceState:FireClient(p,{phase="Lobby"})
-        spawnInLobby(p)
-    elseif kind=="retry" and s.phase=="Results" then
-        sendPractice(p,practice:start(p,workspace:GetServerTimeNow()))
-    end
-end)
-
 -- Queue anyone standing on the pad and keep the sign's counts current.
-local status=world:FindFirstChild("Status",true)
 local nextInviteRequest={}
 
 sideDuelInvite.OnServerInvoke=function(p,index,userId)
@@ -269,11 +232,11 @@ Run.Heartbeat:Connect(function(dt)
     scanElapsed=0
     local sideCandidates={}
     for _,p in Players:GetPlayers() do
-        local inLobby=not lobbies.membership[p] and not practice.sessions[p]
+        local inLobby=not lobbies.membership[p]
         local canWalk=inventory:canMoveInTutorial(p)
         setTutorialAnchor(p,inLobby and canWalk==false)
         if inLobby and canWalk then
-            if LobbyWorld.onPad(practiceWorld,p.Character,"PracticePad",9) then enterPractice(p)
+            if LobbyWorld.onPad(partyWorld,p.Character,"PartyPad",9) then enterQueue(p,true)
             elseif LobbyWorld.onPad(botWorld,p.Character,"BotPad",9) then enterBots(p)
             elseif LobbyWorld.onPad(world,p.Character) then enterQueue(p) end
         end
@@ -288,22 +251,24 @@ Run.Heartbeat:Connect(function(dt)
         local attr="Station"..i
         if sideDuelInvite:GetAttribute(attr)~=userId then sideDuelInvite:SetAttribute(attr,userId) end
     end
-    if status then
-        local queued,live=0,0
-        for _,room in lobbies.rooms do
-            local seats=room.sim.seats
-            if room.private then continue end
-            if seats[1] and seats[2] and not room.sim.botDuel then live+=1
-            elseif room.sim.botDuel or room.sim.phase=="Waiting" then queued+=1 end
+    local queued,live,partyQueued,partyLive=0,0,0,0
+    for _,room in lobbies.rooms do
+        if room.private then continue end
+        local sim=room.sim
+        if sim.seats[1] and sim.seats[2] and not sim.botDuel then
+            if sim.party then partyLive+=1 else live+=1 end
+        elseif sim.botDuel or sim.phase=="Waiting" then
+            if sim.party then partyQueued+=1 else queued+=1 end
         end
-        status.Text=("%d QUEUED\n%d LIVE DUEL%s"):format(queued,live,live==1 and "" or "S")
     end
+    local format="%d QUEUED   /   %d LIVE"
+    status.Text=format:format(queued,live)
+    partyStatus.Text=format:format(partyQueued,partyLive)
 end)
 
 Players.PlayerRemoving:Connect(function(p)
     nextInviteRequest[p]=nil
     tutorialAnchors[p]=nil
-    practice:remove(p)
     local entry=lobbies.membership[p]
     if entry and entry.room.sim.phase=="Playing" and not entry.room.sim.botDuel then recordStats(p,entry.room.sim,"loss",entry.seat) end
     lobbies:remove(p)
@@ -359,10 +324,6 @@ end
 
 local accumulator,sendElapsed=0,0
 Run.Heartbeat:Connect(function(dt)
-    practice:step(workspace:GetServerTimeNow(),sendPractice,function(p,s)
-        s.saveStatus=leaderboard:submit(p,s.score)
-        sendPractice(p,s)
-    end)
     accumulator += math.min(dt,0.25)
     sendElapsed += dt
     while accumulator >= Config.Step do

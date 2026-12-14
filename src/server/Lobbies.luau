@@ -22,13 +22,14 @@ local function loneWaiting(room)
     return not room.private and humans(sim)==1 and (sim.botDuel==true or sim.phase=="Waiting")
 end
 
-function Lobbies:join(player)
+function Lobbies:join(player,party)
+    party=party==true
     if self.membership[player] then return self.membership[player] end
     local target
     for _,room in self.rooms do
-        if loneWaiting(room) and (not target or room.id<target.id) then target=room end
+        if room.sim.party==party and loneWaiting(room) and (not target or room.id<target.id) then target=room end
     end
-    if not target then target=self:create() end
+    if not target then target=self:create(false,party) end
     -- A real opponent ends a queue bot duel at once, with no result.
     target.sim:dropBot()
     local entry={room=target,seat=assert(target.sim:join(player))}
@@ -37,9 +38,9 @@ function Lobbies:join(player)
     return entry
 end
 
-function Lobbies:create(private)
+function Lobbies:create(private,party)
     self.nextId+=1
-    local room={id=self.nextId,private=private or nil,sim=Match.new(self.map,self.cfg,self.chooseMap)}
+    local room={id=self.nextId,private=private or nil,sim=Match.new(self.map,self.cfg,self.chooseMap,party)}
     room.sim.roomId=room.id
     room.sim.finished=self.finished
     self.rooms[room.id]=room
@@ -88,10 +89,14 @@ end
 
 -- Keep completed duels reserved for their rematch decisions. Only Waiting rooms pair.
 function Lobbies:pairWaiting()
-    local waiting={}
+    local queues={[true]={},[false]={}}
     for _,room in self.rooms do
-        if loneWaiting(room) then table.insert(waiting,room) end
+        if loneWaiting(room) then table.insert(queues[room.sim.party],room) end
     end
+    for _,waiting in queues do self:pairQueue(waiting) end
+end
+
+function Lobbies:pairQueue(waiting)
     table.sort(waiting,function(a,b) return a.id<b.id end)
     for i=1,#waiting-1,2 do
         local destination,source=waiting[i],waiting[i+1]

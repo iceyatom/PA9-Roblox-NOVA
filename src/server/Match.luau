@@ -2,17 +2,24 @@ local Movement = require(script.Parent.Movement)
 local Combat = require(script.Parent.Combat)
 local Bot = require(script.Parent.Bot)
 local Bots = require(game.ReplicatedStorage.NOVA.Bots)
+local PartyModes = require(game.ReplicatedStorage.NOVA.PartyModes)
 local Match = {}
 Match.__index = Match
 
-function Match.new(map,cfg,chooseMap)
+function Match.new(map,cfg,chooseMap,party)
     local self = setmetatable({map=map,cfg=table.clone(cfg),chooseMap=chooseMap,seats={},round=0,stepNumber=0},Match)
+    self.party=party==true
+    self.baseConfig=cfg
     self:reset("Waiting")
     return self
 end
 
 function Match:startRound()
     if self.session.complete then return false end
+    if self.party then
+        self.modifier=PartyModes.choose(self.modifier)
+        self.cfg=PartyModes.config(self.baseConfig,self.modifier)
+    end
     if self.chooseMap then
         self.map = self.chooseMap(self.round > 0 and self.map.id or nil)
         self:reset("Selecting")
@@ -24,7 +31,13 @@ function Match:startRound()
 end
 
 function Match:reset(phase)
-    if phase=="Waiting" then self.session={wins={0,0},draws=0,played=0,complete=false} end
+    if phase=="Waiting" then
+        self.session={wins={0,0},draws=0,played=0,complete=false}
+        if self.party then
+            self.modifier=nil
+            self.cfg=table.clone(self.baseConfig)
+        end
+    end
     self.chestResults={}
     self.bodies = {Movement.body(self.map.spawns[1],self.cfg),Movement.body(self.map.spawns[2],self.cfg)}
     self.phase,self.votes,self.bullets,self.serial,self.winner,self.reason = phase,{}, {},0,nil,nil

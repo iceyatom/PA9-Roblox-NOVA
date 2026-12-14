@@ -120,10 +120,8 @@ function MobileControls.new(playerGui,setStick,fireShot,active)
         fireTouch=nil
         paintFire()
     end
-    return function(playing,practice)
-        if not playing and gui.Enabled then reset()
-        elseif practice and stickTouch then releaseStick() end
-        joystick.Visible=not practice
+    return function(playing)
+        if not playing and gui.Enabled then reset() end
         gui.Enabled=playing
     end,reset
 end

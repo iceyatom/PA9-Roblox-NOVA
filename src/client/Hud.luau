@@ -8,6 +8,7 @@ local RankIcon=require(script.Parent.RankIcon)
 local WinStreak=require(script.Parent.WinStreak)
 local Cosmetics=require(game.ReplicatedStorage.NOVA.InventoryCatalog)
 local Bots=require(game.ReplicatedStorage.NOVA.Bots)
+local PartyModes=require(game.ReplicatedStorage.NOVA.PartyModes)
 local Hud={}
 Hud.__index=Hud
 local bold=Enum.Font.GothamBold
@@ -54,7 +55,7 @@ function Hud.new(playerGui)
     local mobile=UIS.TouchEnabled
     local identity=mobile and W.box(leftRail,"Identity",0,0,0,0) or leftRail
     W.text(identity,"Wordmark",x,161,230,63,"NOVA",59,C.white,heavy)
-    W.text(identity,"Mode",x+3,225,225,25,"1v1",16,C.purple)
+    self.mode=W.text(identity,"Mode",x+3,225,225,25,"1v1",16,C.purple)
     W.box(identity,"RailRule",x,278,210,1,C.line)
     self.mobileIdentity=mobile and identity or nil
     self.seats={}
@@ -118,6 +119,12 @@ function Hud.new(playerGui)
     titleSize.MinTextSize=15
     titleSize.MaxTextSize=36
     titleSize.Parent=self.mapTitle
+    self.rule=W.text(rightRail,"PartyRule",rx,44,215,53,"",20,C.mint,bold)
+    self.rule.TextWrapped=true
+    self.rule.TextScaled=true
+    local maxSize=Instance.new("UITextSizeConstraint")
+    maxSize.MaxTextSize=21
+    maxSize.Parent=self.rule
     W.text(guide,"FieldGuide",rx,229,218,30,"Field guide",26,C.white,bold)
     W.box(guide,"LegendRule",rx,276,207,1,C.line)
     local keys={{"Solid wall","Blocks all",C.purple},{"Phase wall","Blocks players",C.dark},
@@ -234,6 +241,13 @@ end
 function Hud:update(snap,seat)
     self.snap=snap; self.seat=seat
     local phase=snap.phase
+    local rule=PartyModes.list[snap.modifier]
+    self.mode.Text=snap.party and "PARTY GAMES  /  1v1" or "1v1"
+    self.rule.Visible=rule~=nil and phase~="Selecting"
+    if self.rule.Visible and self.rule.Text~=rule.title then
+        self.rule.Text=rule.title
+        self.rule.TextColor3=W.rgb(rule.color)
+    end
     if self.mobileIdentity and phase~=self.layoutPhase then
         self.layoutPhase=phase
         local playing=phase=="Playing"
@@ -282,7 +296,7 @@ function Hud:update(snap,seat)
         RankIcon.set(side.rankIcon,p.uid and not p.bot and p.progression or nil)
         side.rank.TextColor3=p.progression and p.progression.master and C.mint or C.muted
         Portrait.set(side.avatar,not p.bot and p.uid or nil)
-        side.hp.Text=p.uid and ("%02d of %02d HP"):format(p.hp,snap.maxHP) or "AWAITING PLAYER"
+        side.hp.Text=snap.party and phase=="Selecting" and "ROLLING MODIFIER" or p.uid and ("%02d of %02d HP"):format(p.hp,snap.maxHP) or "AWAITING PLAYER"
         for j,cell in side.cells do cell.BackgroundColor3=p.uid and j/10 <= p.hp/snap.maxHP and side.color or C.line end
     end
     self.notice.Visible=phase~="Playing" and phase~="Selecting" and not blocked
@@ -344,15 +358,17 @@ function Hud:update(snap,seat)
     self.leave.Text=snap.sideDuel and "Join queue" or phase=="Waiting" and not snap.private and "Leave queue" or "Lobby"
     if phase=="Waiting" and snap.private then
         self.kicker.Text,self.title.Text,self.note.Text="BOT PRACTICE","Choose your opponent","Bot duels do not count for stats or quests."
+    elseif phase=="Waiting" and snap.party then
+        self.kicker.Text,self.title.Text,self.note.Text="PARTY GAMES","Waiting for a rival","Random rules. No career stats or quests."
     elseif phase=="Waiting" then
         self.kicker.Text,self.title.Text,self.note.Text="IN QUEUE","Waiting for a rival","The duel starts with two players."
     elseif phase=="Countdown" then
-        self.kicker.Text,self.note.Text="BOTH PLAYERS READY","Movement and fire unlock together."
+        self.kicker.Text,self.note.Text=rule and "PARTY GAMES" or "BOTH PLAYERS READY",rule and rule.title or "Movement and fire unlock together."
         self:tick()
     elseif phase=="Results" then
         self.kicker.Text=snap.sideDuel and "DIRECT DUEL COMPLETE" or complete and "SESSION COMPLETE" or "ROUND COMPLETE"
         self.title.Text=snap.winner==0 and "Draw" or snap.winner==seat and "Victory" or "Defeat"
-        self.note.Text=snap.reason=="Disconnect" and "Your rival disconnected." or snap.winner==0 and "Both players landed the final hit." or "Ten hits. Duel complete."
+        self.note.Text=snap.reason=="Disconnect" and "Your rival disconnected." or snap.winner==0 and "Both players landed the final hit." or snap.maxHP==1 and "One hit. Duel complete." or "Ten hits. Duel complete."
         local reward=snap.players[seat].xpAward
         if reward and reward>0 and not receipt then self.note.Text=("+%d XP earned"):format(reward) end
         self.rematch.Text=not rival.uid and "Find new rival" or snap.players[seat].vote and "Waiting for rival…" or rival.vote and "Accept rematch" or "Rematch"

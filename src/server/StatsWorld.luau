@@ -1,4 +1,3 @@
--- Position relative to the existing practice board so hand-moved lobbies work.
 local Stats=require(game.ReplicatedStorage.NOVA.Stats)
 local World={}
 local function text(parent,name,value,x,y,w,h,color,size,font)
@@ -9,18 +8,14 @@ local function text(parent,name,value,x,y,w,h,color,size,font)
     local limit=Instance.new("UITextSizeConstraint");limit.MaxTextSize=size;limit.Parent=label
     return label
 end
-function World.ensure(lobby,practiceBoard)
+function World.ensure(lobby)
     local folder=lobby:FindFirstChild("StatsLeaderboards")
     if not folder then folder=Instance.new("Model");folder.Name="StatsLeaderboards";folder:SetAttribute("NOVAOwned",true);folder.Parent=lobby end
-    local migrate=folder:GetAttribute("WallLayoutVersion")~=1
-    if practiceBoard:GetAttribute("WallLayoutVersion")~=1 then
-        -- Move the trimmed practice board toward the corner, leaving room for
-        -- Matches Played on its right. The marker prevents movement on rejoin.
-        practiceBoard.CFrame*=CFrame.new(-16,0,0)
-        practiceBoard.Size=Vector3.new(20,practiceBoard.Size.Y,practiceBoard.Size.Z)
-        practiceBoard.Rankings.CanvasSize=Vector2.new(900,700)
-        practiceBoard:SetAttribute("WallLayoutVersion",1)
-        migrate=true
+    -- Anchor missing boards to a surviving board, or use the original wall layout.
+    local origin=CFrame.new(lobby.QueuePad.Position+Vector3.new(68.6,7.42,-16))*CFrame.Angles(0,-math.pi/2,0)
+    for _,metric in Stats.boards do
+        local existing=folder:FindFirstChild(metric.id)
+        if existing then origin=existing.CFrame*CFrame.new(-metric.offset,0,0);break end
     end
     local boards={}
     for _,metric in Stats.boards do
@@ -28,7 +23,7 @@ function World.ensure(lobby,practiceBoard)
         if not board then
             local accent=Color3.fromHex(metric.color);local white=Color3.fromHex("edf2ff");local muted=Color3.fromHex("aab6ca")
             board=Instance.new("Part");board.Name=metric.id;board.Anchored=true;board.CanCollide=false
-            board.Size=Vector3.new(20,14,.5);board.CFrame=practiceBoard.CFrame*CFrame.new(metric.offset,0,0)
+            board.Size=Vector3.new(20,14,.5);board.CFrame=origin*CFrame.new(metric.offset,0,0)
             board.Color=Color3.fromHex("111621");board.Material=Enum.Material.SmoothPlastic;board:SetAttribute("NOVAOwned",true)
             local gui=Instance.new("SurfaceGui");gui.Name="Rankings";gui.Face=Enum.NormalId.Back
             gui.CanvasSize=Vector2.new(900,700);gui.LightInfluence=0;gui.Parent=board
@@ -46,12 +41,9 @@ function World.ensure(lobby,practiceBoard)
             text(gui,"Status","LOADING GLOBAL SCORES…",.05,.89,.9,.04,muted,22)
             text(gui,"Rule","ALL-TIME CAREER TOTALS",.05,.945,.9,.03,accent,20)
             board.Parent=folder
-        elseif migrate and board:GetAttribute("NOVAOwned") then
-            board.CFrame=practiceBoard.CFrame*CFrame.new(metric.offset,0,0)
         end
         boards[metric.id]=board
     end
-    folder:SetAttribute("WallLayoutVersion",1)
     return boards
 end
 return World

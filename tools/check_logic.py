@@ -11,7 +11,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 CASES = ("Session", "ShotLimiter", "Stats", "Quests", "Bots", "DailyRewards", "CrateDrop", "BatchOne", "Inventory", "InventoryEditor", "InventoryRetirements", "InventoryStore", "Progression", "ProgressionStore", "ProgressionInfo", "XPRewards", "Shop", "MatchRewards", "Match", "Lobbies",
-         "Movement", "Combat", "Practice", "MapRotation")
+         "Movement", "Combat", "PartyGames", "MapRotation")
 PRELUDE = r'''
 local modules,cache,nodes={},{},{}
 local function node(path,class)

@@ -171,7 +171,7 @@ function Menu:refresh()
         end
     end
     rect(self.content,24,top,inner,height)
-    self.note.Text=ready and "Completed duels count once. Combat disconnects are forfeits; draws break a win streak. Shots count accepted duel shots at the end of each match. Practice is excluded."
+    self.note.Text=ready and "Completed duels count once. Combat disconnects are forfeits; draws break a win streak. Shots count accepted duel shots at the end of each match. Party and bot duels are excluded."
         or "Career stats will appear when your saved profile is available."
     local noteHeight=math.max(52,Text:GetTextSize(self.note.Text,18,self.note.Font,Vector2.new(inner,10000)).Y+8)
     rect(self.note,24,top+height+12,inner,noteHeight)

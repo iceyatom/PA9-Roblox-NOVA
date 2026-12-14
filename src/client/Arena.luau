@@ -177,7 +177,7 @@ function Arena:update(snap,time)
             local bullet=Cosmetics.get(equipped,"bullets")
             local tracer=Cosmetics.get(equipped,"tracers")
             local color=bullet.default and (b[4]==1 and C.blue or C.red) or Preview.color(bullet)
-            local diameter=2*cfg.BulletRadius*unit
+            local diameter=2*(snap.bulletRadius or cfg.BulletRadius)*unit
             local glow=W.box(self.field,"Pulse",0,0,diameter*2.6,diameter*2.6,color,4)
             glow.AnchorPoint=Vector2.new(0.5,0.5)
             glow.BackgroundTransparency=0.62
@@ -205,6 +205,10 @@ function Arena:update(snap,time)
         seen[id]=true
         shot.target=Vector2.new(b[2],b[3])
         local velocity=Vector2.new(b[5],b[6])
+        -- Start a new trail at a reflection instead of drawing it through the wall.
+        if shot.direction and shot.direction:Dot(velocity)<velocity.Magnitude-.00001 then
+            shot.origin=shot.target
+        end
         shot.direction=velocity.Magnitude>0 and velocity.Unit or Vector2.xAxis
         shot.start=shot.draw or shot.target
         local segment=velocity*cfg.Step
