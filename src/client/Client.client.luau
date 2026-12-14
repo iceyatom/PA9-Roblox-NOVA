@@ -64,13 +64,14 @@ local function inventoryProfile() return inventory.profile end
 local daily=require(script.Parent.DailyRewardsMenu).new(player.PlayerGui,clear,nil,inventoryProfile)
 local stats=require(script.Parent.StatsMenu).new(player.PlayerGui,clear,nil,inventoryProfile)
 local quests=require(script.Parent.QuestsMenu).new(player.PlayerGui,clear,nil,inventoryProfile)
+local collections=require(script.Parent.CollectionsMenu).new(player.PlayerGui,clear,nil,inventoryProfile)
 local playMenu=require(script.Parent.PlayMenu).new(player,shared:WaitForChild("LobbyPlay"))
-local menus={progressionMenu,inventory,shop,daily,stats,quests,settingsMenu,playMenu}
+local menus={progressionMenu,inventory,shop,daily,stats,quests,collections,settingsMenu,playMenu}
 local mobileLobby
 local tutorial
 if mobile then
     mobileLobby=require(script.Parent.MobileLobby).new(player.PlayerGui,
-        {progressionMenu,inventory,shop,daily},{settingsMenu,quests,stats},shop.chipRow,
+        {progressionMenu,inventory,shop,daily},{settingsMenu,quests,collections,stats},shop.chipRow,
         function(toggle) return not tutorial or tutorial:allowsDrawer(toggle) end)
 end
 local function openMenu()
@@ -150,6 +151,7 @@ local function setMode(duel)
     daily:setAvailable(not duel)
     stats:setAvailable(not duel)
     quests:setAvailable(not duel)
+    collections:setAvailable(not duel)
     playMenu:setAvailable(not duel)
     local camera=workspace.CurrentCamera
     if camera then

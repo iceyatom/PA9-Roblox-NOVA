@@ -1,6 +1,7 @@
 local shared=game.ReplicatedStorage.NOVA
 local Catalog=require(shared.InventoryCatalog)
 local Inventory=require(shared.Inventory)
+local Unlock=require(shared.UnlockInfo)
 local W=require(script.Parent.Widgets)
 local Style=require(script.Parent.InventoryStyle)
 local Preview=require(script.Parent.InventoryPreview)
@@ -23,32 +24,46 @@ local function text(parent,name,x,y,w,h,value,size,color)
     return label
 end
 
-local function blankBackground(parent,item)
+local function blankBackground(parent,item,artWidth,artHeight)
     local image=Batch.overlay(parent,item,"card")
-    local crop=image and image.ImageRectSize
-    local ratio=crop and crop.X>0 and crop.Y>0 and crop.X/crop.Y or 2
+    if not image then
+        -- Plain gradient cards need the thumbnail's frame to stand out from the panel.
+        local size=artHeight*1.25
+        Preview.icon(parent,item,(artWidth-size)/2,(artHeight-size)/2,size)
+        return
+    end
+    local crop=image.ImageRectSize
+    local ratio=crop.X>0 and crop.Y>0 and crop.X/crop.Y or 2
     local w=math.min(artWidth,artHeight*ratio)
-    local artwork=image or W.box(parent,"Background",0,0,0,0,Preview.color(item))
-    artwork.AnchorPoint=Vector2.new(.5,.5)
-    artwork.Position=UDim2.fromScale(.5,.5)
-    artwork.Size=UDim2.fromOffset(w,w/ratio)
-    artwork.ClipsDescendants=true
-    if image then image.ScaleType=Enum.ScaleType.Fit end
+    image.AnchorPoint=Vector2.new(.5,.5)
+    image.Position=UDim2.fromScale(.5,.5)
+    image.Size=UDim2.fromOffset(w,w/ratio)
+    image.ClipsDescendants=true
+    image.ScaleType=Enum.ScaleType.Fit
 end
 
-local function unlockHint(item)
-    if item.dailyExclusive then return "Log in on 30 days in Season One, then claim Event Horizon in Daily check-in." end
-    if item.prestigePack then return item.description end
-    if item.tokenKind then return "Earn this token through Daily check-in, crates, or quests." end
-    if item.category=="crates" then return "Earn crates through duels, Daily check-in, or quests." end
-    for _,crate in Catalog.items do
-        if crate.rewards then
-            for _,reward in crate.rewards do
-                if reward.id==item.id then return "Find this item in the "..crate.name.."." end
-            end
-        end
+-- One piece's artwork in a group that can be grayed out while the piece is locked.
+function SetPreview.artwork(parent,piece,artWidth,artHeight)
+    local art=Instance.new("CanvasGroup")
+    art.Name="Artwork"
+    art.Size=UDim2.fromOffset(artWidth,artHeight)
+    art.BackgroundTransparency=1
+    art.Parent=parent
+    local preview=W.box(art,"Preview",0,0,artWidth,artHeight)
+    if piece.category=="backgrounds" then
+        blankBackground(preview,piece,artWidth,artHeight)
+    elseif piece.category=="bullets" or piece.category=="tracers" and (piece.length or 0)>0 then
+        Preview.draw(preview,piece,{tracers=Catalog.defaults.tracers},true)
+    else
+        local size=math.floor(artHeight*(piece.category=="skins" and .82 or .72))
+        Preview.icon(preview,piece,(artWidth-size)/2,(artHeight-size)/2,size)
     end
-    return "This item has no active unlock source."
+    return art
+end
+
+function SetPreview.dim(art,owned)
+    art.GroupTransparency=owned and 0 or .67
+    art.GroupColor3=owned and Color3.new(1,1,1) or Color3.fromRGB(168,171,178)
 end
 
 function SetPreview.new(root,item,onClose,onEquip)
@@ -84,21 +99,8 @@ function SetPreview.new(root,item,onClose,onEquip)
     for i,piece in members do
         local card=Style.button(grid,piece.id,(i-1)%2*strideX,math.floor((i-1)/2)*strideY,cardWidth,cardHeight,"",false)
         card:SetAttribute("ItemId",piece.id)
-        local art=Instance.new("CanvasGroup")
-        art.Name="Artwork"
-        art.Size=UDim2.fromOffset(artWidth,artHeight)
+        local art=SetPreview.artwork(card,piece,artWidth,artHeight)
         art.Position=UDim2.fromOffset(6,3)
-        art.BackgroundTransparency=1
-        art.Parent=card
-        local preview=W.box(art,"Preview",0,0,artWidth,artHeight)
-        if piece.category=="backgrounds" then
-            blankBackground(preview,piece)
-        elseif piece.category=="bullets" or piece.category=="tracers" then
-            Preview.draw(preview,piece,{tracers=Catalog.defaults.tracers},true)
-        else
-            local size=piece.category=="skins" and 80 or 70
-            Preview.icon(preview,piece,(artWidth-size)/2,(artHeight-size)/2,size)
-        end
         local name=text(card,"ItemName",6,103,artWidth,29,piece.name,20,C.white)
         name.TextScaled=true
         local limit=Instance.new("UITextSizeConstraint");limit.MinTextSize=12;limit.MaxTextSize=20;limit.Parent=name
@@ -143,8 +145,7 @@ function SetPreview:update(data,ready,busy,message)
         if chosen then selected=entry end
         entry.card:SetAttribute("Locked",not owned)
         entry.card.BackgroundColor3=chosen and C.line or C.ink
-        entry.art.GroupTransparency=owned and 0 or .67
-        entry.art.GroupColor3=owned and Color3.new(1,1,1) or Color3.fromRGB(168,171,178)
+        SetPreview.dim(entry.art,owned)
         entry.name.TextColor3=owned and C.white or C.muted
         entry.state.TextColor3=equipped and C.mint or C.muted
         entry.state.Text=(types[item.category] or "Item").." · "..(equipped and "Equipped" or owned and "Owned" or "Locked")
@@ -152,7 +153,7 @@ function SetPreview:update(data,ready,busy,message)
     self.count.Text=("%d of %d owned"):format(ownedCount,#self.cards)
     if selected then
         self.infoName.Text=selected.item.name
-        self.hint.Text=selected.owned and selected.item.description or unlockHint(selected.item)
+        self.hint.Text=selected.owned and selected.item.description or Unlock.hint(Catalog,selected.item)
         self.hint:SetAttribute("UnlockHint",not selected.owned)
     end
     local loadout=data and Inventory.setLoadout(data,self.item.id)

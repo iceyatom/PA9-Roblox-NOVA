@@ -103,6 +103,12 @@ Quest progress uses the same server match event as career stats and commits in t
 
 `src/shared/Quests.luau` holds the pools, goals, XP and inventory bundles. Removing a quest from a pool drops it from saved lists on the next load.
 
+## Collections
+
+Open **Collections** in the 3D lobby (below Quests) to browse every skin, bullet skin, tracer, background and sound effect. Tabs split the list by rarity. Each row is one set, and locked pieces are grayed out. An item without a set gets its own row with empty slots. Click any item, owned or locked, to preview it on its own. The preview also says how to unlock the item, with its live crate chance (`src/shared/UnlockInfo.luau`). Crates and boost tokens are consumables and are not listed.
+
+A set that mixes rarities appears once, under the rarity most of its pieces share; the colored bar under each piece shows its own rarity. `src/shared/CollectionRows.luau` builds the rows from the catalog, so new items and sets appear automatically.
+
 ## AI opponents
 
 Players can duel a server-run bot in two ways. While waiting alone in the 1v1 queue, the waiting screen offers four difficulty buttons under **Play a bot while you wait**. The player stays in the queue: when a real opponent arrives, the bot duel ends at once with no result or reward, and the real duel starts with a new map roll. The blue **Bot Practice** beacon to the left of the queue pad opens a private room that never matches with other players.
