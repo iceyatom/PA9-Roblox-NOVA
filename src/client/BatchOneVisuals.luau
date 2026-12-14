@@ -5,12 +5,12 @@ local Visuals={}
 function Visuals.reduced()
     return game.Players.LocalPlayer:GetAttribute("ReducedEffects")==true
 end
-local liveTracers={prism_veil=true,dragonforge=true,riftglass=true,cipher=true,supernova=true,starfade=true,armory=true,prestige=true}
-function Visuals.hasArt(item)
-    return item.setId~=nil or liveTracers[item.visual]==true
+local visualPacks={prism_veil=true,dragonforge=true,riftglass=true,cipher=true,supernova=true,starfade=true,armory=true,event_horizon=true,prestige=true}
+function Visuals.hasOverlay(item)
+    return item.setId~=nil or visualPacks[item.visual]==true
 end
 function Visuals.tracerMode(item)
-    if liveTracers[item.visual] then return "dynamic" end
+    if visualPacks[item.visual] then return "dynamic" end
     if item.setId and (item.frames or 1)>1 then return "sprite" end
     if item.image or item.setId then return "static" end
     return "line"
@@ -41,7 +41,7 @@ function Visuals.apply(label,item,kind,frame)
 end
 function Visuals.overlay(parent,item,kind)
     local image=parent:FindFirstChild("BatchArt")
-    if not Visuals.hasArt(item) then
+    if not Visuals.hasOverlay(item) then
         if image then image:Destroy() end
         return
     end
@@ -68,7 +68,7 @@ function Visuals.card(parent,item)
     local image=Visuals.overlay(parent,item,"card")
     if not image then return end
     image.ZIndex=1
-    if liveTracers[item.visual] then return end
+    if visualPacks[item.visual] then return end
     if Visuals.reduced() or (item.rarity~="Epic" and item.rarity~="Legendary" and item.rarity~="Cosmic") then return end
     local sweep=Instance.new("UIGradient")
     local tint=Color3.fromRGB(160,170,190)

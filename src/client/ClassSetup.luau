@@ -102,7 +102,7 @@ function Setup:update(data,width,top,visible,ready,view)
         if slot.category=="backgrounds" then
             rect(slot.art,0,0,heroWidth,138)
             rect(slot.name,0,146,width,22)
-            slot.name.Text="PLAYER BACKGROUND  /  "..(data and item.name or "Loading…")
+            slot.name.Text=data and item.name or "Loading background…"
             slot.name.TextColor3=color
             artWidth,artHeight=heroWidth,138
         else

@@ -20,7 +20,7 @@ local GrantStackLimit=1000000
 local function integer(n,max) return type(n)=="number" and n==n and n>=0 and n<=max and n%1==0 end
 function Inventory.new()
     return {owned={},equipped=table.clone(Catalog.defaults),favorites={},shards=0,receipts={},receiptOrder={},wins={},openSequence=0,reducedEffects=false,retirementSequence=0,
-        crateChance=Drop.BaseChance,dropReceipts={},dropOrder={},boosts={xp=0,crate=0},purchases={},purchaseOrder={},daily=Daily.new(),stats=Stats.new(),quests=Quests.new()}
+        musicMuted=false,soundEffectsMuted=false,tutorialEnded=false,crateChance=Drop.BaseChance,dropReceipts={},dropOrder={},boosts={xp=0,crate=0},purchases={},purchaseOrder={},daily=Daily.new(),stats=Stats.new(),quests=Quests.new()}
 end
 -- Boosts are wall-clock expiry timestamps (os.time); 0 means never purchased.
 function Inventory.boostActive(data,kind,now)
@@ -30,6 +30,9 @@ function Inventory.owns(data,id)
     local item=Catalog.byId[id]
     return item~=nil and (item.default or (data.owned[id] or 0)>0)
 end
+function Inventory.tutorialCrateStepDone(data)
+    return data.daily.day>0 and (data.openSequence>0 or data.stats.cratesOpened>0 or not data.owned[SeasonOne.id])
+end
 function Inventory.validate(raw)
     if type(raw)~="table" or type(raw.owned)~="table" or type(raw.equipped)~="table"
         or type(raw.favorites)~="table" or not integer(raw.shards,1000000000) then return nil end
@@ -38,6 +41,9 @@ function Inventory.validate(raw)
     if not data.daily then return nil end
     data.stats=Stats.validate(raw.stats)
     if not data.stats then return nil end
+    -- Existing players who already know the flow do not get an introductory walkthrough.
+    data.tutorialEnded=raw.tutorialEnded==true or raw.tutorialEnded==nil
+        and (data.stats.matchesPlayed>0 or data.daily.day>1 or (type(raw.openSequence)=="number" and raw.openSequence>0))
     data.quests=Quests.validate(raw.quests)
     if not data.quests then return nil end
     if raw.stats==nil and integer(raw.openSequence,Stats.Limit) then data.stats.cratesOpened=raw.openSequence end
@@ -63,6 +69,8 @@ function Inventory.validate(raw)
     if raw.openSequence~=nil and not integer(raw.openSequence,2^52) then return nil end
     data.openSequence=raw.openSequence or 0
     data.reducedEffects=raw.reducedEffects==true
+    data.musicMuted=raw.musicMuted==true
+    data.soundEffectsMuted=raw.soundEffectsMuted==true
     if raw.wins~=nil and type(raw.wins)~="table" then return nil end
     for key,expires in raw.wins or {} do
         if type(key)~="string" or not integer(expires,2^52) then return nil end
@@ -170,7 +178,7 @@ function Inventory.validate(raw)
     Inventory.deliverDailyPack(data)
     return data
 end
--- Validate the entire coming pack before delivering any part of the entitlement.
+-- Validate the entire pack before delivering any part of the entitlement.
 function Inventory.deliverDailyPack(data)
     if not data.daily.packEarned or data.daily.packDelivered or #Daily.PackItems==0 then return end
     for _,id in Daily.PackItems do
@@ -187,8 +195,8 @@ function Inventory.checkIn(data,key,now)
     -- A durable monotonically increasing key rejects stale and replayed requests,
     -- including a delayed request arriving after tomorrow's reward unlocks.
     if key~="daily:"..(state.sequence+1) then return false,"Check-in already recorded. Refresh to see your reward." end
-    local status=Daily.status(data,now)
-    if not status.claimable then return false,status.complete and "All 30 days completed." or "Your next check-in is not ready yet." end
+    local status=Daily.status(data)
+    if not status.claimable then return false,"Log in on another day to unlock the next reward." end
     if state.sequence>=2^52 then return false,"Check-in unavailable." end
     local reward=Daily.reward(status.day)
     if reward.id then
@@ -213,6 +221,28 @@ function Inventory.equip(data,id)
     local item=Catalog.byId[id]
     if not item or (item.category=="crates" or item.category=="tokens") or not Inventory.owns(data,id) then return false,"You do not own this cosmetic." end
     data.equipped[item.category]=data.equipped[item.category]==id and Catalog.defaults[item.category] or id
+    return true
+end
+function Inventory.setLoadout(data,id)
+    local anchor=Catalog.byId[id]
+    if not anchor or not anchor.collectionId then return nil end
+    local loadout={}
+    for _,item in Catalog.setItems(anchor) do
+        local category=item.category
+        if Catalog.defaults[category] and Inventory.owns(data,item.id)
+            and (not loadout[category] or data.equipped[category]==item.id) then
+            loadout[category]=item.id
+        end
+    end
+    if Catalog.defaults[anchor.category] and Inventory.owns(data,id) then
+        loadout[anchor.category]=id
+    end
+    return next(loadout) and loadout or nil
+end
+function Inventory.equipSet(data,id)
+    local loadout=Inventory.setLoadout(data,id)
+    if not loadout then return false,"You do not own an equippable piece of this set." end
+    for category,itemId in loadout do data.equipped[category]=itemId end
     return true
 end
 function Inventory.favorite(data,id)
@@ -286,9 +316,10 @@ function Inventory.purchase(data,productId,purchaseId,now)
     if data.purchases[purchaseId] then return true,nil,true end
     local receipt={productId=product.id,purchaseId=purchaseId}
     if product.quantity then
-        local total=(data.owned[Shop.CrateId] or 0)+product.quantity
-        if total>3000000 then return false,"Chest inventory full." end
-        data.owned[Shop.CrateId]=total
+        local crateId=Shop.sectionById[product.section].crateId
+        local total=(data.owned[crateId] or 0)+product.quantity
+        if total>(crateId==Shop.CrateId and 3000000 or 1000000) then return false,"Chest inventory full." end
+        data.owned[crateId]=total
         receipt.quantity=product.quantity;receipt.owned=total
     else
         local expires=math.max(now,data.boosts[product.section] or 0)+product.minutes*60

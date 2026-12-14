@@ -24,7 +24,7 @@ local function centered(parent,name,y,width,height,value,size,color,font)
     label.ZIndex=48
     return label
 end
-function Reveal.still(product) return product.quantity and Season.icon or Art[product.section] end
+function Reveal.still(product) return product.quantity and Shop.sectionById[product.section].icon or Art[product.section] end
 function Reveal.new(panel,onDone,onViewCrates)
     return setmetatable({panel=panel,onDone=onDone,onViewCrates=onViewCrates,generation=0,active=false},Reveal)
 end
@@ -40,7 +40,7 @@ end
 function Reveal:tick(now)
     local receipt=self.receipt
     if not self.detail or not receipt or not receipt.expires then return end
-    self.detail.Text=("Active now  /  %s remaining"):format(Shop.clock(receipt.expires-now))
+    self.detail.Text=("%s remaining"):format(Shop.clock(receipt.expires-now))
 end
 -- Optional presentation lets other saved rewards reuse the exact shop effect.
 function Reveal:show(receipt,presentation)
@@ -64,7 +64,7 @@ function Reveal:show(receipt,presentation)
     root:SetAttribute("ContentHeight",height); root:SetAttribute("ProductId",product.id)
     local headline=presentation and presentation.headline or product.quantity and ("%d %s%s"):format(product.quantity,section.unit:upper(),product.quantity==1 and "" or "S")
         or ("%d MINUTES OF %s"):format(product.minutes,section.unit:upper())
-    local note=presentation and presentation.note or product.quantity and ("Added to your inventory  /  You now own %s"):format(Shop.commas(receipt.owned or product.quantity)) or ""
+    local note=presentation and presentation.note or product.quantity and ("You now own %s"):format(Shop.commas(receipt.owned or product.quantity)) or ""
     local still=(presentation and presentation.image or Reveal.still(product)) or ""
     local flat=reduced()
     local title=centered(root,"Title",short and 4 or 22,width,short and 28 or 36,presentation and presentation.title or "PURCHASE COMPLETE",presentation and 24 or short and 18 or 21,gold,Enum.Font.GothamBlack)
@@ -75,14 +75,15 @@ function Reveal:show(receipt,presentation)
     local buttonY,buttonHeight=short and height-40 or 590,short and 36 or 44
     local crates=product.quantity~=nil and self.onViewCrates~=nil
     local buttonWidth=crates and (width-60)/2 or width-48
-    local done=Style.button(root,"Continue",crates and 36+buttonWidth or 24,buttonY,buttonWidth,buttonHeight,"Continue",true)
+    local buttonX=crates and 36+buttonWidth or 24
+    local done=Style.actionButton(root,"Continue",buttonX,buttonY,buttonWidth,buttonHeight,"Continue")
     done.ZIndex=49
     done.Activated:Connect(function() self:hide(); if self.onDone then self.onDone() end end)
     local view
     if crates then
         view=Style.button(root,"ViewCrates",24,buttonY,buttonWidth,buttonHeight,"View crates",false)
         view.ZIndex=49
-        view.Activated:Connect(function() self:hide(); self.onViewCrates() end)
+        view.Activated:Connect(function() self:hide(); self.onViewCrates(section.crateId) end)
         view.NextSelectionRight=done; done.NextSelectionLeft=view
     end
     local function ready()
@@ -100,7 +101,7 @@ function Reveal:show(receipt,presentation)
         if presentation and presentation.item then require(script.Parent.BatchOneVisuals).apply(icon,presentation.item) end
         if not short then
             result.Position=UDim2.fromOffset(24,presentation and 344 or 360); detail.Position=UDim2.fromOffset(24,presentation and 420 or 408)
-            done.Position=UDim2.fromOffset(done.Position.X.Offset,474)
+            W.placeAction(done,buttonX,474,buttonWidth,buttonHeight)
             if view then view.Position=UDim2.fromOffset(24,474) end
         end
         title.Visible=true
@@ -139,9 +140,9 @@ function Reveal:showDaily(reward,data)
     local pack=reward.kind=="pack"
     local kind=reward.kind
     local name=kind=="xp" and "DOUBLE XP" or "DOUBLE CRATES"
-    local headline=pack and "EXCLUSIVE SKIN PACK" or crates and ("%d CRATE%s"):format(reward.quantity,reward.quantity==1 and "" or "S")
-        or ("%d × %d MINUTES\n%s"):format(reward.quantity,reward.minutes,name)
-    local note=pack and (data.daily.packDelivered and "Your skin pack is in your inventory." or "Pack reserved. Delivered when it releases.")
+    local headline=pack and require(shared.DailyRewards).PackName:upper() or crates and ("%d CRATE%s"):format(reward.quantity,reward.quantity==1 and "" or "S")
+        or ("%d \u{00D7} %d MINUTES\n%s"):format(reward.quantity,reward.minutes,name)
+    local note=pack and (data.daily.packDelivered and "All four cosmetics are in your inventory." or "Pack reserved. Delivered when it releases.")
         or crates and "Added to your inventory." or (UIS.TouchEnabled and "Tokens saved. Activate from Boosts." or "Tokens saved. Activate from Class setup.")
     local item
     if pack then

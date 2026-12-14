@@ -1,5 +1,7 @@
+local NeonButton = require(script.Parent.NeonButton)
 local W = {}
 W.rgb = Color3.fromHex
+W.buttonColors = NeonButton.colors
 W.colors = {ink=W.rgb("080b13"), panel=W.rgb("111621"), line=W.rgb("303747"), muted=W.rgb("9ca8bc"),
     white=W.rgb("edf2ff"), purple=W.rgb("793dff"),blue=W.rgb("527eff"),red=W.rgb("ff5859"),
     dark=W.rgb("3228c7"), light=W.rgb("248bff"), mint=W.rgb("50e4ac")}
@@ -45,6 +47,20 @@ function W.button(parent,name,x,y,w,h,value,primary)
     b.ZIndex=5
     b.Parent=parent
     return b
+end
+function W.actionButton(parent,name,x,y,w,h,value,color)
+    local b=W.button(parent,name,x,y,w,h,value,true)
+    b.AnchorPoint=Vector2.new(.5,.5)
+    W.placeAction(b,x,y,w,h)
+    b.BackgroundColor3=color or W.buttonColors.purple
+    b.TextColor3=Color3.new(1,1,1)
+    b.Font=Enum.Font.GothamBlack
+    NeonButton.apply(b)
+    return b
+end
+function W.placeAction(button,x,y,w,h)
+    button.Position=UDim2.fromOffset(x+w/2,y+h/2)
+    button.Size=UDim2.fromOffset(w,h)
 end
 function W.stroke(parent,color,width)
     local s=Instance.new("UIStroke")

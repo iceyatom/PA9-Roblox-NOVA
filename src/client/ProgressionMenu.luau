@@ -62,7 +62,7 @@ function Menu.new(gui,launcher,clear,beforeOpen)
     self.requirement=wrapped(detail,"Requirement",30,34,16)
     self.after=wrapped(detail,"After",66,31,14)
     self.kept=wrapped(detail,"Kept",99,34,13)
-    self.claim=Style.button(detail,"PrestigeAction",0,140,350,42,"",true)
+    self.claim=Style.actionButton(detail,"PrestigeAction",0,140,350,42,"")
     self.claim.TextSize=16
     self.hint=wrapped(detail,"Feedback",190,42,12)
 
@@ -102,7 +102,7 @@ function Menu.new(gui,launcher,clear,beforeOpen)
         for _,label in {self.detailTitle,self.requirement,self.after,self.kept,self.hint} do
             label.Size=UDim2.fromOffset(detailWidth,label.Size.Y.Offset)
         end
-        self.claim.Size=UDim2.fromOffset(detailWidth,42)
+        W.placeAction(self.claim,0,140,detailWidth,42)
         pack.Position=UDim2.fromOffset(portrait and 24 or 396,portrait and 519 or 297)
         pack.Size=UDim2.fromOffset(portrait and 432 or 540,194)
         self.packMenu:layout(pack.Size.X.Offset)
@@ -152,7 +152,7 @@ function Menu:refresh()
     local nextIndex=Info.next(data)
     local status=Info.status(data,index)
     local _,requirement=Info.requirement(index)
-    self.level.Text=data and ("%s  ·  %d / %d XP"):format(P.label(data),data.xp,P.cost(data.level)) or "Loading progression…"
+    self.level.Text=data and ("%s  ·  %d of %d XP"):format(P.label(data),data.xp,P.cost(data.level)) or "Loading progression…"
     if data and data.level==P.cap(data) then self.level.Text=P.label(data)..(data.master and "  ·  Max level" or "  ·  Ready to prestige") end
     self.lifetime.Text=data and ("%d lifetime XP"):format(data.totalXP) or ""
     self.detailTitle.Text=("%s  ·  %s"):format(Info.title(index),status)

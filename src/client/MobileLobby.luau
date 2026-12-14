@@ -6,7 +6,7 @@ local scale=.68
 local width=158
 local rowHeight=52
 
-function MobileLobby.new(playerGui,left,right,chips)
+function MobileLobby.new(playerGui,left,right,chips,canToggle)
     local gui=Instance.new("ScreenGui")
     gui.Name="NOVAMobileLobby"
     gui.ResetOnSpawn=false
@@ -80,6 +80,7 @@ function MobileLobby.new(playerGui,left,right,chips)
         local drawer={toggle=toggle,list=list,label=label,height=height}
         table.insert(drawers,drawer)
         toggle.Activated:Connect(function()
+            if canToggle and not canToggle(toggle) then return end
             if expanded==drawer then
                 expanded=nil
             else

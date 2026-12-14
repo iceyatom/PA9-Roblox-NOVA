@@ -8,6 +8,7 @@ local Catalog=require(game.ReplicatedStorage.NOVA.InventoryCatalog)
 local Preview=require(script.Parent.InventoryPreview)
 local Style=require(script.Parent.InventoryStyle)
 local ReelAudio=require(script.Parent.ReelAudio)
+local Reel=require(game.ReplicatedStorage.NOVA.CrateReel)
 local ItemUnlock=require(script.Parent.ItemUnlock)
 local itemTypes={skins="Skin",bullets="Bullet Skin",tracers="Tracer",backgrounds="Player Background",sounds="Sound Effect",tokens="2× Token"}
 local Reveal={}; Reveal.__index=Reveal
@@ -19,7 +20,7 @@ function Reveal:actions(root,item,detail,width,y,height,visible)
     local equipment=self.equipment
     local again=equipment and equipment.open and self.crateId and equipment.remaining(self.crateId)>0
     local buttonWidth=again and (width-72)/3 or equipment and (width-60)/2 or width-48
-    local done=Style.button(root,"Continue",again and 48+buttonWidth*2 or equipment and 36+buttonWidth or 24,y,buttonWidth,height,"Continue",true)
+    local done=Style.actionButton(root,"Continue",again and 48+buttonWidth*2 or equipment and 36+buttonWidth or 24,y,buttonWidth,height,"Continue")
     done.ZIndex=49; done.Visible=visible
     done.Activated:Connect(function() self:hide(); if self.onDone then self.onDone() end end)
     if not equipment then return done end
@@ -40,18 +41,27 @@ function Reveal:actions(root,item,detail,width,y,height,visible)
             if self.generation~=generation or not self.active then return end
             equip.Text=ok and (item.tokenKind and "Activated" or "Equipped") or "Retry"
             equip.Active=not ok; equip.Selectable=not ok
-            detail.Text=ok and rewardDetail or ((itemTypes[item.category] or "Item").."  /  "..(message or "Please try again."))
+            detail.Text=ok and rewardDetail or (message or "Please try again.")
         end)
     end)
-    done:GetPropertyChangedSignal("Position"):Connect(function() equip.Position=UDim2.fromOffset(24,done.Position.Y.Offset) end)
-    done:GetPropertyChangedSignal("Size"):Connect(function() equip.Size=UDim2.fromOffset(buttonWidth,done.Size.Y.Offset) end)
+    local function syncEquip()
+        local height=done.Size.Y.Offset
+        equip.Position=UDim2.fromOffset(24,done.Position.Y.Offset-height/2)
+        equip.Size=UDim2.fromOffset(buttonWidth,height)
+    end
+    done:GetPropertyChangedSignal("Position"):Connect(syncEquip)
+    done:GetPropertyChangedSignal("Size"):Connect(syncEquip)
     done:GetPropertyChangedSignal("Visible"):Connect(function() equip.Visible=done.Visible end)
     if again then
-        local reopen=Style.button(root,"OpenAgain",36+buttonWidth,y,buttonWidth,height,"Open again",false)
+        local reopen=Style.actionButton(root,"OpenAgain",36+buttonWidth,y,buttonWidth,height,"Open again")
         reopen.ZIndex=49;reopen.Visible=visible;reopen.TextSize=14;done.TextSize=14;equip.TextSize=14
         reopen.Activated:Connect(function() if reopen.Active then equipment.open(self.crateId,1) end end)
-        done:GetPropertyChangedSignal("Position"):Connect(function() reopen.Position=UDim2.fromOffset(36+buttonWidth,done.Position.Y.Offset) end)
-        done:GetPropertyChangedSignal("Size"):Connect(function() reopen.Size=UDim2.fromOffset(buttonWidth,done.Size.Y.Offset) end)
+        local function syncReopen()
+            local height=done.Size.Y.Offset
+            W.placeAction(reopen,36+buttonWidth,done.Position.Y.Offset-height/2,buttonWidth,height)
+        end
+        done:GetPropertyChangedSignal("Position"):Connect(syncReopen)
+        done:GetPropertyChangedSignal("Size"):Connect(syncReopen)
         done:GetPropertyChangedSignal("Visible"):Connect(function() reopen.Visible=done.Visible end)
         equip.NextSelectionRight=reopen;reopen.NextSelectionRight=done;done.NextSelectionLeft=reopen;reopen.NextSelectionLeft=equip
     else done.NextSelectionLeft=equip;equip.NextSelectionRight=done end
@@ -77,7 +87,7 @@ function Reveal:show(receipt)
     end
     Gui.SelectedObject=nil
     local item=Catalog.byId[receipt.itemId]; local crate=Catalog.byId[receipt.crateId]
-    local identity=(itemTypes[item.category] or "Item").."  /  "..item.rarity
+    local identity=item.rarity.." "..(itemTypes[item.category] or "Item"):lower()
     local width=self.panel.Size.X.Offset
     local screen=self.panel:FindFirstAncestorWhichIsA("ScreenGui")
     local short=not UIS.TouchEnabled and screen and screen.AbsoluteSize.Y<560
@@ -94,7 +104,7 @@ function Reveal:show(receipt)
         local y=center+26
         local title=W.text(root,"Result",16,y,width-32,34,item.name,24,C.white,Enum.Font.GothamBold)
         title.TextXAlignment=Enum.TextXAlignment.Center
-        local detail=W.text(root,"Detail",12,y+38,width-24,44,identity.."  /  "..(receipt.duplicate and ("+"..receipt.shards.." Shards") or "Added to inventory"),16,W.rgb(Catalog.rarityColors[item.rarity]))
+        local detail=W.text(root,"Detail",12,y+38,width-24,44,identity.."\n"..(receipt.duplicate and ("+"..receipt.shards.." Shards") or "Added to inventory"),16,W.rgb(Catalog.rarityColors[item.rarity]))
         detail.TextXAlignment=Enum.TextXAlignment.Center
         detail.TextWrapped=true;detail.TextTruncate=Enum.TextTruncate.None
         local done=self:actions(root,item,detail,width,y+96,42,true)
@@ -112,10 +122,9 @@ function Reveal:show(receipt)
     end
     Style.round(viewport,10)
     local strip=W.box(viewport,"Reel",0,0,6500,178,nil,42)
-    local random=Random.new(); local winner=36; local stride=142
-    for i=1,43 do
-        local entry=Catalog.byId[Catalog.roll(crate,random:NextNumber())]
-        if i==winner then entry=item end
+    local cards,winner=Reel.cards(receipt,1,1,game.Players.LocalPlayer.UserId)
+    local stride=142
+    for i,entry in cards do
         local card=W.box(strip,"Reward"..i,(i-1)*stride,8,132,162,C.ink,43)
         Style.round(card,8)
         W.box(card,"Rarity",0,156,132,6,W.rgb(Catalog.rarityColors[entry.rarity]),44)
@@ -144,7 +153,7 @@ function Reveal:show(receipt)
     end
     tickAudio()
     self.rollConnection=Run.RenderStepped:Connect(tickAudio)
-    self.tween=Tween:Create(strip,TweenInfo.new(5.8,Enum.EasingStyle.Quint,Enum.EasingDirection.Out),
+    self.tween=Tween:Create(strip,TweenInfo.new(Reel.RollTime,Enum.EasingStyle.Quint,Enum.EasingDirection.Out),
         {Position=UDim2.fromOffset(target,0)})
     self.tween.Completed:Once(function(state)
         if state~=Enum.PlaybackState.Completed or self.generation~=generation or not self.active then return end
@@ -157,10 +166,11 @@ function Reveal:show(receipt)
         result.Text=item.name; result.TextColor3=W.rgb(Catalog.rarityColors[item.rarity])
         result.Position=UDim2.fromOffset(24,short and height-122 or 478); result.ZIndex=48
         if short then result.TextSize=24 end
-        detail.Text=identity.."  /  "..(receipt.duplicate and ("Duplicate converted into +%d Shards"):format(receipt.shards) or "Added to your inventory")
+        detail.Text=identity.."\n"..(receipt.duplicate and ("Duplicate converted into +%d Shards"):format(receipt.shards) or "Added to your inventory")
         detail.Position=UDim2.fromOffset(24,short and height-83 or 530); detail.ZIndex=48
         if short then detail.TextSize=14 end
-        done.Position=UDim2.fromOffset(done.Position.X.Offset,short and height-40 or 590); done.Size=UDim2.fromOffset(done.Size.X.Offset,short and 36 or 44)
+        local buttonWidth=done.Size.X.Offset
+        W.placeAction(done,done.Position.X.Offset-buttonWidth/2,short and height-40 or 590,buttonWidth,short and 36 or 44)
         self.unlock:play()
     end)
     self.tween:Play()

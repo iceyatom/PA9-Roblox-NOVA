@@ -9,8 +9,8 @@ local Preview=require(script.Parent.InventoryPreview)
 local Batch=require(script.Parent.BatchOneVisuals)
 local Audio=require(script.Parent.ReelAudio)
 local RevealAudio=require(script.Parent.RevealAudio)
+local Reel=require(game.ReplicatedStorage.NOVA.CrateReel)
 local C=W.colors
-local rollTime=5.8
 local Multi={};Multi.__index=Multi
 local types={skins="Skin",bullets="Bullet skin",tracers="Tracer",backgrounds="Player background",sounds="Sound effect",tokens="2× token"}
 function Multi.new(panel,receipts,equipment,onDone,onReady)
@@ -51,7 +51,7 @@ function Multi:complete(row)
     name.TextWrapped=true;name.TextScaled=true;name.TextTruncate=Enum.TextTruncate.None
     local limit=Instance.new("UITextSizeConstraint");limit.MinTextSize=compact and 10 or 20;limit.MaxTextSize=nameSize;limit.Parent=name
     local detail=W.text(row.frame,"Detail",x,textY+nameHeight+gap,textWidth,detailHeight,
-        types[item.category].." / "..item.rarity..(receipt.duplicate and (" / +"..receipt.shards.." Shards") or " / Added to inventory"),compact and (three and 14 or 12) or (three and 22 or 18),C.muted)
+        item.rarity.." "..types[item.category]:lower().."\n"..(receipt.duplicate and ("+"..receipt.shards.." Shards") or "Added to inventory"),compact and (three and 14 or 12) or (three and 22 or 18),C.muted)
     detail.TextWrapped=true;detail.TextTruncate=Enum.TextTruncate.None
     if compact then
         detail.TextScaled=true
@@ -88,11 +88,11 @@ function Multi:finish()
         for _,count in {1,3,5} do if remaining>=count then table.insert(choices,count) end end
         local width=(self.width-48-8*#choices)/(#choices+1)
         for index,count in choices do
-            local button=Style.button(self.root,"OpenAgain"..count,24+(index-1)*(width+8),590,width,44,count==1 and "Open again" or "Open "..count,false)
+            local button=Style.actionButton(self.root,"OpenAgain"..count,24+(index-1)*(width+8),590,width,44,count==1 and "Open again" or "Open "..count)
             button.ZIndex=49;button.TextSize=self.width<600 and 12 or 16
             button.Activated:Connect(function() if not self.equipping then self.equipment.open(crateId,count) end end)
         end
-        self.done.Position=UDim2.fromOffset(24+#choices*(width+8),590);self.done.Size=UDim2.fromOffset(width,44)
+        W.placeAction(self.done,24+#choices*(width+8),590,width,44)
     end
     if self.onReady then self.onReady() end
     if UIS:GetLastInputType().Name:sub(1,7)=="Gamepad" then Gui.SelectedObject=self.done end
@@ -101,24 +101,22 @@ function Multi:play()
     local width=self.width
     local title=W.text(self.root,"Title",24,10,width-48,34,"OPENING "..#self.receipts.." CRATES",23,C.white,Enum.Font.GothamBlack)
     title.TextXAlignment=Enum.TextXAlignment.Center;self.title=title
-    self.done=Style.button(self.root,"Continue",24,590,width-48,44,"Continue",true);self.done.ZIndex=49;self.done.Visible=false
+    self.done=Style.actionButton(self.root,"Continue",24,590,width-48,44,"Continue");self.done.ZIndex=49;self.done.Visible=false
     self.done.Activated:Connect(self.onDone)
     local rowHeight=#self.receipts==5 and 100 or 166
     self.reduced=Batch.reduced()
-    local random=Random.new()
     for index,receipt in self.receipts do
+        local delay,duration=Reel.timing(#self.receipts,index)
         local frame=W.box(self.root,"Opening"..index,12,54+(index-1)*(rowHeight+6),width-24,rowHeight,C.panel,41)
-        Style.round(frame,8);frame:SetAttribute("Phase","waiting");frame:SetAttribute("StartDelay",(index-1)*.24)
+        Style.round(frame,8);frame:SetAttribute("Phase","waiting");frame:SetAttribute("StartDelay",delay)
         local viewport=W.box(frame,"Viewport",0,0,width-24,rowHeight,nil,42);viewport.ClipsDescendants=true
         local row={frame=frame,viewport=viewport,item=Catalog.byId[receipt.itemId],receipt=receipt,audio=Audio.new(frame,"Reel"..index.."Click")}
         table.insert(self.rows,row)
         if not self.reduced then
             local stride,cardWidth=128,118
             local strip=W.box(viewport,"Reel",0,0,5500,rowHeight,nil,43)
-            local winner=32+index
-            local crate=Catalog.byId[receipt.crateId]
-            for i=1,40 do
-                local item=i==winner and row.item or Catalog.byId[Catalog.roll(crate,random:NextNumber())]
+            local cards,winner=Reel.cards(receipt,index,#self.receipts,game.Players.LocalPlayer.UserId)
+            for i,item in cards do
                 local card=W.box(strip,"Reward"..i,(i-1)*stride,5,cardWidth,rowHeight-10,C.ink,44)
                 Style.round(card,6)
                 local iconSize=math.min(92,rowHeight-44)
@@ -129,12 +127,11 @@ function Multi:play()
             end
             local pin=W.box(viewport,"Pin",(width-24)/2-2,0,4,rowHeight,C.mint,46);pin.BackgroundTransparency=.35
             local center=(width-24)/2
-            local target=center-((winner-1)*stride+cardWidth/2)+random:NextNumber(-12,12)
-            task.delay((index-1)*.24,function()
+            local target=center-((winner-1)*stride+cardWidth/2)
+            task.delay(delay,function()
                 if self.closed then return end
                 frame:SetAttribute("Phase","spinning")
                 row.connection=Run.RenderStepped:Connect(function() row.audio:advance(math.floor((center-strip.Position.X.Offset-cardWidth/2)/stride)) end)
-                local duration=rollTime+index*.13
                 row.tween=Tween:Create(strip,TweenInfo.new(duration,Enum.EasingStyle.Quint,Enum.EasingDirection.Out),{Position=UDim2.fromOffset(target,0)})
                 row.tween.Completed:Once(function(state) if state==Enum.PlaybackState.Completed then self:complete(row) end end)
                 row.tween:Play()

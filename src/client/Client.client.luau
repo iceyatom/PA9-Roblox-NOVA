@@ -3,6 +3,24 @@ local Run=game:GetService("RunService")
 local core=game:GetService("StarterGui")
 local UIS=game:GetService("UserInputService")
 local mobile=UIS.TouchEnabled
+local collection=game:GetService("CollectionService")
+local Portrait=require(script.Parent.Portrait)
+local portraitTag="NOVASideDuelPortrait"
+local portraitConnections={}
+local function bindSidePortrait(image)
+    if portraitConnections[image] then return end
+    local function update()
+        Portrait.set(image,image:GetAttribute("OccupantUserId"))
+    end
+    portraitConnections[image]=image:GetAttributeChangedSignal("OccupantUserId"):Connect(update)
+    update()
+end
+collection:GetInstanceAddedSignal(portraitTag):Connect(bindSidePortrait)
+collection:GetInstanceRemovedSignal(portraitTag):Connect(function(image)
+    local connection=portraitConnections[image]
+    if connection then connection:Disconnect();portraitConnections[image]=nil end
+end)
+for _,image in collection:GetTagged(portraitTag) do bindSidePortrait(image) end
 -- Cursor opt-in is exposed on some engine channels; otherwise CoreScripts own the default.
 pcall(function() core.VirtualCursorMode=Enum.VirtualCursorMode.Enabled end)
 local player=Players.LocalPlayer
@@ -13,11 +31,14 @@ local practiceInput=shared:WaitForChild("PracticeInput")
 local practiceState=shared:WaitForChild("PracticeState")
 local hud=require(script.Parent.Hud).new(player:WaitForChild("PlayerGui"))
 local arena=require(script.Parent.Arena).new(hud.stage)
+hud.resizeArena=function(width,height) arena:fit(width,height) end
+hud:resize()
 local roller=require(script.Parent.MapRoller).new(hud.stage,mobile)
-hud.mapCode.Text=("MAP   /   %s"):format(arena.map.code)
+hud.mapCode.Text=("MAP %s"):format(arena.map.code)
 hud.mapTitle.Text=arena.map.title
-local lobbyCard=require(script.Parent.LobbyHud).new(player.PlayerGui,mobile)
 local lobbyMusic=require(script.Parent.LobbyMusic).new()
+local setSideInviteAvailable=require(script.Parent.SideDuelInvite).new(player,shared:WaitForChild("SideDuelInvite"))
+local inDuel
 local snapshot,seat,sequence
 local practice,practiceSnapshot,practiceSequence
 local function fire(kind,a,b)
@@ -40,34 +61,41 @@ end,settings,player.PlayerGui)
 local settingsMenu=require(script.Parent.SettingsMenu).new(player.PlayerGui,settings,clear)
 local progressionHud,progressionMenu=require(script.Parent.ProgressionHud).new(player.PlayerGui,clear)
 local inventory=require(script.Parent.InventoryMenu).new(player.PlayerGui,clear)
+require(script.Parent.ResultTokens)(hud,inventory)
+local setLobbyCrates=require(script.Parent.LobbyCrates).listen(shared:WaitForChild("LobbyCrates"))
 local shop
 shop=require(script.Parent.ShopMenu).new(player.PlayerGui,clear,nil,{
     profile=function() return inventory.profile end,
-    crates=function() shop:setOpen(false); inventory:showCrates() end,
-    contents=function() shop:setOpen(false); inventory:showCrateContents() end,
+    crates=function(id) shop:setOpen(false); inventory:showCrates(id) end,
+    contents=function(id) shop:setOpen(false); inventory:showCrateContents(id) end,
 })
 local function inventoryProfile() return inventory.profile end
 local daily=require(script.Parent.DailyRewardsMenu).new(player.PlayerGui,clear,nil,inventoryProfile)
 local stats=require(script.Parent.StatsMenu).new(player.PlayerGui,clear,nil,inventoryProfile)
 local quests=require(script.Parent.QuestsMenu).new(player.PlayerGui,clear,nil,inventoryProfile)
-local menus={progressionMenu,inventory,shop,daily,stats,quests,settingsMenu}
+local playMenu=require(script.Parent.PlayMenu).new(player,shared:WaitForChild("LobbyPlay"))
+local menus={progressionMenu,inventory,shop,daily,stats,quests,settingsMenu,playMenu}
 local mobileLobby
+local tutorial
 if mobile then
     mobileLobby=require(script.Parent.MobileLobby).new(player.PlayerGui,
-        {progressionMenu,inventory,shop,daily},{settingsMenu,quests,stats},shop.chipRow)
+        {progressionMenu,inventory,shop,daily},{settingsMenu,quests,stats},shop.chipRow,
+        function(toggle) return not tutorial or tutorial:allowsDrawer(toggle) end)
 end
 local function openMenu()
     for _,menu in menus do
         if menu.gui:GetAttribute("MenuOpen") then return menu end
     end
 end
-local function canOpenMenu() return openMenu()==nil end
-daily.canAutoOpen=canOpenMenu
+local function canOpenMenu(menu)
+    return openMenu()==nil and (menu==playMenu or not tutorial or tutorial:allowsMenu(menu))
+end
+daily.canAutoOpen=function() return canOpenMenu(daily) end
 local W=require(script.Parent.Widgets)
 local Style=require(script.Parent.InventoryStyle)
 local launchers={}
 for _,menu in menus do
-    menu.beforeOpen=canOpenMenu
+    menu.beforeOpen=function() return canOpenMenu(menu) end
     local gui,launcher=menu.gui,menu.launcher
     local shade=W.box(launcher,"MenuLocked",0,0,0,0,W.colors.ink,50)
     shade.Size=UDim2.fromScale(1,1);shade.BackgroundTransparency=.30
@@ -76,13 +104,14 @@ for _,menu in menus do
 end
 local function syncMenus()
     local current=openMenu()
+    setSideInviteAvailable(not inDuel and current==nil)
     for menu,appearance in launchers do
         local launcher=menu.launcher
         local blocked=current~=nil and current~=menu
         launcher.Interactable=not blocked
         launcher.Active=not blocked
         launcher.Selectable=not blocked
-        launcher.AutoButtonColor=not blocked
+        launcher.AutoButtonColor=not blocked and menu~=playMenu
         appearance.shade.Visible=blocked
         menu.gui.DisplayOrder=menu==current and 20 or appearance.closedOrder
     end
@@ -90,6 +119,12 @@ local function syncMenus()
 end
 for _,menu in menus do menu.gui:GetAttributeChangedSignal("MenuOpen"):Connect(syncMenus) end
 syncMenus()
+tutorial=require(script.Parent.FirstTimeTutorial).new(player.PlayerGui,daily,inventory,mobileLobby,openMenu)
+game:GetService("ProximityPromptService").PromptTriggered:Connect(function(prompt,triggeredPlayer)
+    if triggeredPlayer==player and prompt:GetAttribute("NOVASeasonCrateShop")==true then
+        shop:openCrateOffers(prompt:GetAttribute("CrateSection"))
+    end
+end)
 settingsMenu.selectionOnClose=function()
     if practiceSnapshot then return practiceSnapshot.phase=="Results" and practice.retry or practice.leave end
     if not snapshot then return nil end
@@ -108,14 +143,15 @@ end)
 local record
 if Run:IsStudio() then record=require(script.Parent.Diagnostics).attach(hud,arena,shared:WaitForChild("StudioControls")) end
 -- The lobby uses the normal Roblox character, camera and core UI. The duel uses the 2D stage.
-local inDuel
 local function setMode(duel)
     if inDuel==duel then return end
     inDuel=duel
+    setSideInviteAvailable(not duel and openMenu()==nil)
+    tutorial:setLobby(not duel)
+    setLobbyCrates(not duel)
     lobbyMusic:setActive(not duel)
     settingsMenu:setAvailable(not duel)
     hud.gui.Enabled=duel
-    lobbyCard.Enabled=not duel
     if mobileLobby then mobileLobby.Enabled=not duel end
     progressionHud.Enabled=not duel
     if duel then progressionMenu:setOpen(false) end
@@ -124,6 +160,7 @@ local function setMode(duel)
     daily:setAvailable(not duel)
     stats:setAvailable(not duel)
     quests:setAvailable(not duel)
+    playMenu:setAvailable(not duel)
     local camera=workspace.CurrentCamera
     if camera then
         camera.CameraType=duel and Enum.CameraType.Scriptable or Enum.CameraType.Custom
@@ -143,6 +180,7 @@ end)
 state.OnClientEvent:Connect(function(nextState)
     practiceSnapshot=nil
     practice:hide()
+    if nextState.phase=="Results" then tutorial:finish() end
     if nextState.phase=="Lobby" then
         snapshot,seat=nil,nil
         clear()
@@ -161,18 +199,18 @@ state.OnClientEvent:Connect(function(nextState)
     setMode(true)
     arena:setMap(snapshot.mapId)
     arena.field.Visible=snapshot.phase~="Selecting"
-    hud.mapCode.Text=snapshot.phase=="Selecting" and "MAP   /   --" or ("MAP   /   %s"):format(arena.map.code)
-    hud.mapTitle.Text=snapshot.phase=="Selecting" and "Selecting arena…" or arena.map.title
+    hud.mapCode.Text=snapshot.phase=="Selecting" and "MAP --" or ("MAP %s"):format(arena.map.code)
+    hud.mapTitle.Text=snapshot.phase=="Selecting" and "Selecting arena" or arena.map.title
     roller:update(snapshot)
     local newDuel=not previous or previous.lobby~=snapshot.lobby or previous.round~=snapshot.round
     if newDuel then sequence=0 end
     if newDuel or previous.phase~=snapshot.phase then
         clear()
-        if record then record(("Round %d / %s"):format(snapshot.round,snapshot.phase)) end
+        if record then record(("Round %d: %s"):format(snapshot.round,snapshot.phase)) end
     end
     if record and previous and not newDuel then
         for i,p in snapshot.players do
-            if p.hp<previous.players[i].hp then record(("P%d hit / %d HP"):format(i,p.hp)) end
+            if p.hp<previous.players[i].hp then record(("P%d hit with %d HP remaining"):format(i,p.hp)) end
         end
     end
     hud:update(snapshot,seat)

@@ -72,6 +72,10 @@ def build():
                 nodes[prefix] = item(nodes[prefix[:-1]],name,cls)
         obj = item(nodes[tuple(key[:-1])],key[-1],kind)
         ET.SubElement(obj.find("Properties"),"ProtectedString",name="Source").text = src
+    # The imported crate has owned mesh references and a verified, centered pivot.
+    for model_file in sorted((ROOT / "src" / "models").glob("*.rbxmx")):
+        for model in ET.parse(model_file).getroot().findall("Item"):
+            nodes[("ServerStorage",)].append(model)
     # Preserve ownership when a generated place is opened and synchronized again.
     import base64, struct
     attr = base64.b64encode(struct.pack("<II",1,9) + b"NOVAOwned" + bytes([3,1])).decode()

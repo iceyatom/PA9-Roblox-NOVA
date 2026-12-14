@@ -1,4 +1,5 @@
 local W=require(script.Parent.Widgets)
+local Mix=require(script.Parent.AudioMix)
 local C=W.colors
 local Catalog=require(game.ReplicatedStorage.NOVA.InventoryCatalog)
 local Art=require(game.ReplicatedStorage.NOVA.InventoryArt)
@@ -45,6 +46,7 @@ function Preview.sound(parent,item)
     for i=#voices,1,-1 do if not voices[i].Parent then table.remove(voices,i) end end
     if #voices>=8 then table.remove(voices,1):Destroy() end
     local sound=Instance.new("Sound"); sound.Name="CosmeticShot"; sound.SoundId=item.setId and Assets.audio or item.sound
+    sound.SoundGroup=Mix.effects
     if item.setId then
         sound.PlaybackRegionsEnabled=true; sound.PlaybackRegion=NumberRange.new(item.artIndex,item.artIndex+.39)
         sound.TimePosition=item.artIndex
@@ -78,7 +80,7 @@ function Preview.draw(parent,item,equipped,focused)
             local core=W.box(parent,"BulletPreview",headX-diameter/2,h/2-diameter/2,diameter,diameter,color,3); W.round(core)
             Batch.overlay(core,item,"bullets")
         end
-        if Batch.hasArt(tracer) and (tracer.prestigePack or not Batch.reduced()) then line.BackgroundTransparency=1;Batch.overlay(line,tracer,"wakes") end
+        if Batch.hasOverlay(tracer) and (not Batch.reduced() or tracer.visual=="event_horizon" or tracer.prestigePack) then line.BackgroundTransparency=1;Batch.overlay(line,tracer,"wakes") end
     elseif item.category=="backgrounds" then
         local card=W.box(parent,"PlayerCardPreview",20,h/2-40,w-40,80,color)
         card.BackgroundColor3=Color3.new(1,1,1)

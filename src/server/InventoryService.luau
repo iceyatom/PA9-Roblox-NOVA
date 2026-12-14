@@ -3,6 +3,7 @@ local Run=game:GetService("RunService")
 local Http=game:GetService("HttpService")
 local shared=game.ReplicatedStorage.NOVA
 local Model=require(shared.Inventory)
+local Daily=require(shared.DailyRewards)
 local Catalog=require(shared.InventoryCatalog)
 local PrestigePacks=require(shared.PrestigePacks)
 local Store=require(script.Parent.InventoryStore)
@@ -59,6 +60,12 @@ function Service:ready(player)
     local r=self.records[player]
     return r~=nil and r.data~=nil and not r.leaving and not r.pending and (not self.storage or r.expires>os.time())
 end
+function Service:canMoveInTutorial(player)
+    local r=self.records[player]
+    local data=r and r.data
+    if not data then return nil end
+    return data.tutorialEnded or r.tutorialWalkReady==true and Model.tutorialCrateStepDone(data)
+end
 function Service:snapshot(player)
     local r=self.records[player]
     return {data=r and r.data and Model.validate(r.data),version=r and r.version or 0,
@@ -71,6 +78,8 @@ function Service:publish(player)
     player:SetAttribute("WinStreak",self:winStreak(player))
     if r.data then
         player:SetAttribute("ReducedEffects",r.data.reducedEffects)
+        player:SetAttribute("MusicMuted",r.data.musicMuted)
+        player:SetAttribute("SoundEffectsMuted",r.data.soundEffectsMuted)
         local redeemed=0
         for index,pack in PrestigePacks.list do
             if PrestigePacks.owned(r.data.owned,pack) then redeemed+=2^(index-1) end
@@ -110,7 +119,10 @@ function Service:flush(player,r)
             r.data=profile.data; r.expires=profile.expires; r.pending=nil
             self:ackStats(r)
             if candidate then r.version+=1 end
-            r.status=self.storage and "Inventory saved." or "Studio / session inventory"
+            local opening=r.pendingCrateDisplay
+            r.pendingCrateDisplay=nil
+            if opening then task.defer(self.crateOpened,player,opening) end
+            r.status=self.storage and "Inventory saved." or "Studio session inventory"
             return true
         end
         if r.expires<=os.time() then break end
@@ -131,17 +143,20 @@ function Service:maintain(player,r)
             if attempt<3 then task.wait(2^(attempt-1)) end
         end
         if profile then
-            r.data=profile.data; r.expires=profile.expires; r.pending=nil; r.version+=1
+            r.data=profile.data; r.expires=profile.expires; r.pending=nil; r.pendingCrateDisplay=nil; r.version+=1
             if r.questPaid==nil then r.questPaid=r.data.quests.claimedXP end
-            r.status=self.storage and "Inventory saved." or "Studio / session inventory"
+            r.status=self.storage and "Inventory saved." or "Studio session inventory"
         else r.status="Inventory unavailable. Retrying automatically…" end
     end
     if r.data and (not self.storage or r.expires>os.time()) then
         if r.pending then self:flush(player,r) end
         if not r.pending then
-            -- A new day or week also needs a save: it deals fresh quests and pays unclaimed ones.
-            if #(r.statsQueue or {})>0 or Quests.stale(r.data.quests,os.time()) then
+            -- Record each UTC day the player is present in the same leased save as inventory.
+            local now=os.time()
+            local login=Daily.canRecordLogin(r.data.daily,now)
+            if login or #(r.statsQueue or {})>0 or r.tutorialFinished and not r.data.tutorialEnded or Quests.stale(r.data.quests,now) then
                 r.pending=Model.validate(r.data)
+                if login then Daily.recordLogin(r.pending.daily,now) end
                 self:mergeStats(r,r.pending)
             end
             if r.pending or self.storage then self:flush(player,r) end
@@ -168,6 +183,7 @@ end
 -- Bounded batches keep every queued result in the receipt window until its save
 -- is acknowledged, including an UpdateAsync timeout after the write committed.
 function Service:mergeStats(r,data)
+    if r.tutorialFinished then data.tutorialEnded=true end
     for i=1,math.min(64,#(r.statsQueue or {})) do
         local ok,replay=Stats.record(data.stats,r.statsQueue[i])
         assert(ok,"Invalid server stats event")
@@ -179,6 +195,14 @@ function Service:mergeStats(r,data)
         end
     end
     Model.rollQuests(data,os.time())
+end
+function Service:finishTutorial(player)
+    local r=self.records[player]
+    if not r or r.leaving or r.tutorialFinished or r.data and r.data.tutorialEnded then return end
+    r.tutorialFinished=true
+    task.defer(function()
+        if self.records[player]==r then self:maintain(player,r) end
+    end)
 end
 -- Quest rows this result moves, measured against every result already queued.
 function Service:questRecap(r,event)
@@ -251,7 +275,7 @@ function Service:remove(player)
     while r.busy do task.wait() end
     if r.data and (not self.storage or r.expires>os.time()) then
         if r.pending then self:flush(player,r) end
-        while not r.pending and #(r.statsQueue or {})>0 do
+        while not r.pending and (#(r.statsQueue or {})>0 or r.tutorialFinished and not r.data.tutorialEnded) do
             r.pending=Model.validate(r.data);self:mergeStats(r,r.pending)
             if not self:flush(player,r) then break end
         end
@@ -271,10 +295,29 @@ function Service:request(player,action,id,key)
     r.lastRequest=now
     if action=="read" and id==nil and key==nil then return {ok=true,profile=self:snapshot(player)} end
     if type(id)~="string" or #id>64 or (not openCount and key~=nil) then return {ok=false,message="Invalid request."} end
+    if action=="tutorialWalk" and id=="ready" then
+        if not self:ready(player) or self.canUse and not self.canUse(player) then
+            return {ok=false,message="Return to the lobby to continue the tutorial."}
+        end
+        if not r.data.tutorialEnded and not Model.tutorialCrateStepDone(r.data) then
+            return {ok=false,message="Finish opening your first crate."}
+        end
+        r.tutorialWalkReady=true
+        return {ok=true}
+    end
     local ok,result,replay=self:mutate(player,function(data)
         if action=="ackRetirements" then return Model.ackRetirements(data,id) end
-        if self.canUse and not self.canUse(player) then return false,"Return to the lobby to manage your inventory." end
-        if action=="redeemPrestige" then
+        if self.canUse and not self.canUse(player) then
+            local token=action=="useToken" and Catalog.byId[id]
+            if not (token and (token.tokenKind=="xp" or token.tokenKind=="crate") and self.canUseResultToken and self.canUseResultToken(player)) then
+                return false,"Return to the lobby to manage your inventory."
+            end
+        end
+        if action=="skipTutorial" and id=="confirmed" then
+            if data.tutorialEnded then return true,nil,true end
+            data.tutorialEnded=true
+            return true
+        elseif action=="redeemPrestige" then
             local rank=self.savedPrestige and self.savedPrestige(player)
             if not rank then return false,"Waiting for progression to load." end
             local pack=PrestigePacks.byKey[id]
@@ -288,7 +331,10 @@ function Service:request(player,action,id,key)
         elseif action=="checkIn" then return Model.checkIn(data,id,os.time())
         elseif action=="useToken" then return Model.useToken(data,id)
         elseif action=="equip" then return Model.equip(data,id)
+        elseif action=="equipSet" then return Model.equipSet(data,id)
         elseif action=="favorite" then return Model.favorite(data,id)
+        elseif (action=="musicMuted" or action=="soundEffectsMuted") and (id=="on" or id=="off") then
+            data[action]=id=="on"; return true
         elseif action=="effects" and (id=="on" or id=="off") then
             data.reducedEffects=id=="on"; return true
         elseif openCount then
@@ -303,7 +349,10 @@ function Service:request(player,action,id,key)
                 local rolls={};for _=1,openCount do table.insert(rolls,self.random:NextNumber()) end
                 success,receipt,replay=Model.openMany(data,id,key,openCount,rolls)
             end
-            if success and not replay then r.lastOpen=now end
+            if success and not replay then
+                r.lastOpen=now
+                if self.crateOpened then r.pendingCrateDisplay=openCount==1 and {receipt} or receipt end
+            end
             return success,receipt,replay
         end
         return false,"Unknown inventory action."

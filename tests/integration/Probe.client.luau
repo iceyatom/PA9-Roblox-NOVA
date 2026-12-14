@@ -39,7 +39,15 @@ local function click(pos,hold)
 end
 local function center(f) return f.AbsolutePosition+f.AbsoluteSize/2 end
 local function handle(cmd,arg)
-    if cmd=="statsHidden" then
+    if cmd=="skipTutorial" then
+        for _=1,8 do
+            local result=shared.InventoryRequest:InvokeServer("skipTutorial","confirmed")
+            if result.ok then return true end
+            assert(result.message=="Please wait.",result.message)
+            task.wait(.2)
+        end
+        error("Tutorial skip stayed throttled")
+    elseif cmd=="statsHidden" then
         assert(not player.PlayerGui.NOVAStats.Enabled,"Career stats stayed visible during a duel")
         return true
     elseif cmd=="statsUI" then
@@ -167,16 +175,29 @@ local function handle(cmd,arg)
     elseif cmd=="batchReveal" then
         local overlay=player.PlayerGui.NOVAInventory:FindFirstChild("CrateReveal",true)
         return overlay and overlay:GetAttribute("Phase")
+    elseif cmd=="sideDuelInvite" then
+        local invite=player.PlayerGui:WaitForChild("NOVASideDuelInvite")
+        local daily=player.PlayerGui.NOVADailyRewards
+        if daily.DailyOverlay.Visible then click(center(daily.DailyOverlay.Panel.Close));task.wait(.2) end
+        return invite.Enabled and invite.Invite.WaitingPlayer.Text or ""
+    elseif cmd=="sideDuelJoin" then
+        click(center(player.PlayerGui.NOVASideDuelInvite.Invite.Join),.1)
+    elseif cmd=="sideDuelTryStaleInvite" then
+        return shared.SideDuelInvite:InvokeServer(1,arg)==false
+    elseif cmd=="sideDuelState" then
+        if not latest then return {} end
+        return {phase=latest.phase,lobby=latest.lobby,players=latest.players,session=latest.session,
+            rematch=notice.Rematch.Visible,resultsReady=gui.ResultBanner:GetAttribute("AnimationComplete")}
     elseif cmd=="read" then
         local seat=stage.Seat1.Text:find("YOU",1,true) and 1 or 2
         local chance=assert(gui:FindFirstChild("CrateChance",true))
-        return {resultsReady=gui.ResultBanner:GetAttribute("AnimationComplete"),resultBannerVisible=gui.ResultBanner.Visible,dropSettled=chance.Visible and latest and latest.chest and chance:GetAttribute("ResultKey")==latest.chest.key and chance:GetAttribute("AnimationComplete"),chest=latest and latest.chest,seat=seat,title=notice.Title.Text,phase=latest and latest.phase or "",hud=stage.Phase.Text,
+        return {resultsReady=gui.ResultBanner:GetAttribute("AnimationComplete"),resultBannerVisible=gui.ResultBanner.Visible,dropSettled=chance.Visible and latest and latest.chest and chance:GetAttribute("ResultKey")==latest.chest.key and chance:GetAttribute("AnimationComplete"),chest=latest and latest.chest,seat=seat,title=notice.Title.Text,phase=latest and latest.phase or "",
             hp=stage.Vitals2.Text,seen=seen,round=latest and latest.round or 0,lobby=latest and latest.lobby,mapId=latest and latest.mapId,
             rollVisible=stage.MapShuffle.Visible,rollHeading=stage.MapShuffle.Heading.Text,
             p=latest and latest.players or {},vote=notice.Rematch.Text,session=latest and latest.session,
-            sessionVisible=stage.SessionScore.Visible,sessionWins={stage.SessionScore.Wins1.Text,stage.SessionScore.Wins2.Text},sessionMatch=stage.SessionScore.MatchCount.Text,rematchVisible=notice.Rematch.Visible,
+            sessionVisible=stage.LeftRail.SessionScore.Visible,sessionWins={stage.LeftRail.SessionScore.Wins1.Text,stage.LeftRail.SessionScore.Wins2.Text},sessionMatch=stage.LeftRail.SessionScore.MatchCount.Text,rematchVisible=notice.Rematch.Visible,
             visible=notice.Visible,bar=stage.Map1.Player2.Health.Fill.Size.X.Scale,trail=trail,
-            skinColor1=stage.Map1.Player1.BackgroundColor3:ToHex(),cardVisible1=stage.PlayerCard1.BackgroundTransparency==0,
+            skinColor1=stage.Map1.Player1.BackgroundColor3:ToHex(),cardVisible1=stage.LeftRail.PlayerCard1.BackgroundTransparency==0,
             inventoryVisible=player.PlayerGui.NOVAInventory.Enabled,cosmeticShot=table.clone(cosmeticShot)}
     elseif cmd=="keys" then
         virtual:SendKey(true,Enum.KeyCode[arg],false)

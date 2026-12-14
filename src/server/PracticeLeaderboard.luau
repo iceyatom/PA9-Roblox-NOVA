@@ -48,11 +48,11 @@ function Leaderboard:render()
             end
         end
     end
-    sign.Status.Text=not self.store and "STUDIO PREVIEW / SESSION SCORES"
-        or self.readFailed and "GLOBAL BOARD OFFLINE / RETRYING"
+    sign.Status.Text=not self.store and "STUDIO SESSION SCORES"
+        or self.readFailed and "RECONNECTING TO LEADERBOARD"
         or not self.ready and "LOADING GLOBAL SCORES…"
-        or next(self.pending) and "SCORES SAVING / RETRYING"
-        or "ALL TIME / UPDATES EVERY 60 SECONDS"
+        or next(self.pending) and "RETRYING SCORE SAVE"
+        or "ALL-TIME SCORES"
 end
 
 function Leaderboard:refresh()
