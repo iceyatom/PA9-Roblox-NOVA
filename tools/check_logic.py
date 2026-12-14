@@ -10,7 +10,7 @@ from pathlib import Path
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
-CASES = ("Session", "ShotLimiter", "Stats", "Quests", "Bots", "DailyRewards", "CrateDrop", "BatchOne", "Inventory", "InventoryEditor", "InventoryRetirements", "CollectionRows", "UnlockInfo", "InventoryStore", "Progression", "ProgressionStore", "ProgressionInfo", "XPRewards", "Shop", "MatchRewards", "Match", "Lobbies",
+CASES = ("Session", "ShotLimiter", "Stats", "Quests", "Bots", "DailyRewards", "CrateDrop", "BatchOne", "Inventory", "InventoryEditor", "InventoryRetirements", "CollectionRows", "ChristmasPacks", "UnlockInfo", "InventoryStore", "Progression", "ProgressionStore", "ProgressionInfo", "XPRewards", "Shop", "MatchRewards", "Match", "Lobbies",
          "Movement", "Combat", "PartyGames", "MapRotation")
 PRELUDE = r'''
 local modules,cache,nodes={},{},{}
@@ -64,6 +64,7 @@ def run(executable, stock_inventory=False):
     sources = []
     for folder, parent in (("src/shared", "game.ReplicatedStorage.NOVA"),
                            ("src/shared/maps", "game.ReplicatedStorage.NOVA.Maps"),
+                           ("src/shared/holiday", "game.ReplicatedStorage.NOVA.HolidayPacks"),
                            ("src/server", "game.ServerScriptService.NOVA"),
                            ("tests/unit", "game.ServerStorage.NOVAUnitTest"),
                            ("tests/cases", "game.ServerStorage.NOVAUnitTest.Cases")):

@@ -129,11 +129,13 @@ end
 function Menu:tryPrompt()
     if self.opened or not self.available or self.pending or Gui.MenuIsOpen then return end
     local now=workspace:GetServerTimeNow()
-    if self.promptedOn==math.floor(now/Daily.DaySeconds) then return end
+    local prompted=self.promptedOn==math.floor(now/Daily.DaySeconds)
     local profile=self:profile()
-    if profile and profile.ready and profile.data and Daily.status(profile.data).claimable
-        and (not self.canAutoOpen or self.canAutoOpen()) then
-        self:setOpen(true)
+    if not profile or not profile.ready or not profile.data then return end
+    if not prompted and Daily.status(profile.data).claimable then
+        if not self.canAutoOpen or self.canAutoOpen() then self:setOpen(true) end
+    elseif self.afterDaily and not self.reveal.active and self.afterDaily() then
+        self.afterDaily=nil
     end
 end
 local cardWidth,cardGap=188,12

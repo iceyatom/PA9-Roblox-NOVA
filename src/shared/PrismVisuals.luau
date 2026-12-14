@@ -12,12 +12,14 @@ local Supernova=require(script.Parent.SupernovaVisuals)
 local Starfade=require(script.Parent.StarfadeVisuals)
 local Armory=require(script.Parent.ArmoryVisuals)
 local EventHorizon=require(script.Parent.EventHorizonVisuals)
+local Holiday=require(script.Parent.HolidayVisuals)
 local V={}
 local Prestige=require(script.Parent.PrestigeVisuals)
 local preloaded={}
 function V.preload(item)
     if item and item.prestigePack then Prestige.preload(item); return end
     EventHorizon.preload(item)
+    Holiday.preload(item)
     Armory.preload(item)
     Starfade.preload(item)
     Supernova.preload(item)
@@ -144,6 +146,7 @@ local function start()
     end)
 end
 function V.clear(root)
+    Holiday.clear(root)
     EventHorizon.clear(root)
     Prestige.clear(root)
     Armory.clear(root)
@@ -162,6 +165,11 @@ function V.clear(root)
     root:SetAttribute("PrismVeil",nil)
 end
 function V.apply(root,item,kind)
+    if type(item)=="table" and item.visual=="holiday" then
+        if root:GetAttribute("Holiday")~=item.id then V.clear(root) end
+        return Holiday.apply(root,item)
+    end
+    Holiday.clear(root)
     if type(item)=="table" and item.visual=="event_horizon" then
         if root:GetAttribute("EventHorizon")~=item.id then V.clear(root) end
         return EventHorizon.apply(root,item)

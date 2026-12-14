@@ -1,4 +1,5 @@
 -- Lobby collection browser: rarity tabs, one row per item set, locked pieces grayed out.
+-- The last tab lists limited-time events; opening one shows its sets in the same rows.
 local Players=game:GetService("Players")
 local Gui=game:GetService("GuiService")
 local UIS=game:GetService("UserInputService")
@@ -10,10 +11,12 @@ local shared=game.ReplicatedStorage.NOVA
 local Catalog=require(shared.InventoryCatalog)
 local Inventory=require(shared.Inventory)
 local Rows=require(shared.CollectionRows)
+local LimitedEvents=require(shared.LimitedEvents)
 local W=require(script.Parent.Widgets)
 local Style=require(script.Parent.InventoryStyle)
 local MobilePanel=require(script.Parent.MobilePanel)
 local SetPreview=require(script.Parent.InventorySetPreview)
+local Preview=require(script.Parent.InventoryPreview)
 local Focus=require(script.Parent.InventoryFocus)
 local C=W.colors
 local Menu={};Menu.__index=Menu
@@ -24,6 +27,8 @@ local inner=width-2*pad
 local headings={skins="Skin",bullets="Bullet skin",tracers="Tracer",backgrounds="Background",sounds="Sound effect"}
 local listTop,listHeight=178,height-178-16
 local rowHeight,rowStep=136,146
+local eventHeight,eventStep=178,190
+local limitedColor="ffd36b"
 local labelWidth=182
 local cellGap=8
 local cellWidth=math.floor((inner-12-labelWidth-cellGap*#Rows.categories)/#Rows.categories)
@@ -44,8 +49,10 @@ local function cellX(index) return labelWidth+(index-1)*(cellWidth+cellGap) end
 
 function Menu.new(playerGui,clear,beforeOpen,getProfile)
     local self=setmetatable({available=true,opened=false,clear=clear,beforeOpen=beforeOpen,getProfile=getProfile,
-        sections=Rows.build(Catalog),tab=1,rows={},total=0},Menu)
+        sections=Rows.build(Catalog),tab=1,rows={},events={},headings={},total=0},Menu)
     for _,section in self.sections do self.total+=section.total end
+    local events=Rows.events(Catalog,LimitedEvents)
+    if #events>0 then table.insert(self.sections,{limited=true,rarity="Limited",title="Limited Time",events=events,total=0,rows={}}) end
     local gui=Instance.new("ScreenGui");gui.Name="NOVACollections";gui.ResetOnSpawn=false;gui.DisplayOrder=5
     gui.ZIndexBehavior=Enum.ZIndexBehavior.Sibling;gui.Parent=playerGui;self.gui=gui
     self.launcher=W.button(gui,"CollectionsButton",16,496,220,72,"Collections",false)
@@ -63,15 +70,18 @@ function Menu.new(playerGui,clear,beforeOpen,getProfile)
     self.tabs={}
     local tabWidth=(inner-8*(#self.sections-1))/#self.sections
     for i,section in self.sections do
-        local tab=Style.button(self.panel,"Tab_"..section.rarity,pad+(i-1)*(tabWidth+8),78,tabWidth,48,section.rarity,false)
-        tab.TextSize=20;tab.TextColor3=W.rgb(Catalog.rarityColors[section.rarity])
+        local tab=Style.button(self.panel,"Tab_"..section.rarity,pad+(i-1)*(tabWidth+8),78,tabWidth,48,section.title or section.rarity,false)
+        tab.TextSize=section.limited and 17 or 20;tab.TextColor3=self:tabColor(section)
         tab.Activated:Connect(function() self:setTab(i) end);self.tabs[i]=tab
     end
     for i,category in Rows.categories do
         local heading=label(self.panel,"Column_"..category,pad+cellX(i),138,cellWidth,32,headings[category],18,C.muted)
-        heading.TextXAlignment=Enum.TextXAlignment.Center
+        heading.TextXAlignment=Enum.TextXAlignment.Center;table.insert(self.headings,heading)
     end
-    label(self.panel,"Column_Set",pad+14,138,labelWidth-14,32,"Set",18,C.muted)
+    self.setHeading=label(self.panel,"Column_Set",pad+14,138,labelWidth-14,32,"Set",18,C.muted)
+    self.back=Style.button(self.panel,"BackToEvents",pad,136,labelWidth-14,34,"‹ All events",false);self.back.Visible=false
+    self.back.Activated:Connect(function() self:openEvent(nil) end)
+    self.eventsHeading=label(self.panel,"Column_Events",pad+14,138,inner-28,32,"Collections that are only around for a limited time",18,C.muted)
     local list=Instance.new("ScrollingFrame");list.Name="Rows";list.BackgroundTransparency=1;list.BorderSizePixel=0
     list.Position=UDim2.fromOffset(pad,listTop);list.Size=UDim2.fromOffset(inner,listHeight)
     list.ScrollingDirection=Enum.ScrollingDirection.Y;list.ScrollBarThickness=6;list.ScrollBarImageColor3=C.purple
@@ -93,7 +103,9 @@ function Menu.new(playerGui,clear,beforeOpen,getProfile)
     CAS:BindActionAtPriority("NOVA_CollectionsClose",function(_,state)
         if not self.opened then return Enum.ContextActionResult.Pass end
         if state==Enum.UserInputState.Begin then
-            if self.focus.root then self:closePreview() else self:setOpen(false) end
+            if self.focus.root then self:closePreview()
+            elseif self.event then self:openEvent(nil)
+            else self:setOpen(false) end
         end
         return Enum.ContextActionResult.Sink
     end,false,Enum.ContextActionPriority.High.Value+45,Enum.KeyCode.Escape,Enum.KeyCode.ButtonB)
@@ -112,6 +124,14 @@ function Menu.new(playerGui,clear,beforeOpen,getProfile)
     self:placeLauncher()
     return self
 end
+function Menu:tabColor(section)
+    return W.rgb(section.limited and limitedColor or Catalog.rarityColors[section.rarity])
+end
+-- The sets on screen: a rarity tab's own, or those of the opened event.
+function Menu:currentRows()
+    local section=self.sections[self.tab]
+    return section.limited and (self.event and self.event.rows or {}) or section.rows
+end
 function Menu:placeLauncher()
     local size=self.gui.AbsoluteSize
     self.launcherScale.Scale=math.min(1,math.max(.5,(size.X-32)/220))
@@ -123,12 +143,53 @@ function Menu:profile()
 end
 function Menu:clearRows()
     for index,row in self.rows do row.root:Destroy();self.rows[index]=nil end
+    for index,card in self.events do card.root:Destroy();self.events[index]=nil end
+end
+local function ownedIn(rows,data)
+    local count=0
+    for _,row in rows do for _,item in row.items do if Inventory.owns(data,item.id) then count+=1 end end end
+    return count
+end
+function Menu:buildEvent(index,event)
+    local root=W.button(self.list,"Event_"..event.id,1,1+(index-1)*eventStep,inner-12,eventHeight,"",false)
+    Style.surface(root,12);root.BackgroundColor3=C.white;root.ClipsDescendants=true
+    local color=W.rgb(event.color);local wash=Instance.new("UIGradient");wash.Rotation=12
+    wash.Color=ColorSequence.new(color:Lerp(C.ink,.35),color:Lerp(C.ink,.86));wash.Parent=root
+    local crate=Catalog.byId[event.crateId]
+    if crate and crate.image then
+        local art=W.box(root,"Crate",16,14,150,150);local image=Instance.new("ImageLabel");image.Name="Art";image.BackgroundTransparency=1
+        image.Size=UDim2.fromScale(1,1);image.Image=crate.image;image.ScaleType=Enum.ScaleType.Fit;image.ZIndex=3;image.Parent=art
+    end
+    local name=label(root,"EventName",186,22,390,48,event.name,34,C.white);name.Font=Enum.Font.GothamBlack
+    label(root,"EventSize",186,72,390,26,("%d sets · %d items"):format(event.sets,event.total),18,C.white)
+    local count=label(root,"EventOwned",186,100,390,24,"",18,C.mint)
+    local track=W.box(root,"Progress",186,134,330,8,C.ink,3);Style.round(track,4)
+    local fill=W.box(track,"Fill",0,0,0,8,C.mint,4);Style.round(fill,4)
+    for i,id in event.featured or {} do
+        local item=Catalog.byId[id]
+        if item then
+            Preview.icon(root,item,inner-12-18-(#event.featured-i+1)*150+26,40,98)
+        end
+    end
+    root.Activated:Connect(function() self:openEvent(event) end)
+    return {root=root,event=event,count=count,fill=fill}
+end
+function Menu:openEvent(event)
+    if self.event==event then return end
+    self.lastEvent=self.event or self.lastEvent
+    self:closePreview();self.event=event;self:clearRows();self.list.CanvasPosition=Vector2.zero;self:refresh()
+    if gamepad() then
+        local card=self.events[1];for _,other in self.events do if other.event==self.lastEvent then card=other end end
+        Gui.SelectedObject=event and self.back or card and card.root or self.close
+    end
 end
 function Menu:buildRow(index,source)
     local root=W.box(self.list,"Row"..index,1,1+(index-1)*rowStep,inner-12,rowHeight,C.ink);Style.surface(root,10)
     root:SetAttribute("Set",source.name)
     local name=label(root,"SetName",14,6,labelWidth-24,62,source.name,22,C.white);name.TextYAlignment=Enum.TextYAlignment.Bottom
-    local count=label(root,"Count",14,72,labelWidth-24,36,"",16,C.muted);count.TextYAlignment=Enum.TextYAlignment.Top
+    local limited=self.event~=nil
+    if limited then label(root,"Rarity",14,70,labelWidth-24,20,source.rarity,16,W.rgb(Catalog.rarityColors[source.rarity])) end
+    local count=label(root,"Count",14,limited and 92 or 72,labelWidth-24,36,"",16,C.muted);count.TextYAlignment=Enum.TextYAlignment.Top
     local row={root=root,source=source,count=count,cells={}}
     for i,category in Rows.categories do
         local item=source.items[category]
@@ -169,7 +230,7 @@ end
 function Menu:syncRows()
     local profile=self:profile();local data=profile and profile.data
     if not self.opened or not data then return end
-    local rows=self.sections[self.tab].rows
+    local rows=self:currentRows()
     -- CanvasPosition is in screen pixels, while rows are laid out before the panel is scaled.
     local y=self.list.CanvasPosition.Y*listHeight/math.max(1,self.list.AbsoluteSize.Y)
     local first=math.max(1,math.floor(y/rowStep))
@@ -200,7 +261,7 @@ function Menu:closePreview()
 end
 function Menu:setTab(index)
     if self.tab~=index then
-        self.tab=index;self:clearRows();self.list.CanvasPosition=Vector2.zero
+        self.tab=index;self.event=nil;self:clearRows();self.list.CanvasPosition=Vector2.zero
     end
     self:refresh()
 end
@@ -210,9 +271,12 @@ function Menu:refresh()
     for i,tab in self.tabs do
         local chosen=i==self.tab
         tab.BackgroundColor3=chosen and C.purple or C.line
-        tab.TextColor3=chosen and C.white or W.rgb(Catalog.rarityColors[self.sections[i].rarity])
+        tab.TextColor3=chosen and C.white or self:tabColor(self.sections[i])
     end
-    self.list.CanvasSize=UDim2.fromOffset(0,#section.rows*rowStep)
+    local listing=section.limited and not self.event
+    self.list.CanvasSize=UDim2.fromOffset(0,listing and #section.events*eventStep or #self:currentRows()*rowStep)
+    for _,heading in self.headings do heading.Visible=not listing end
+    self.setHeading.Visible=not section.limited;self.back.Visible=section.limited and not listing;self.eventsHeading.Visible=listing==true
     local profile=self:profile();local data=profile and profile.data
     if not data then self.summary.Text=profile and profile.status or "Loading collection…";return end
     local all,here=0,0
@@ -223,7 +287,18 @@ function Menu:refresh()
             end
         end
     end
-    self.summary.Text=("%s: %d of %d  ·  All items: %d of %d"):format(section.rarity,here,section.total,all,self.total)
+    if listing then
+        for index,event in section.events do
+            local card=self.events[index] or self:buildEvent(index,event);self.events[index]=card
+            local owned=ownedIn(event.rows,data);card.count.Text=("%d of %d owned"):format(owned,event.total)
+            card.fill.Size=UDim2.fromScale(owned/event.total,1)
+        end
+        self.summary.Text="Limited-time events";return
+    elseif self.event then
+        self.summary.Text=("%s: %d of %d"):format(self.event.name,ownedIn(self.event.rows,data),self.event.total)
+    else
+        self.summary.Text=("%s: %d of %d  ·  All items: %d of %d"):format(section.rarity,here,section.total,all,self.total)
+    end
     self:syncRows()
     for _,row in self.rows do self:updateRow(row,data) end
 end
@@ -252,7 +327,7 @@ function Menu:setOpen(open)
         end)
         self:refresh()
     else
-        self:closePreview();self:clearRows()
+        self:closePreview();self.event=nil;self:clearRows()
         CAS:UnbindAction("NOVA_CollectionsMovement");Run:UnbindFromRenderStep("NOVA_CollectionsMovement")
         if self.controls then self.controls:Enable() end
         if self.playerListWasEnabled~=nil then core:SetCoreGuiEnabled(Enum.CoreGuiType.PlayerList,self.playerListWasEnabled) end

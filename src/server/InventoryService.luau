@@ -180,16 +180,19 @@ function Service:mutate(player,change)
     r.busy=false; self:publish(player)
     return ok,result,replay
 end
+local function receivedResult(stats,quests,event)
+    if event.party then return table.find(quests.partyReceipts,event.key)~=nil end
+    return stats.receipts[event.key]==true
+end
+
 -- Bounded batches keep every queued result in the receipt window until its save
 -- is acknowledged, including an UpdateAsync timeout after the write committed.
 function Service:mergeStats(r,data)
     if r.tutorialFinished then data.tutorialEnded=true end
     for i=1,math.min(64,#(r.statsQueue or {})) do
-        local ok,replay=Stats.record(data.stats,r.statsQueue[i])
-        assert(ok,"Invalid server stats event")
-        -- The career receipt also guards quest progress against a replayed result.
-        if not replay then
-            local event=r.statsQueue[i]
+        local event=r.statsQueue[i]
+        if not receivedResult(data.stats,data.quests,event) then
+            if not event.party then assert(Stats.record(data.stats,event),"Invalid server stats event") end
             Model.rollQuests(data,event.time or os.time())
             Quests.record(data.quests,event)
         end
@@ -210,8 +213,9 @@ function Service:questRecap(r,event)
     if not base then return nil end
     local stats,quests=Stats.validate(base.stats),Quests.validate(base.quests)
     local function apply(e)
-        local ok,replay=Stats.record(stats,e)
-        if ok and not replay then Quests.record(quests,e) end
+        if not receivedResult(stats,quests,e) and (e.party or Stats.record(stats,e)) then
+            Quests.record(quests,e)
+        end
     end
     for _,queued in r.statsQueue or {} do apply(queued) end
     local before=Quests.view(quests,stats,event.time,base.owned)
@@ -219,7 +223,9 @@ function Service:questRecap(r,event)
     return Quests.changes(before,Quests.view(quests,stats,event.time,base.owned))
 end
 function Service:ackStats(r)
-    while r.statsQueue and r.statsQueue[1] and r.data.stats.receipts[r.statsQueue[1].key] do table.remove(r.statsQueue,1) end
+    while r.statsQueue and r.statsQueue[1] and receivedResult(r.data.stats,r.data.quests,r.statsQueue[1]) do
+        table.remove(r.statsQueue,1)
+    end
 end
 -- Include queued authoritative results immediately, while their existing profile
 -- transaction saves in the background. Replayed receipts cannot add a win twice.
@@ -228,7 +234,7 @@ function Service:duelRecord(player)
     if not r or not r.data then return nil end
     local stats=Stats.validate(r.data.stats)
     for _,event in r.statsQueue or {} do
-        assert(Stats.record(stats,event),"Invalid server stats event")
+        if not event.party then assert(Stats.record(stats,event),"Invalid server stats event") end
     end
     return {wins=stats.wins,losses=stats.losses,streak=stats.currentWinStreak}
 end
@@ -243,7 +249,7 @@ function Service:recordStats(player,event)
     event.time=event.time or os.time()
     local recap=self:questRecap(r,event)
     table.insert(r.statsQueue,event)
-    player:SetAttribute("WinStreak",self:winStreak(player))
+    if not event.party then player:SetAttribute("WinStreak",self:winStreak(player)) end
     task.defer(function() if self.records[player]==r then self:maintain(player,r) end end)
     return recap
 end
@@ -255,13 +261,13 @@ function Service:boostActive(player,kind)
     local r=self.records[player]
     return r~=nil and r.data~=nil and Model.boostActive(r.data,kind)
 end
-function Service:awardMatch(player,result,expires,outcome,report,bot)
+function Service:awardMatch(player,result,expires,outcome,report,botLevel)
     -- Sample once per match delivery, never once per save/retry attempt.
     local roll=outcome=="win" and self.random:NextNumber() or nil
     task.spawn(function()
         local delaySeconds=1
         while self.records[player] and not self.records[player].leaving and os.time()<expires do
-            local ok,receipt=self:mutate(player,function(data) return Model.matchReward(data,result,expires,outcome,roll,nil,bot) end)
+            local ok,receipt=self:mutate(player,function(data) return Model.matchReward(data,result,expires,outcome,roll,nil,botLevel) end)
             if ok then
                 report(not receipt and "Reward recorded" or receipt.awarded and "Chest earned" or outcome=="loss" and "Chance increased" or "No crate this time",receipt)
                 return
@@ -299,6 +305,9 @@ function Service:request(player,action,id,key)
     r.lastRequest=now
     if action=="read" and id==nil and key==nil then return {ok=true,profile=self:snapshot(player)} end
     if type(id)~="string" or #id>64 or (not openCount and key~=nil) then return {ok=false,message="Invalid request."} end
+    if openCount and id=="crate_christmas" and (not self.canOpenChristmasCrate or not self.canOpenChristmasCrate(player)) then
+        return {ok=false,message="Christmas Crates are unavailable."}
+    end
     if action=="tutorialWalk" and id=="ready" then
         if not self:ready(player) or self.canUse and not self.canUse(player) then
             return {ok=false,message="Return to the lobby to continue the tutorial."}

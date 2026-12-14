@@ -78,6 +78,8 @@ function Hud.new(playerGui)
         local rankIcon=RankIcon.new(rail,"RankIcon"..i,x,y+66,30)
         local rank=W.text(rail,"Rank"..i,x+38,y+68,169,18,"",11,C.muted)
         local hp=W.text(rail,"Vitals"..i,x,y+94,207,18,"AWAITING PLAYER",12,C.muted)
+        -- Player cards can be any brightness; an outline keeps the small labels readable on all of them.
+        for _,text in {who,name,rank,hp} do text.TextStrokeColor3=C.ink;text.TextStrokeTransparency=.35 end
         local cells={}
         for j=1,10 do cells[j]=W.box(rail,"HP",x+(j-1)*20.7,y+115,17,5,C.line) end
         self.seats[i]={who=who,name=name,rank=rank,rankIcon=rankIcon,avatar=avatar,hp=hp,cells=cells,color=col,card=card,gradient=gradient,streak=streak,mobileRail=mobile and rail or nil}

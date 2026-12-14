@@ -3,6 +3,7 @@
 local Catalog=require(script.Parent.InventoryCatalog)
 local SeasonOne=require(script.Parent.SeasonOne)
 local Quests={DaySeconds=86400,DailyCount=3,WeeklyCount=3,Limit=2^52,RecapRows=4}
+local partyReceiptLimit=128
 
 -- metric: matches, wins, shots, hits, flawless, crates, maps (distinct maps this
 -- period) or streak (best run of consecutive wins this period).
@@ -18,6 +19,8 @@ Quests.daily={
     quest("d_shots60","shots",60,250,"Trigger happy","Fire 60 shots"),
     quest("d_maps2","maps",2,300,"Tourist","Play on 2 different maps"),
     quest("d_streak2","streak",2,500,"Back to back","Win 2 duels in a row"),
+    quest("d_partyplay2","partyMatches",2,250,"Party Starter","Complete 2 Party Games rounds"),
+    quest("d_partywin1","partyWins",1,300,"Party Winner","Win 1 Party Games round"),
 }
 Quests.weekly={
     quest("w_play20","matches",20,1500,"Dedicated","Play 20 duels"),
@@ -28,6 +31,8 @@ Quests.weekly={
     quest("w_maps4","maps",4,2000,"World tour","Play on 4 different maps"),
     quest("w_flawless1","flawless",1,3000,"Untouched","Win a duel without taking a hit"),
     quest("w_crates3","crates",3,1500,"Unboxing","Open 3 crates"),
+    quest("w_partyplay10","partyMatches",10,1500,"Party Regular","Complete 10 Party Games rounds"),
+    quest("w_partywin5","partyWins",5,2000,"Life of the Party","Win 5 Party Games rounds"),
 }
 -- Career quests read lifetime career stats, so existing players keep their history.
 local function bundle(crates,xpMinutes,crateMinutes)
@@ -119,7 +124,7 @@ end
 
 local function slot(period) return {period=period,run=0,maps={},list={}} end
 function Quests.new()
-    return {claimedXP=0,autoXP=0,daily=slot(0),weekly=slot(0),career={}}
+    return {claimedXP=0,autoXP=0,daily=slot(0),weekly=slot(0),career={},partyReceipts={}}
 end
 function Quests.validate(raw)
     if raw==nil then return Quests.new() end
@@ -127,6 +132,16 @@ function Quests.validate(raw)
         or type(raw.career)~="table" then return nil end
     local data=Quests.new()
     data.claimedXP=raw.claimedXP;data.autoXP=raw.autoXP
+    if raw.partyReceipts~=nil then
+        local receipts=raw.partyReceipts
+        if type(receipts)~="table" or #receipts>partyReceiptLimit then return nil end
+        local seen={}
+        for index,key in receipts do
+            if not integer(index) or index<1 or index>#receipts or type(key)~="string"
+                or #key<1 or #key>160 or seen[key] then return nil end
+            seen[key]=true;data.partyReceipts[index]=key
+        end
+    end
     for _,kind in kinds do
         local old=raw[kind]
         if type(old)~="table" or not integer(old.period) or not integer(old.run) or type(old.maps)~="table"
@@ -207,6 +222,18 @@ function Quests.record(state,event)
     local now=event.time or os.time()
     Quests.roll(state,now)
     local won=event.outcome=="win"
+    if event.party then
+        if table.find(state.partyReceipts,event.key) then return end
+        for _,kind in kinds do
+            if Quests.period(kind,now)==state[kind].period then
+                add(state,kind,"partyMatches",1)
+                if won then add(state,kind,"partyWins",1) end
+            end
+        end
+        table.insert(state.partyReceipts,event.key)
+        if #state.partyReceipts>partyReceiptLimit then table.remove(state.partyReceipts,1) end
+        return
+    end
     for _,kind in kinds do
         local current=state[kind]
         -- A result saved after its period ended no longer counts for that period.

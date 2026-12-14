@@ -78,11 +78,11 @@ return function(t)
         assert(count==3 and C.byId.crate_mystic.category=="crates" and C.byId.crate_christmas.category=="crates")
         for _,reward in crate.rewards do
             local item=C.byId[reward.id]
-            assert(item and not item.default and not item.dailyExclusive and not item.prestigePack and item.category~="crates" and not seen[item.id])
+            assert(item and not item.default and not item.dailyExclusive and not item.prestigePack and not item.limited and item.category~="crates" and not seen[item.id])
             assert(C.roll(crate,(total+reward.weight/2)/100)==item.id)
             seen[item.id]=true;total+=reward.weight
         end
-        for _,item in C.items do if not item.default and item.category~="crates" then assert((seen[item.id]==true)==(not item.dailyExclusive and not item.prestigePack),item.id) end end
+        for _,item in C.items do if not item.default and item.category~="crates" then assert((seen[item.id]==true)==(not item.dailyExclusive and not item.prestigePack and not item.limited),item.id) end end
         assert(math.abs(total-100)<.000001)
     end)
     t.test("Season 1 duplicate receipts survive serialization and eviction",function()

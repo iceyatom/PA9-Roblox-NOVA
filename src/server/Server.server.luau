@@ -9,11 +9,10 @@ local inventory=require(script.Parent.InventoryService).new()
 local CrateDrop=require(shared.CrateDrop)
 local Bots=require(shared.Bots)
 local function recordStats(player,sim,outcome,seat)
-    if sim.party then return end -- Modified rounds never affect career stats or quests.
     local body=sim.bodies[seat]
     -- Returns the quest rows this result moved, for the results screen.
     return inventory:recordStats(player,{key=("%s/%d/%d/%d"):format(inventory.session,sim.roomId,sim.round,player.UserId),
-        mapId=sim.map.id,mapName=sim.map.title or sim.map.id,outcome=outcome,shots=body.acceptedShots or 0,hits=body.hits or 0,
+        party=sim.party==true,mapId=sim.map.id,mapName=sim.map.title or sim.map.id,outcome=outcome,shots=body.acceptedShots or 0,hits=body.hits or 0,
         flawless=outcome=="win" and sim.reason=="Elimination" and body.hp==sim.cfg.Health,time=os.time()})
 end
 inventory.questXP=function(player,amount) return progression:grant(player,amount,"Quest rewards") end
@@ -25,8 +24,10 @@ lobbies = require(script.Parent.Lobbies).new(map,Config,Maps.choose,function(sim
         if Bots.is(p) then continue end
         inventory:finishTutorial(p)
         if not bot then sim.questRecaps[i]=recordStats(p,sim,sim.winner==0 and "draw" or sim.winner==i and "win" or "loss",i) end
+        local opponent=sim.seats[3-i]
+        local botLevel=Bots.is(opponent) and opponent.level or nil
         local outcome=CrateDrop.outcome(sim.winner,sim.reason,i)
-        if bot and outcome~="win" then outcome=nil end
+        if bot and (not botLevel or outcome~="win") then outcome=nil end
         local results=sim.chestResults
         if outcome and not results[i] then
             local key=("%s/%d/%d/%d"):format(inventory.session,sim.roomId,sim.round,p.UserId)
@@ -36,10 +37,8 @@ lobbies = require(script.Parent.Lobbies).new(map,Config,Maps.choose,function(sim
             inventory:awardMatch(p,key,os.time()+86400,outcome,function(status,receipt)
                 result.status=status;result.receipt=receipt
                 if sim.chestResults==results then lobbies.dirty[sim.roomId]=true end
-            end,bot)
+            end,botLevel)
         end
-        local opponent=sim.seats[3-i]
-        local botLevel=Bots.is(opponent) and opponent.level or nil
         sim.rewards[i],sim.xpRecaps[i]=progression:award(p,sim.winner==i,inventory:boostActive(p,"xp"),botLevel)
     end
 end)

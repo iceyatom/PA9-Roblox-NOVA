@@ -105,10 +105,13 @@ end
 for _,pack in PrestigePacks.list do
     for _,item in pack.items do add(item.id,item.category,item.name,item.rarity,item.color,false,item) end
 end
+for _,item in require(script.Parent.ChristmasPacks).items do
+    add(item.id,item.category,item.name,item.rarity,item.color,false,item)
+end
 local Season=require(script.Parent.SeasonOne)
 Catalog.rewardCrateId=Season.id;Catalog.crateAliases=Season.aliases
 local allRewards={}
-for _,item in Catalog.items do if not item.default and not item.dailyExclusive and not item.prestigePack and item.category~="crates" then table.insert(allRewards,{id=item.id,weight=1}) end end
+for _,item in Catalog.items do if not item.default and not item.dailyExclusive and not item.prestigePack and not item.limited and item.category~="crates" then table.insert(allRewards,{id=item.id,weight=1}) end end
 allRewards=EditorModel.rarityRewards(allRewards,Catalog.byId,Season.rarityChances)
 add(Season.id,"crates",Season.name,"Chest","59e0aa",false,{rewards=allRewards,image=Season.icon,rarityChances=Season.rarityChances,
     description="Contains one cosmetic or stored boost token. Rarity chances split equally among items in that rarity. Duplicates pay Shards."})
@@ -165,11 +168,11 @@ add(Mystic.id,"crates",Mystic.name,"Chest","ffda68",false,{
     description="One Season 1 item. 75% Legendary, 25% Cosmic. Duplicates pay Shards."})
 local Christmas=require(script.Parent.Christmas)
 local festive={}
-for _,id in Christmas.items do table.insert(festive,{id=assert(Catalog.byId[id],"Unknown Christmas item "..id).id}) end
+for _,item in Catalog.items do if item.limited==Christmas.event then table.insert(festive,{id=item.id}) end end
 add(Christmas.id,"crates",Christmas.name,"Chest","e2444b",false,{
-    image=Christmas.icon,unreleased=Christmas.unreleased,rarityChances=Season.rarityChances,
-    rewards=#festive>0 and EditorModel.rarityRewards(festive,Catalog.byId,Season.rarityChances) or EditorModel.copy(season.rewards),
-    description=#festive>0 and "One holiday item. Duplicates pay Shards." or "One Season 1 item. Duplicates pay Shards."})
+    image=Christmas.icon,unreleased=Christmas.unreleased,rarityChances=Christmas.rarityChances,
+    rewards=EditorModel.rarityRewards(festive,Catalog.byId,Christmas.rarityChances),
+    description="One Christmas item. Duplicates pay Shards."})
 function Catalog.roll(crate,value)
     local total=0
     for _,reward in crate.rewards do total+=reward.weight end

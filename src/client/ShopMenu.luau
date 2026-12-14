@@ -24,6 +24,7 @@ local robux=utf8.char(0xE002) -- Roblox's built-in Robux glyph
 local crateHighlights={
     crates_50={tag="Popular",interval=8,delay=3.4},
     crates_100={tag="Best Value",interval=4,delay=1.2},
+    christmas_10={tag="Best Value",interval=4,delay=1.2},
 }
 local glintStart=UDim2.fromScale(-.58,0)
 local Menu={}; Menu.__index=Menu
@@ -105,8 +106,20 @@ function Menu.new(playerGui,clear,beforeOpen,links)
     Style.surface(info,10)
     self.blurb=wrapped(info,"Blurb",16,6,620,46,"",14,C.muted)
     self.state=W.text(info,"State",660,0,316,58,"",16,C.muted,Enum.Font.GothamBold)
+    local stateLimit=Instance.new("UITextSizeConstraint")
+    stateLimit.MaxTextSize=16
+    stateLimit.Parent=self.state
     self.state.TextXAlignment=Enum.TextXAlignment.Right
     self.contentsButton=Style.button(info,"ViewContents",806,9,170,40,"View contents",false)
+    self.exchangeButton=Style.button(info,"Exchange",580,9,116,40,"Exchange",false)
+    self.exchangeButton.TextSize=15
+    self.exchangeButton.Activated:Connect(function()
+        if self.pending or self.confirmation or self.reveal.active or self.restricted~=false
+            or Shop.sections[self.section].id~="christmas" then return end
+        self.exchange=not self.exchange
+        self.message=nil
+        self:refresh()
+    end)
     self.contentsButton.TextSize=15
     self.contentsButton.Activated:Connect(function()
         if not self.reveal.active and self.links.contents then self.links.contents(Shop.sections[self.section].crateId) end
@@ -190,22 +203,30 @@ end
 
 function Menu:offerState(product,profile)
     local pending=self.pending
-    if pending and pending.id==product.id then return pending.state=="delivering" and "Delivering…" or "Purchasing…",false end
+    if pending and pending.id==product.id then return pending.state=="exchange" and "Trading…" or pending.state=="delivering" and "Delivering…" or "Purchasing…",false end
     if product.quantity and self.restricted~=false then
         return self.restricted==nil and "Checking…" or "Unavailable",false
     end
-    local test=product.productId==0
-    if test and not (Run:IsStudio() and shared:FindFirstChild("ShopStudioPurchase")) then return "Coming soon",false end
+    local test=Run:IsStudio() and product.productId==0
+        and shared:FindFirstChild("ShopStudioPurchase")
+    if product.productId==0 and not test then return "Coming soon",false end
     if not profile or not profile.ready then return "Loading…",false end
+    if self.exchange then
+        local cost=Shop.ChristmasCosts[product.id]
+        if not cost or (profile.data.owned[Season.id] or 0)<cost then return "Need more",false end
+        return "Exchange",pending==nil and not self.reveal.active and not self.confirmation
+    end
     return test and "Test purchase" or "Buy",pending==nil and not self.reveal.active and not self.confirmation
 end
 
 function Menu:closeConfirmation()
     local root=self.confirmation
-    self.confirmation=nil;self.confirmProduct=nil
+    if self.promo then self.overlay.Visible=self.opened end
+    self.promo=nil;self.confirmation=nil;self.confirmProduct=nil
     if root then root:Destroy() end
 end
 function Menu:cancelConfirmation()
+    if self.promo then self:setOpen(false);return end
     local product=self.confirmProduct
     self:closeConfirmation();self:refresh()
     if gamepad() then
@@ -228,13 +249,16 @@ function Menu:buy(product)
     local function resize() scale.Scale=math.max(.01,math.min(1.15,(root.AbsoluteSize.X-24)/580,(root.AbsoluteSize.Y-24)/420)) end
     local connection=root:GetPropertyChangedSignal("AbsoluteSize"):Connect(resize)
     root.Destroying:Once(function() connection:Disconnect() end);resize()
-    local title=W.text(panel,"Title",24,18,532,34,"CONFIRM PURCHASE",25,C.white,Enum.Font.GothamBlack);title.TextXAlignment=Enum.TextXAlignment.Center
+    local cost=self.exchange and Shop.ChristmasCosts[product.id]
+    local title=W.text(panel,"Title",24,18,532,34,cost and "CONFIRM EXCHANGE" or "CONFIRM PURCHASE",25,C.white,Enum.Font.GothamBlack);title.TextXAlignment=Enum.TextXAlignment.Center
     icon(panel,sectionArt(Shop.sectionById[product.section]),246,65,88)
     local description=product.quantity and (Shop.commas(product.quantity).." "..Shop.sectionById[product.section].unit..(product.quantity==1 and "" or "s"))
         or (product.minutes.." minutes of "..Shop.sectionById[product.section].name)
     local summary=wrapped(panel,"Summary",24,163,532,56,description,26,C.white,Enum.Font.GothamBold);summary.TextXAlignment=Enum.TextXAlignment.Center
-    local price=W.text(panel,"Price",24,223,532,38,robux.." "..Shop.commas(product.price).." Robux",26,C.mint,Enum.Font.GothamBlack);price.TextXAlignment=Enum.TextXAlignment.Center
-    local note=product.productId==0 and "Studio test purchase — no Robux will be charged." or "Confirm to continue to Roblox’s purchase prompt."
+    local price=W.text(panel,"Price",24,223,532,38,cost and ("Spend %d Season 1 crates"):format(cost) or robux.." "..Shop.commas(product.price).." Robux",26,C.mint,Enum.Font.GothamBlack);price.TextXAlignment=Enum.TextXAlignment.Center
+    local test=Run:IsStudio() and product.productId==0
+    local note=test and "Studio test purchase — no Robux will be charged." or "Confirm to continue to Roblox’s purchase prompt."
+    if cost then note="This trade is final. No Robux will be charged." end
     if product.minutes then note..=" Boost time starts immediately and adds to any active time." end
     local detail=wrapped(panel,"Detail",28,272,524,64,note,16,C.muted);detail.TextXAlignment=Enum.TextXAlignment.Center
     local cancel=Style.button(panel,"Cancel",24,354,260,44,"Cancel",false)
@@ -242,12 +266,25 @@ function Menu:buy(product)
     cancel.Activated:Connect(function() if self.confirmation==root then self:cancelConfirmation() end end)
     confirm.Activated:Connect(function()
         if self.confirmation~=root then return end
-        confirm.Active=false;self:closeConfirmation();self:purchase(product)
+        confirm.Active=false;self:closeConfirmation()
+        if cost then self:trade(product) else self:purchase(product) end
     end)
     cancel.NextSelectionRight=confirm;confirm.NextSelectionLeft=cancel
     self:refresh()
     if gamepad() then Gui.SelectedObject=cancel end
 end
+function Menu:trade(product)
+    if self.pending or not self.exchange then return end
+    self.pending={id=product.id,state="exchange",started=os.clock()}
+    self.message=nil
+    self:refresh()
+    local ok,saved,result=pcall(function() return shared.ShopChristmasExchange:InvokeServer(product.id) end)
+    self.pending=nil
+    if ok and saved then self:delivered(result);return end
+    self.message=ok and result or "Could not confirm exchange. Check your inventory."
+    self:refresh()
+end
+
 function Menu:purchase(product)
     if not self.opened or not self.available then return end
     local _,profile=self:profile()
@@ -255,7 +292,17 @@ function Menu:purchase(product)
     if not active then return end
     self.pending={id=product.id,state="prompt",started=os.clock()}; self.message=nil
     self:refresh()
-    if product.productId~=0 then
+    local test=Run:IsStudio() and product.productId==0
+    if not test and product.section=="christmas" then
+        task.spawn(function()
+            local ok,accepted=pcall(function() return shared.ShopChristmasPrompt:InvokeServer(product.id) end)
+            if ok and accepted then return end
+            if not self.pending or self.pending.id~=product.id then return end
+            self.pending=nil;self.message="Christmas Crates are unavailable for purchase right now.";self:refresh()
+        end)
+        return
+    end
+    if not test then
         local ok=pcall(function() Market:PromptProductPurchase(player,product.productId) end)
         if not ok then self.pending=nil; self.message="Could not open the purchase prompt. Please try again."; self:refresh() end
         return
@@ -284,8 +331,8 @@ function Menu:showDelivery()
     self.delivery=nil
     self.overlay.CanvasPosition=Vector2.zero
     local section=table.find(Shop.sections,Shop.sectionById[Shop.byId[receipt.productId].section])
-    if section and section~=self.section then self.section=section; self:resize() end
-    self.reveal:show(receipt)
+    if section and section~=self.section then self.exchange=false; self.section=section; self:resize() end
+    self.reveal:show(receipt,receipt.exchange and {title="EXCHANGE COMPLETE"} or nil)
 end
 
 function Menu:tick()
@@ -357,21 +404,26 @@ function Menu:resize()
         tab.Label.TextXAlignment=narrow and Enum.TextXAlignment.Center or Enum.TextXAlignment.Left
     end
     local crates=Shop.sections[self.section].crateId~=nil
-    local infoHeight=compact and (crates and 132 or 96) or 58
+    local festive=Shop.sections[self.section].id=="christmas"
+    local infoHeight=compact and (festive and 176 or crates and 132 or 96) or 58
     rect(self.info,24,152,inner,infoHeight)
     if compact then
         rect(self.blurb,14,8,inner-28,crates and 76 or 52)
         rect(self.state,14,infoHeight-36,inner-(crates and 190 or 28),28)
+        rect(self.exchangeButton,14,88,inner-28,36)
         rect(self.contentsButton,inner-170,infoHeight-42,156,34)
         self.blurb.TextSize=13; self.state.TextSize=15
         self.state.TextXAlignment=Enum.TextXAlignment.Left
     else
+        rect(self.exchangeButton,580,9,116,40)
         rect(self.blurb,16,6,crates and 560 or 640,46)
-        rect(self.state,crates and 590 or 660,0,crates and 200 or 316,58)
+        rect(self.state,festive and 704 or crates and 590 or 660,0,festive and 86 or crates and 200 or 316,58)
         rect(self.contentsButton,806,9,170,40)
         self.blurb.TextSize=crates and 13 or 14; self.state.TextSize=16
         self.state.TextXAlignment=Enum.TextXAlignment.Right
     end
+    self.state.TextScaled=festive and not compact
+    self.state.TextWrapped=false
     local count=#Shop.sections[self.section].products
     local offersY=152+infoHeight+(compact and 12 or 14)
     local offersHeight=compact and count*110-10 or 372
@@ -392,6 +444,7 @@ end
 
 function Menu:setSection(index)
     if self.confirmation or self.reveal.active or index==self.section then return end
+    self.exchange=false
     self.section=index; self.message=nil
     if self.compact then self.overlay.CanvasPosition=Vector2.zero end
     self:resize()
@@ -496,7 +549,13 @@ function Menu:refresh()
     local crates=section.crateId~=nil
     for i,tab in self.tabs do tab.BackgroundColor3=i==self.section and C.purple or C.line end
     self.blurb.Text=crates and section.blurb.."\n"..oddsLine(section) or section.blurb
+    self.exchangeButton.Visible=section.id=="christmas" and self.restricted==false
+    self.exchangeButton.Text=self.exchange and "Buy instead" or "Exchange"
+    if self.exchange then
+        self.blurb.Text=("Trade 2 Season 1 crates for each Christmas crate.\nSeason 1 crates owned: %s"):format(Shop.commas(data and data.owned[Season.id] or 0))
+    end
     self.contentsButton.Visible=crates and self.links.contents~=nil
+    self.contentsButton.Text=section.id=="christmas" and "Items & odds" or "View contents"
     self.contentsButton.Active=not self.reveal.active and not self.confirmation; self.contentsButton.Selectable=self.contentsButton.Visible and self.contentsButton.Active
     local focusId=Gui.SelectedObject and Gui.SelectedObject:GetAttribute("ProductId")
     for _,card in self.cards do card:Destroy() end
@@ -509,7 +568,8 @@ function Menu:refresh()
     for i,product in products do
         local card,button
         local title=Shop.title(product)
-        local highlight=crateHighlights[product.id]
+        local cost=self.exchange and Shop.ChristmasCosts[product.id]
+        local highlight=not cost and crateHighlights[product.id]
         local text,active=self:offerState(product,profile)
         if self.compact then
             -- Phone-width rows: art, name and markdown on the left; sale price over the button on the right.
@@ -525,9 +585,12 @@ function Menu:refresh()
             name.TextScaled=true
             local limit=Instance.new("UITextSizeConstraint"); limit.MinTextSize=11; limit.MaxTextSize=narrow and 17 or 20; limit.Parent=name
             W.text(card,"Kind",left,product.listPrice and 36 or 50,textWidth,20,section.unit,narrow and 13 or 14,C.muted,Enum.Font.GothamBold)
-            savingsBadge(card,product,left,64,narrow)
+            if not cost then savingsBadge(card,product,left,64,narrow) end
             local priceY,priceHeight=highlight and 27 or 8,highlight and 24 or 30
-            if narrow then
+            if cost then
+                local label=W.text(card,"Cost",inner-side-12,8,side,28,cost.." Season 1 crates",15,C.mint,Enum.Font.GothamBold)
+                label.TextScaled=true
+            elseif narrow then
                 priceRow(card,product,left+60,64,textWidth-52,24,Enum.HorizontalAlignment.Left,false,"list")
                 priceRow(card,product,inner-side-12,priceY,side,priceHeight,Enum.HorizontalAlignment.Right,false,"sale")
             else
@@ -538,12 +601,17 @@ function Menu:refresh()
             card=W.box(self.offers,product.id,(i-1)*(cardWidth+gap),0,cardWidth,372,C.ink)
             local art=math.min(150,cardWidth-44)
             offerArt(card,product,(cardWidth-art)/2,30+(150-art)/2,art)
-            savingsBadge(card,product,12,12,highlight~=nil)
+            if not cost then savingsBadge(card,product,12,12,highlight~=nil) end
             local name=W.text(card,"Title",8,196,cardWidth-16,32,title,cardWidth<240 and 22 or 26,C.white,Enum.Font.GothamBlack)
             name.TextXAlignment=Enum.TextXAlignment.Center
             local kind=W.text(card,"Kind",8,228,cardWidth-16,20,section.unit,15,C.muted,Enum.Font.GothamBold)
             kind.TextXAlignment=Enum.TextXAlignment.Center
-            priceRow(card,product,8,258,cardWidth-16,36,Enum.HorizontalAlignment.Center,cardWidth>=240)
+            if cost then
+                local label=W.text(card,"Cost",8,258,cardWidth-16,36,cost.." Season 1 crates",22,C.mint,Enum.Font.GothamBold)
+                label.TextXAlignment=Enum.TextXAlignment.Center
+            else
+                priceRow(card,product,8,258,cardWidth-16,36,Enum.HorizontalAlignment.Center,cardWidth>=240)
+            end
             button=Style.button(card,"Buy",16,310,cardWidth-32,46,text,true)
         end
         Style.surface(card,10)
@@ -565,10 +633,79 @@ function Menu:refresh()
     if focusId then Gui.SelectedObject=focused and focused.Selectable and focused or (gamepad() and self.tabs[self.section] or nil) end
     local restricted=crates and self.restricted and (self.policyFailed and "Could not confirm crate availability for your region. Reopen the shop to retry."
         or "Crates are not available for purchase in your region.")
-    self.status.Text=self.message or restricted or profile and not profile.ready and profile.status
+    self.status.Text=self.message or restricted or self.exchange and "Select a bundle to review the trade." or profile and not profile.ready and profile.status
         or not profile and "Loading inventory…" or "Purchases are saved to your inventory as soon as Roblox confirms them."
     self.status.TextColor3=self.message and C.white or C.muted
     self:tick()
+end
+
+function Menu:showChristmas()
+    local Preview=require(script.Parent.InventoryPreview)
+    if self.opened or self.pending or not self.available or self.restricted~=false then return false end
+    local packs=shared.HolidayPacks
+    local featured={packs.SaintNicholas,packs.PolarLights,packs.Yeti,packs.Krampus,
+        packs.SnowGlobe,packs.Gingerbread,packs.JackFrost,packs.CandyCane}
+    self:openCrateOffers("christmas")
+    if not self.opened then return false end
+    self.overlay.Visible=false
+    local root=W.box(self.gui,"ChristmasSeries",0,0,0,0,W.rgb("071429"),40)
+    root.Size=UDim2.fromScale(1,1)
+    root.BackgroundTransparency=.28
+    root.Active=true
+    local panel=W.box(root,"Panel",0,0,820,574,C.white)
+    panel.AnchorPoint=Vector2.new(.5,.5)
+    panel.Position=UDim2.fromScale(.5,.5)
+    Style.round(panel,22)
+    W.stroke(panel,W.rgb("a1eaff"),2)
+    local gradient=Instance.new("UIGradient")
+    gradient.Color=ColorSequence.new(W.rgb("245597"),W.rgb("101733"))
+    gradient.Rotation=90
+    gradient.Parent=panel
+    local fit=Instance.new("UIScale")
+    fit.Parent=panel
+    local function resize()
+        fit.Scale=math.max(.01,math.min(1.3,(root.AbsoluteSize.X-24)/820,(root.AbsoluteSize.Y-24)/574))
+    end
+    root:GetPropertyChangedSignal("AbsoluteSize"):Connect(resize)
+    resize()
+    local function center(parent,name,y,width,height,value,size,color)
+        local label=W.text(parent,name,6,y,width-12,height,value,size,color,Enum.Font.GothamBlack)
+        label.TextXAlignment=Enum.TextXAlignment.Center
+        return label
+    end
+    center(panel,"Event",14,820,23,"❄   LIMITED TIME   ❄",17,W.rgb("b5f5ff"))
+    center(panel,"Title",38,820,54,"Christmas Series is here!",41,C.white)
+    for i,module in featured do
+        local item=Catalog.byId["skin_xmas_"..require(module).key]
+        local color=W.rgb(Catalog.rarityColors[item.rarity])
+        local card=W.box(panel,item.id,28+(i-1)%4*194,106+math.floor((i-1)/4)*182,182,168,C.ink:Lerp(color,.2))
+        Style.round(card,12)
+        W.stroke(card,color,2)
+        center(card,"Rarity",5,182,21,item.rarity:upper(),14,color)
+        local size=module==packs.Krampus and 66 or module==packs.SaintNicholas and 86 or 100
+        Preview.icon(card,item,(182-size)/2,80-size/2,size)
+        local name=center(card,"Item",131,182,26,item.name,17,C.white)
+        name.TextScaled=true
+        local limit=Instance.new("UITextSizeConstraint")
+        limit.MaxTextSize=17
+        limit.Parent=name
+    end
+    center(panel,"Hint",466,820,26,"Buy Christmas crates or trade in Season 1 crates.",18,W.rgb("c8eaff"))
+    local close=Style.button(panel,"Cancel",744,18,54,48,"X",false)
+    close.BackgroundColor3=W.rgb("b83248")
+    local shop=Style.button(panel,"VisitShop",242,504,336,52,"Shop Christmas Crates",true)
+    icon(panel,Shop.sectionById.christmas.icon,154,482,82)
+    self.confirmation=root
+    self.promo=true
+    close.Activated:Connect(function() self:setOpen(false) end)
+    shop.Activated:Connect(function()
+        self:closeConfirmation()
+        self.overlay.Visible=true
+        self:resize()
+        if gamepad() then Gui.SelectedObject=self.exchangeButton end
+    end)
+    if gamepad() then Gui.SelectedObject=shop end
+    return true
 end
 
 function Menu:openCrateOffers(sectionId)
@@ -618,6 +755,7 @@ function Menu:setOpen(open)
             task.spawn(function() pcall(function() Content:PreloadAsync({Art.xp,Art.crate,Art.xpFlip,Art.crateFlip,Season.icon,Shop.sectionById.mystic.icon}) end) end)
         end
     else
+        self.exchange=false
         self:closeConfirmation();self.reveal:hide()
         if self.playerListWasEnabled~=nil then core:SetCoreGuiEnabled(Enum.CoreGuiType.PlayerList,self.playerListWasEnabled) end
         CAS:UnbindAction("NOVA_ShopMovement"); Run:UnbindFromRenderStep("NOVA_ShopMovement")

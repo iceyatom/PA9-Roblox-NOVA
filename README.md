@@ -45,7 +45,7 @@ The server chooses the map and one shared modifier. A second reel below the map 
 | Triple Shot | One input sends a center shot and two side shots at ±12°. Each deals one damage. |
 | Double Bullet & Player Speed | Double projectile speed and horizontal movement speed. |
 
-Party Games awards the usual XP and crate rolls for the opponent type. Party rounds leave career match stats, win streaks and quests unchanged. The four career boards retain their stores. The retired scoring challenge has no active data store, remotes or leaderboard in this build. Its historical scores are untouched.
+Party Games awards the usual XP and crate rolls for the opponent type. Completed rounds against human opponents, including rematches, count toward Party Games quests. Party rounds leave standard duel quests, career match stats and win streaks unchanged. The four career boards retain their stores. The retired scoring challenge has no active data store, remotes or leaderboard in this build. Its historical scores are untouched.
 
 The menu image is in `assets/play-menu/v2/party-games.png` and uses Roblox image `112962640577501`. Run `game:GetService("StudioTestService"):ExecuteMultiplayerTestAsync(1,"NOVA/party")` in Edit to check both entry paths, paired rolls, match rewards and rematch selection.
 
@@ -93,7 +93,7 @@ Open **Quests** in the 3D lobby (below Career stats). The launcher shows a mint 
 
 Both career groups use five tiers paying 500, 1,000, 2,500, 5,000 and 10,000 XP. Tiers 2, 4 and 5 also grant bundles of Season 1 Crates, Double XP tokens or Double Crates tokens, as shown on each quest. Tokens are stored until activated in Class setup. A tier claim saves its inventory bundle and claimed status together.
 
-Every player gets the same daily and weekly quests, derived from the day or week number, with no two quests of the same type in one set. A finished quest that is not claimed before its reset pays out automatically, and the menu says so the next time it opens. Double XP tokens do not double quest XP. Party and bot duels do not count.
+Every player gets the same daily and weekly quests, derived from the day or week number, with no two quests of the same type in one set. A finished quest that is not claimed before its reset pays out automatically, and the menu says so the next time it opens. Double XP tokens do not double quest XP. Human Party rounds count only for Party quests, and bot duels give no quest progress.
 
 The chest card below the daily and weekly quests tracks how many challenges are complete. Finish the full set to claim 3 daily or 10 weekly Season 1 Crates with the shop's chest reveal. An earned chest bonus left unclaimed goes to inventory when its rotation resets.
 
@@ -109,6 +109,16 @@ Open **Collections** in the 3D lobby (below Quests) to browse every skin, bullet
 
 A set that mixes rarities appears once, under the rarity most of its pieces share; the colored bar under each piece shows its own rarity. `src/shared/CollectionRows.luau` builds the rows from the catalog, so new items and sets appear automatically.
 
+The **Limited Time** tab lists events. Opening one shows its sets in the same rows, rarest first, with **All events** to go back. Limited items appear only there, so they do not count toward the regular tabs or the All items total, and the inventory lists them only once owned. To add an event, put an entry in `src/shared/LimitedEvents.luau` and set `limited` to its ID on the items.
+
+## Christmas packs
+
+Twenty-five sets of a skin, bullet skin, tracer and background: 5 Common, 5 Uncommon, 4 Rare, 4 Epic, 4 Legendary and 3 Cosmic. Each set is one self-contained module in `src/shared/holiday/` with its own names, artwork IDs and drawing code, and shares no shapes, palette or motion with the others. `ChristmasPacks.luau` lists them in order. `HolidayVisuals.luau` only handles what every set needs: sprite loops, visibility, Reduced Effects, cleanup, and keeping trails upright when a shot travels left.
+
+Motion and light grow with rarity. Commons are still. Uncommons loop eight frames with no glow. Rares and above loop sixteen; Rares add a soft light, Epics a glow and moving cards, Legendaries effects outside the square, and Cosmics orbiting sleighs, searchlights or black fire timed to the skin's own loop.
+
+The render scripts are in `assets/christmas/skins/<pack>/`. `_tools/go.sh <pack> <Module>` renders a pack, builds its sheets and previews the real Luau motion code without opening Studio.
+
 ## AI opponents
 
 Players can duel a server-run bot in two ways. While waiting alone in the 1v1 queue, the waiting screen offers four difficulty buttons under **Play a bot while you wait**. The player stays in the queue: when a real opponent arrives, the bot duel ends at once with no result or reward, and the real duel starts with a new map roll. The blue **Bot Practice** beacon to the left of the queue pad opens a private room that never matches with other players.
@@ -117,7 +127,7 @@ The four difficulties are **Beginner**, **Intermediate**, **Experienced** and **
 
 After a bot duel, **Rematch** starts the next duel immediately and the difficulty buttons change the bot for the next duel. Bot duels have no 11-match limit. The session score still counts wins against the bot.
 
-Bot duels pay a share of PvP XP by difficulty. Completion and win payouts are 40 and 120 XP on Beginner, 60 and 180 on Intermediate, 80 and 240 on Experienced, and 100 and 300 on Veteran. An active Double XP token doubles these payouts. A win over a bot rolls for a crate at half the player's saved crate chance. Bot duels never raise or reset that saved chance, so they cannot be used to build it up for online play, and a loss to a bot has no crate effect. Bot duels do not count toward career stats, win streaks, leaderboards or quests.
+Bot duels pay a share of PvP XP by difficulty. Completion and win payouts are 40 and 120 XP on Beginner, 60 and 180 on Intermediate, 80 and 240 on Experienced, and 100 and 300 on Veteran. An active Double XP token doubles these payouts. A win over a bot rolls for a crate at half the player's saved crate chance. If the roll misses, the saved chance grows by 8% on Beginner, 12% on Intermediate, 16% on Experienced or 20% on Veteran, capped at 100%. Bot losses and successful bot rolls leave the saved chance unchanged. Bot duels do not count toward career stats, win streaks, leaderboards or quests.
 
 Bot crate receipts carry `bot=true` and a chance below the online minimum of 25%. A server running an older version rejects a profile that holds one, so publish this update to all servers together; the receipts expire after 24 hours.
 
@@ -127,7 +137,7 @@ The local suite simulates bot-versus-bot duels to check that each difficulty bea
 
 The Season 1 crate display sits to the right of the spawn deck. **Browse crates** opens the Shop directly to the crate bundles. The normal shop confirmation handles purchases. The Blender source and GLB export are under `assets/season1/`. The generated place includes the imported Roblox mesh references.
 
-The Christmas Crate (`crate_christmas`) stands in line after Season 1 as a display only: it has no Shop page, drop source or items of its own. Opening one works, including the view other players see. To release it, list its item IDs in `items` in `src/shared/Christmas.luau` (until then it borrows the Season 1 rewards), add a Shop section and products, set `section` and `prompt` on its stand in `SeasonCrateStand`, and remove `unreleased`, which hides the crate from players who do not own one. To try it in Studio Play, run `game.ServerScriptService.NOVA.GrantInventory:Invoke(game.Players:GetPlayers()[1],"crate_christmas",5)` in the server Command Bar. Artwork sources are in `assets/christmas/`.
+The Christmas Crate (`crate_christmas`) has its own Shop tab and lobby stand prompt. It awards one Christmas cosmetic per opening, with per-item odds available through **Items & odds**. The 1-, 5-, and 10-crate bundles are priced at 29, 116, and 232 Robux. The Shop opens Roblox checkout for these products. Artwork sources are in `assets/christmas/`.
 
 ## Daily check-in
 

@@ -82,6 +82,11 @@ end
 local function canOpenMenu(menu)
     return openMenu()==nil and (menu==playMenu or not tutorial or tutorial:allowsMenu(menu))
 end
+daily.afterDaily=function()
+    if shop.restricted==false and canOpenMenu(shop) and not shop.pending and not shop.delivery then
+        return shop:showChristmas()
+    end
+end
 daily.canAutoOpen=function() return canOpenMenu(daily) end
 local W=require(script.Parent.Widgets)
 local Style=require(script.Parent.InventoryStyle)

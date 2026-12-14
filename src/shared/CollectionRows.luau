@@ -12,12 +12,11 @@ local function setRarity(catalog,counts)
     return best
 end
 
--- Returns {{rarity=,total=,rows={{name=,set=,total=,items={[category]=item}}}}} in rarity order.
 -- Crates and boost tokens are consumables, so they are not part of the collection.
-function Rows.build(catalog)
+local function collect(catalog,event)
     local groups,byCollection={},{}
     for _,item in catalog.items do
-        if not table.find(Rows.categories,item.category) then continue end
+        if item.limited~=event or not table.find(Rows.categories,item.category) then continue end
         local group=item.collectionId and byCollection[item.collectionId]
         if not group then
             group={name=item.collectionName or item.name,set=item.collectionId~=nil,counts={},rows={}}
@@ -36,12 +35,23 @@ function Rows.build(catalog)
         end
         row.items[item.category]=item;row.total+=1
     end
+    for _,group in groups do
+        group.rarity=setRarity(catalog,group.counts)
+        for _,row in group.rows do row.rarity=group.rarity end
+    end
+    return groups
+end
+
+-- Returns {{rarity=,total=,rows={{name=,set=,rarity=,total=,items={[category]=item}}}}} in rarity order.
+-- Limited-time items are listed by Rows.events instead.
+function Rows.build(catalog)
+    local groups=collect(catalog,nil)
     local tabs,byRarity={},{}
     for _,rarity in catalog.rarities do byRarity[rarity]={rarity=rarity,total=0,rows={}} end
     for _,sets in {true,false} do
         for _,group in groups do
             if group.set==sets then
-                local tab=byRarity[setRarity(catalog,group.counts)]
+                local tab=byRarity[group.rarity]
                 for _,row in group.rows do table.insert(tab.rows,row);tab.total+=row.total end
             end
         end
@@ -50,5 +60,23 @@ function Rows.build(catalog)
         if #byRarity[rarity].rows>0 then table.insert(tabs,byRarity[rarity]) end
     end
     return tabs
+end
+
+-- Returns {{id=,name=,total=,sets=,rows=}} for each event that has items, rarest sets first.
+function Rows.events(catalog,definitions)
+    local events={}
+    for _,definition in definitions do
+        local event=table.clone(definition);event.total=0;event.sets=0;event.rows={}
+        local groups=collect(catalog,event.id)
+        for index=#catalog.rarities,1,-1 do
+            for _,group in groups do
+                if group.rarity~=catalog.rarities[index] then continue end
+                if group.set then event.sets+=1 end
+                for _,row in group.rows do table.insert(event.rows,row);event.total+=row.total end
+            end
+        end
+        if event.total>0 then table.insert(events,event) end
+    end
+    return events
 end
 return Rows

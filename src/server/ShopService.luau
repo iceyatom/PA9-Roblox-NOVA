@@ -3,6 +3,7 @@
 local Players=game:GetService("Players")
 local Run=game:GetService("RunService")
 local Market=game:GetService("MarketplaceService")
+local Policy=game:GetService("PolicyService")
 local Http=game:GetService("HttpService")
 local shared=game.ReplicatedStorage.NOVA
 local Shop=require(shared.ShopCatalog)
@@ -11,7 +12,31 @@ local Service={}
 Service.__index=Service
 
 function Service.new(inventory)
-    local self=setmetatable({inventory=inventory},Service)
+    local self=setmetatable({inventory=inventory,christmasEligibility=setmetatable({},{__mode="k"})},Service)
+    inventory.canOpenChristmasCrate=function(player) return self:canUseChristmasCrates(player) end
+    local exchange=Instance.new("RemoteFunction")
+    exchange.Name="ShopChristmasExchange"
+    local cooldown=setmetatable({},{__mode="k"})
+    exchange.OnServerInvoke=function(player,id)
+        if type(id)~="string" or not Shop.ChristmasCosts[id] then return false,"Invalid exchange." end
+        if (cooldown[player] or 0)>os.clock() then return false,"Please wait before exchanging again." end
+        cooldown[player]=os.clock()+1
+        if not self:canUseChristmasCrates(player) then return false,"Christmas crates unavailable." end
+        return inventory:mutate(player,function(data) return Model.exchangeChristmas(data,id) end)
+    end
+    exchange.Parent=shared
+    local request=Instance.new("RemoteFunction")
+    request.Name="ShopChristmasPrompt"
+    request.OnServerInvoke=function(player,id)
+        local product=type(id)=="string" and Shop.byId[id]
+        if not product or product.section~="christmas" or product.productId==0
+            or not self:canUseChristmasCrates(player) then return false end
+        if player.Parent~=Players or not inventory:ready(player)
+            or inventory.canUse and not inventory.canUse(player) then return false end
+        local ok=pcall(Market.PromptProductPurchase,Market,player,product.productId)
+        return ok
+    end
+    request.Parent=shared
     self.delivered=Instance.new("RemoteEvent")
     self.delivered.Name="ShopDelivered"; self.delivered.Parent=shared
     Market.ProcessReceipt=function(info) return self:process(info) end
@@ -22,11 +47,23 @@ function Service.new(inventory)
         test.Name="ShopStudioPurchase"; test.Parent=shared
         test.OnServerInvoke=function(player,id,...)
             if select("#",...)~=0 or type(id)~="string" or not Shop.byId[id] then return {ok=false,message="Invalid request."} end
-            local ok,message=self:deliver(player,Shop.byId[id],"studio:"..Http:GenerateGUID(false))
+            local product=Shop.byId[id]
+            if product.section=="christmas" and not self:canUseChristmasCrates(player) then return {ok=false,message="Christmas Crates are unavailable."} end
+            local ok,message=self:deliver(player,product,"studio:"..Http:GenerateGUID(false))
             return {ok=ok,message=not ok and message or nil}
         end
     end
     return self
+end
+
+function Service:canUseChristmasCrates(player)
+    local cached=self.christmasEligibility[player]
+    if cached~=nil then return cached end
+    local ok,details=pcall(Policy.GetPolicyInfoForPlayerAsync,Policy,player)
+    if not ok or type(details)~="table" or type(details.ArePaidRandomItemsRestricted)~="boolean" then return false end
+    local allowed=not details.ArePaidRandomItemsRestricted
+    self.christmasEligibility[player]=allowed
+    return allowed
 end
 
 -- Returns true only once the grant (or its earlier copy) is durably saved.

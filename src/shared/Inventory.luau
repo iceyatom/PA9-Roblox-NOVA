@@ -306,6 +306,21 @@ function Inventory.claimQuestSet(data,key,now)
     if not Quests.setBonusReady(data.quests,kind) then return false,"Complete all three challenges first." end
     return awardQuestSet(data,kind)
 end
+function Inventory.exchangeChristmas(data,id)
+    local cost=type(id)=="string" and Shop.ChristmasCosts[id]
+    if not cost then return false,"Invalid exchange." end
+    local remaining=(data.owned[Shop.CrateId] or 0)-cost
+    if remaining<0 then return false,"Not enough Season 1 crates." end
+    local target=Shop.sectionById.christmas.crateId
+    local quantity=Shop.byId[id].quantity
+    local total=(data.owned[target] or 0)+quantity
+    if total>1000000 then return false,"Chest inventory full." end
+    data.owned[Shop.CrateId]=remaining>0 and remaining or nil
+    if remaining==0 then data.favorites[Shop.CrateId]=nil end
+    data.owned[target]=total
+    return true,{productId=id,quantity=quantity,owned=total,exchange=true}
+end
+
 -- Robux purchase delivery. purchaseId is Roblox's receipt ID; a replayed receipt grants nothing twice.
 function Inventory.purchase(data,productId,purchaseId,now)
     local product=Shop.byId[productId]
@@ -331,8 +346,8 @@ function Inventory.purchase(data,productId,purchaseId,now)
     if #data.purchaseOrder>Shop.LedgerLimit then data.purchases[table.remove(data.purchaseOrder,1)]=nil end
     return true,receipt
 end
--- bot: a win over an AI opponent. Losses to bots are never sent here.
-function Inventory.matchReward(data,key,expires,outcome,roll,now,bot)
+-- Only bot wins supply a difficulty. Bot losses skip the reward entirely.
+function Inventory.matchReward(data,key,expires,outcome,roll,now,botLevel)
     if type(key)~="string" or #key<1 or #key>160 or not integer(expires,2^52) then return false,"Invalid match reward." end
     if expires<=os.time() then return false,"Reward expired." end
     if outcome~="win" and outcome~="loss" then return false,"Invalid match outcome." end
@@ -343,8 +358,14 @@ function Inventory.matchReward(data,key,expires,outcome,roll,now,bot)
         return true,receipt and table.clone(receipt),true
     end
     if outcome=="win" and (type(roll)~="number" or roll~=roll or roll<0 or roll>1) then return false,"Invalid crate roll." end
-    if bot and outcome~="win" then return false,"Invalid match outcome." end
-    local receipt=bot and Drop.resolveBot(data.crateChance,roll) or Drop.resolve(data.crateChance,outcome,roll)
+    local receipt
+    if botLevel then
+        if outcome~="win" then return false,"Invalid match outcome." end
+        receipt=Drop.resolveBot(data.crateChance,roll,botLevel)
+        if not receipt then return false,"Invalid bot difficulty." end
+    else
+        receipt=Drop.resolve(data.crateChance,outcome,roll)
+    end
     -- An active Double Crates token doubles a crate won from this match.
     local crates=receipt.awarded and (Inventory.boostActive(data,"crate",now) and 2 or 1) or 0
     if crates>0 and (data.owned.crate_season1 or 0)+crates>1000000 then return false,"Chest inventory full." end

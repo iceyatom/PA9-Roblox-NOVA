@@ -4,7 +4,13 @@ return function(t)
     local R=require(shared.CollectionRows)
     t.test("collection rows list every cosmetic exactly once",function()
         local seen,count={},0
-        for _,tab in R.build(C) do
+        local tabs=R.build(C)
+        for _,tab in tabs do for _,row in tab.rows do for _,item in row.items do assert(not item.limited,item.id) end end end
+        for _,event in R.events(C,require(shared.LimitedEvents)) do
+            for _,row in event.rows do for _,item in row.items do assert(item.limited==event.id,item.id) end end
+            table.insert(tabs,event)
+        end
+        for _,tab in tabs do
             local total=0
             assert(#tab.rows>0)
             for _,row in tab.rows do

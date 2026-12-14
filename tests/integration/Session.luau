@@ -465,7 +465,11 @@ return function()
             local s=phase(p,"Results")
             assert(s.result==1 and s.xp>0)
             assert(s.impact and s.replay and s.title==(p==p1 and "VICTORY" or "DEFEAT"))
-            assert(request(p,"batchProfile").stats.matchesPlayed==0)
+            untilTrue(function()
+                local profile=request(p,"batchProfile")
+                assert(profile.stats.matchesPlayed==0)
+                return #(profile.quests.partyReceipts or {})==1
+            end,6,"first Party quest receipt")
         end
         for _,p in {p1,p2} do
             untilTrue(function()
@@ -482,6 +486,16 @@ return function()
         for _,p in {p1,p2} do
             untilTrue(function() return request(p,"faceoff")==c.round end,9,"rematch face-off")
         end
+        phase(p1,"Playing")
+        request(p1,"sessionWin")
+        for _,p in {p1,p2} do
+            untilTrue(function()
+                local profile=request(p,"batchProfile")
+                assert(profile.stats.matchesPlayed==0)
+                return #(profile.quests.partyReceipts or {})==2
+            end,9,"rematch Party quest receipt")
+        end
+        note("Both human Party rounds recorded once for quests and left career totals unchanged")
     end
     local driver=({["NOVA/party"]=party,["NOVA/batch1"]=batch,["NOVA/batch-stress"]=stress,["NOVA/stats"]=stats,["NOVA/session"]=session,
         ["NOVA/side-duels"]=sideDuels,["NOVA/side-duel-invite"]=sideDuels})[test:GetTestArgs()] or exercise

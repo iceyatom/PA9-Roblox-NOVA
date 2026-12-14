@@ -3,10 +3,33 @@ return function(t)
     local I=require(shared.Inventory)
     local Shop=require(shared.ShopCatalog)
     local Rewards=require(shared.XPRewards)
+    t.test("Christmas exchanges charge only the listed Season 1 cost",function()
+        local target=Shop.sectionById.christmas.crateId
+        for _,n in {1,5,10} do
+            local data=I.new()
+            data.owned[Shop.CrateId]=2*n
+            data.favorites[Shop.CrateId]=true
+            data.owned[target]=3
+            local ok,receipt=I.exchangeChristmas(data,"christmas_"..n)
+            assert(ok and receipt.exchange and receipt.owned==3+n and data.owned[target]==3+n)
+            assert(not data.owned[Shop.CrateId] and not data.favorites[Shop.CrateId])
+            assert(not I.exchangeChristmas(data,"christmas_"..n))
+            assert(data.owned[target]==3+n)
+        end
+        local data=I.new()
+        data.owned[Shop.CrateId]=19
+        for _,id in {"christmas_10","crates_1","christmas_2",5} do
+            assert(not I.exchangeChristmas(data,id))
+        end
+        data.owned[target]=1000000
+        assert(not I.exchangeChristmas(data,"christmas_1"))
+        assert(data.owned[Shop.CrateId]==19 and data.owned[target]==1000000)
+    end)
     local now=1800000000
     local function price(id) local p=Shop.byId[id];return p.price,p.listPrice end
     t.test("shop offers use the configured prices and markdowns",function()
-        local expected={mystic_1={119},mystic_5={476,595},mystic_10={952,1190},xp_15={99},xp_30={159,198},xp_60={316,396},
+        local expected={christmas_1={29},christmas_5={116,145},christmas_10={232,290},
+            mystic_1={119},mystic_5={476,595},mystic_10={952,1190},xp_15={99},xp_30={159,198},xp_60={316,396},
             crate2x_15={149},crate2x_30={238,298},crate2x_60={476,596},
             crates_1={19},crates_5={76,95},crates_10={152,190},crates_50={760,950},crates_100={1241,1900}}
         local count=0
@@ -20,12 +43,15 @@ return function(t)
             and Shop.savings(Shop.byId.crates_50)==20 and Shop.savings(Shop.byId.crates_100)==35)
         for _,product in Shop.products do
             assert((product.minutes~=nil)~=(product.quantity~=nil) and Shop.sectionById[product.section])
-            if product.quantity and product.listPrice then assert(product.listPrice==(product.section=="mystic" and 119 or 19)*product.quantity) end
+            if product.quantity and product.listPrice then
+                assert(product.listPrice==price(product.section.."_1")*product.quantity)
+            end
         end
         assert(Shop.commas(1960)=="1,960" and Shop.commas(99)=="99" and Shop.clock(905)=="15:05" and Shop.clock(3725)=="1:02:05")
     end)
     t.test("live developer product IDs map to the correct delivery and are idempotent",function()
-        local expected={mystic_1=3743853901,mystic_5=3743853960,mystic_10=3743854005,xp_15=3730608242,xp_30=3730608283,xp_60=3730608303,crate2x_15=3730608412,crate2x_30=3730608516,crate2x_60=3730608550,crates_1=3730605879,crates_5=3730607863,crates_10=3730607934,crates_50=3730607984,crates_100=3730608105}
+        local expected={christmas_1=3745671904,christmas_5=3745671932,christmas_10=3745671958,
+            mystic_1=3743853901,mystic_5=3743853960,mystic_10=3743854005,xp_15=3730608242,xp_30=3730608283,xp_60=3730608303,crate2x_15=3730608412,crate2x_30=3730608516,crate2x_60=3730608550,crates_1=3730605879,crates_5=3730607863,crates_10=3730607934,crates_50=3730607984,crates_100=3730608105}
         for id,productId in expected do
             local product=Shop.byProductId[productId]
             assert(product and product.id==id and Shop.byId[id]==product)
@@ -72,21 +98,21 @@ return function(t)
         end
         assert(data.owned[id]==1 and data.stats.cratesOpened==9 and I.validate(data))
     end)
-    t.test("Christmas crates open, stay out of the Shop and have a drawable reel",function()
+    t.test("Christmas shop crates grant the right crate, open and have a drawable reel",function()
         local catalog=require(shared.InventoryCatalog)
         local id="crate_christmas"
         local crate=catalog.byId[id]
         assert(crate.category=="crates" and crate.image:find("^rbxassetid://%d+$") and #crate.rewards>0)
         assert(math.abs(catalog.crateOdds(crate).totalWeight-100)<1e-6)
-        for _,section in Shop.sections do assert(section.crateId~=id) end
+        assert(Shop.sectionById.christmas.crateId==id and not crate.unreleased)
         local data=I.new()
         assert(not I.open(data,id,"open:1",0))
-        assert(I.grant(data,id,9))
+        assert(I.purchase(data,"christmas_10","christmas:ten",now))
         data=assert(I.validate(data))
         local ok,one=I.open(data,id,"open:1",.5)
         assert(ok and one.crateId==id and one.itemId==catalog.roll(crate,.5))
         local success,batch=I.openMany(data,id,"open:2",3,{0,.5,.99})
-        assert(success and #batch==3 and data.owned[id]==5 and not data.owned.crate_season1)
+        assert(success and #batch==3 and data.owned[id]==6 and not data.owned.crate_season1)
         assert(I.validate(data))
     end)
     t.test("token purchases start now, stack remaining time and replay without regranting",function()

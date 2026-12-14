@@ -12,7 +12,7 @@ local stands={
     {name="MysticCrateStand",crate=Mystic,offset=8,trim=Color3.fromHex("ffce54"),light=Color3.fromHex("ffce54"),
         section="mystic",prompt="BrowseMysticCrates",artwork=function() return require(script.Parent.MysticArtwork) end},
     {name="ChristmasCrateStand",crate=Christmas,offset=-24,trim=Color3.fromHex("ff5a5f"),light=Color3.fromHex("ffe2b0"),
-        artwork=function() return ServerStorage:FindFirstChild("NOVAChristmasCrateArtwork") end},
+        section="christmas",prompt="BrowseChristmasCrates",artwork=function() return ServerStorage:FindFirstChild("NOVAChristmasCrateArtwork") end},
 }
 
 local function part(parent,name,size,cf,color,material,solid)
@@ -30,10 +30,33 @@ local function part(parent,name,size,cf,color,material,solid)
     return object
 end
 
+local function addShopPrompt(anchor,stand)
+    if not anchor or not stand.section or anchor:FindFirstChild(stand.prompt) then return end
+    local prompt=Instance.new("ProximityPrompt")
+    prompt.Name=stand.prompt
+    prompt:SetAttribute("CrateSection",stand.section)
+    prompt:SetAttribute("NOVASeasonCrateShop",true)
+    prompt.ObjectText=stand.crate.name
+    prompt.ActionText="Browse crates"
+    prompt.KeyboardKeyCode=Enum.KeyCode.E
+    prompt.GamepadKeyCode=Enum.KeyCode.ButtonR3
+    prompt.ClickablePrompt=true
+    prompt.MaxActivationDistance=11
+    prompt.RequiresLineOfSight=false
+    prompt.Parent=anchor
+end
+
 local function ensure(lobby,stand)
     local name,crate,trim=stand.name,stand.crate,stand.trim
     local existing=lobby:FindFirstChild(name)
-    if existing then return existing end
+    if existing then
+        local anchor=existing:FindFirstChild("Shop interaction")
+        addShopPrompt(anchor,stand)
+        local sign=anchor and anchor:FindFirstChild("CrateShopSign",true)
+        local title=sign and sign:FindFirstChild("Title")
+        if title and title:IsA("TextLabel") and stand.section then title.Text=string.upper(crate.name).." SHOP" end
+        return existing
+    end
     local source=stand.artwork()
     local spawn=lobby:FindFirstChild("LobbySpawn")
     local floor=lobby:FindFirstChild("Floor")
@@ -67,20 +90,7 @@ local function ensure(lobby,stand)
     local anchor=part(display,"Shop interaction",Vector3.one,view*CFrame.new(0,3.6,-size.Z/2-.25),graphite,Enum.Material.SmoothPlastic)
     anchor.Transparency=1
     anchor.CastShadow=false
-    if stand.section then
-        local prompt=Instance.new("ProximityPrompt")
-        prompt.Name=stand.prompt
-        prompt:SetAttribute("CrateSection",stand.section)
-        prompt:SetAttribute("NOVASeasonCrateShop",true)
-        prompt.ObjectText=crate.name
-        prompt.ActionText="Browse crates"
-        prompt.KeyboardKeyCode=Enum.KeyCode.E
-        prompt.GamepadKeyCode=Enum.KeyCode.ButtonR3
-        prompt.ClickablePrompt=true
-        prompt.MaxActivationDistance=11
-        prompt.RequiresLineOfSight=false
-        prompt.Parent=anchor
-    end
+    addShopPrompt(anchor,stand)
 
     local signAnchor=Instance.new("Attachment")
     signAnchor.Position=Vector3.new(0,size.Y+.15,0)

@@ -137,7 +137,7 @@ return function(t)
             within[item.rarity]=reward.weight
             seen[item.id]=true;total+=reward.weight
         end
-        for _,item in C.items do if not item.default and not item.dailyExclusive and not item.prestigePack and item.category~="crates" then assert(seen[item.id],item.id) end end
+        for _,item in C.items do if not item.default and not item.dailyExclusive and not item.prestigePack and not item.limited and item.category~="crates" then assert(seen[item.id],item.id) end end
         assert(math.abs(total-100)<.000001)
     end)
 end

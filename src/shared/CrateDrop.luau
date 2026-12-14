@@ -6,14 +6,18 @@ function Drop.validChance(n) return finite(n) and n>=Drop.BaseChance and n<=100 
 function Drop.validBotChance(n)
     return finite(n) and n>=Drop.BaseChance*Bots.CrateChanceScale and n<=100*Bots.CrateChanceScale
 end
--- A win over a bot rolls at a reduced share of the saved chance and never changes
--- it, so bot duels cannot build up or spend the chance used for online duels.
-function Drop.resolveBot(chance,roll)
+-- Scale the gain above 1 so even Beginner wins can build the saved chance.
+function Drop.resolveBot(chance,roll,botLevel)
+    local difficulty=Bots.levels[botLevel]
+    if not difficulty then return nil end
     assert(Drop.validChance(chance),"Invalid crate chance")
     assert(finite(roll) and roll>=0 and roll<=1,"Invalid crate roll")
     roll=math.min(roll,.999999999)
     local reduced=chance*Bots.CrateChanceScale
-    return {outcome="win",chance=reduced,landing=roll,awarded=roll<reduced/100,nextChance=chance,bot=true}
+    local awarded=roll<reduced/100
+    local multiplier=1+0.2*difficulty.xpPercent/100
+    return {outcome="win",chance=reduced,landing=roll,awarded=awarded,bot=true,
+        nextChance=awarded and chance or math.min(100,chance*multiplier)}
 end
 function Drop.outcome(winner,reason,seat)
     if reason~="Elimination" or (winner~=1 and winner~=2) or (seat~=1 and seat~=2) then return nil end

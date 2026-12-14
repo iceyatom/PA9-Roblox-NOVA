@@ -128,10 +128,10 @@ function Chance:finish(receipt,generation,sideDuel)
         self:tween(self.icon,reduced() and 0 or .45,{Size=UDim2.fromOffset(184,184),Position=UDim2.fromOffset(188,173)},Enum.EasingStyle.Back)
         self:tween(self.halo,reduced() and 0 or .35,{BackgroundTransparency=.86})
     elseif receipt.bot then
-        -- Bot duels roll at a reduced chance and leave the saved chance alone.
         self.kicker.Text="NO CRATE THIS TIME";self.kicker.TextColor3=C.red
-        self.caption.Text="HALF CHANCE IN BOT DUELS"
-        self.detail.Text="Bot duels do not raise or reset your crate chance."
+        self.caption.Text="SAVED CRATE CHANCE"
+        self.detail.Text="Bot roll: "..percent(receipt.chance).."  •  Next PvP win: "..percent(receipt.nextChance)
+        self:tween(self.fill,reduced() and 0 or .8,{Value=receipt.nextChance})
         self.arrow.TextTransparency=.65
     else
         self.kicker.Text=receipt.outcome=="loss" and "CHANCE INCREASED" or "NO CRATE THIS TIME"
@@ -139,7 +139,7 @@ function Chance:finish(receipt,generation,sideDuel)
         self.caption.Text="CHANCE ON YOUR NEXT WIN"
         local multiplier=receipt.outcome=="loss" and Policy.LossMultiplier or Policy.WinMultiplier
         self.detail.Text=percent(receipt.chance).." × "..multiplier.." → "..percent(receipt.nextChance)
-        if receipt.chance==100 then self.detail.Text="Your next win is guaranteed a crate." end
+        if receipt.chance==100 then self.detail.Text="Your next PvP win is guaranteed a crate." end
         self.arrow.TextTransparency=.65
         self:tween(self.fill,reduced() and 0 or .8,{Value=receipt.nextChance})
     end

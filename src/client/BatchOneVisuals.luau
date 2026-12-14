@@ -6,7 +6,7 @@ local Visuals={}
 function Visuals.reduced()
     return game.Players.LocalPlayer:GetAttribute("ReducedEffects")==true
 end
-local visualPacks={prism_veil=true,dragonforge=true,riftglass=true,cipher=true,supernova=true,starfade=true,armory=true,event_horizon=true,prestige=true}
+local visualPacks={prism_veil=true,dragonforge=true,riftglass=true,cipher=true,supernova=true,starfade=true,armory=true,event_horizon=true,prestige=true,holiday=true}
 function Visuals.hasOverlay(item)
     return item.setId~=nil or visualPacks[item.visual]==true
 end

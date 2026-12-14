@@ -1,6 +1,7 @@
 -- One plain sentence or two on how a player gets an item, read from the live catalog and crate odds.
 local Season=require(script.Parent.SeasonOne)
 local Mystic=require(script.Parent.Mystic)
+local Christmas=require(script.Parent.Christmas)
 local PrestigePacks=require(script.Parent.PrestigePacks)
 local Progression=require(script.Parent.ProgressionInfo)
 local Unlock={}
@@ -29,7 +30,18 @@ function Unlock.hint(catalog,item)
     if item.tokenKind then return "Earn this token through Daily check-in, crates or quests, or buy boosts in the Shop." end
     if item.category=="crates" then
         if item.unreleased then return "This crate is not available yet." end
-        return item.id==Mystic.id and "Buy this crate in the Shop." or ("Get this crate from %s."):format(seasonSources)
+        if item.id==Mystic.id or item.id==Christmas.id then return "Buy this crate in the Shop." end
+        return ("Get this crate from %s."):format(seasonSources)
+    end
+    if item.limited then
+        for _,event in require(script.Parent.LimitedEvents) do
+            local crate=event.id==item.limited and catalog.byId[event.crateId]
+            local odds=chance(crate,item.id)
+            if odds then
+                return ("%s limited item. Drops from %ss (%s chance).%s"):format(event.name,crate.name,odds,
+                    crate.unreleased and " They are not available yet." or "")
+            end
+        end
     end
     local season,mystic=chance(catalog.byId[Season.id],item.id),chance(catalog.byId[Mystic.id],item.id)
     if season and mystic then
