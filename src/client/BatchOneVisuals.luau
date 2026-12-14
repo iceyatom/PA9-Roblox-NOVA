@@ -1,6 +1,7 @@
 local Assets=require(game.ReplicatedStorage.NOVA.BatchOneAssets)
 local Skins=require(game.ReplicatedStorage.NOVA.SkinVisuals)
 local Prism=require(game.ReplicatedStorage.NOVA.PrismVisuals)
+local Thumbnails=require(script.Parent.DefaultThumbnails)
 local Visuals={}
 function Visuals.reduced()
     return game.Players.LocalPlayer:GetAttribute("ReducedEffects")==true
@@ -21,7 +22,8 @@ function Visuals.apply(label,item,kind,frame)
     if item.category=="skins" and (kind==nil or kind=="skins" or kind=="body") then return Skins.apply(label,item) end
     local index=item.artIndex
     if item.image then label.Image=item.image;label.ImageRectSize=Vector2.zero;label.ImageRectOffset=Vector2.zero;label.ImageColor3=Color3.new(1,1,1);return true end
-    if index==nil then return false end
+    -- Only item icons pass no kind; match and card visuals keep their plain fallback.
+    if index==nil then return kind==nil and Thumbnails.apply(label,item) end
     kind=kind or item.category
     local w,h=256,256
     if kind=="body" then w,h=128,128 end
