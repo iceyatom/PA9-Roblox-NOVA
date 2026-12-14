@@ -1,4 +1,5 @@
 local NeonButton = require(script.Parent.NeonButton)
+local bindAudio = require(script.Parent.ButtonAudio)
 local W = {}
 W.rgb = Color3.fromHex
 W.buttonColors = NeonButton.colors
@@ -46,6 +47,7 @@ function W.button(parent,name,x,y,w,h,value,primary)
     b.Text=value
     b.ZIndex=5
     b.Parent=parent
+    bindAudio(b)
     return b
 end
 function W.actionButton(parent,name,x,y,w,h,value,color)

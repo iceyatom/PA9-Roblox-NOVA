@@ -31,6 +31,7 @@ function Match:startRound()
 end
 
 function Match:reset(phase)
+    self.finalShot=nil
     if phase=="Waiting" then
         self.session={wins={0,0},draws=0,played=0,complete=false}
         if self.party then

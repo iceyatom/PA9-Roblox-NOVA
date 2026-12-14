@@ -92,12 +92,17 @@ local function advance(sim,b,dt,previous)
     local ox,oy=old and old.X or target.x,old and old.Y or target.y
     local tx,ty=cfg.BodyWidth/2+radius,cfg.BodyHeight/2+radius
     local remaining=1
+    b.fromX,b.fromY=b.fromX or b.x,b.fromY or b.y
     while remaining>0 do
         local dx,dy=b.vx*dt*remaining,b.vy*dt*remaining
         local mx,my=target.x-ox,target.y-oy
         local hit=entry(b.x,b.y,dx-mx,dy-my,ox-tx,oy-ty,ox+tx,oy+ty)
         local wall,flipX,flipY=surface(map,b,dx,dy,radius)
-        if hit<wall then return false,targetSeat end
+        if hit<wall then
+            b.x,b.y=b.x+dx*hit,b.y+dy*hit
+            b.targetX,b.targetY=ox+mx*hit,oy+my*hit
+            return false,targetSeat
+        end
         if wall==math.huge then
             b.x,b.y=b.x+dx,b.y+dy
             return b.x>=0 and b.y>=0 and b.x<=map.width and b.y<=map.height
@@ -108,6 +113,7 @@ local function advance(sim,b,dt,previous)
         b.x,b.y=b.x+dx*wall,b.y+dy*wall
         if flipX then b.vx=-b.vx; b.x+=math.sign(b.vx)*1e-7 end
         if flipY then b.vy=-b.vy; b.y+=math.sign(b.vy)*1e-7 end
+        b.fromX,b.fromY=b.x,b.y
         ox,oy=ox+mx*wall,oy+my*wall
         remaining*=1-wall
     end
@@ -121,6 +127,10 @@ function Combat.step(sim,dt,previous)
         local alive,hit=advance(sim,b,dt,previous)
         if hit then
             damage[hit]+=1
+            if damage[hit]==sim.bodies[hit].hp then
+                sim.finalShot={fromX=b.fromX,fromY=b.fromY,x=b.x,y=b.y,
+                    targetX=b.targetX,targetY=b.targetY,vx=b.vx,vy=b.vy}
+            end
             local owner=sim.bodies[b.seat]
             owner.hits=(owner.hits or 0)+1
         elseif alive then

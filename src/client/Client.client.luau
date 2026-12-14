@@ -35,6 +35,7 @@ local roller=require(script.Parent.MapRoller).new(hud.stage,mobile)
 hud.mapCode.Text=("MAP %s"):format(arena.map.code)
 hud.mapTitle.Text=arena.map.title
 local lobbyMusic=require(script.Parent.LobbyMusic).new()
+local duelMusic=require(script.Parent.DuelMusic).new()
 local setSideInviteAvailable=require(script.Parent.SideDuelInvite).new(player,shared:WaitForChild("SideDuelInvite"))
 local inDuel
 local snapshot,seat,sequence
@@ -172,6 +173,7 @@ state.OnClientEvent:Connect(function(nextState)
         snapshot,seat=nil,nil
         clear()
         roller:hide()
+        duelMusic:transition(nextState)
         setMode(false)
         if showTouch then showTouch(false) end
         arena:clearShots()
@@ -192,6 +194,7 @@ state.OnClientEvent:Connect(function(nextState)
     local newDuel=not previous or previous.lobby~=snapshot.lobby or previous.round~=snapshot.round
     if newDuel then sequence=0 end
     if newDuel or previous.phase~=snapshot.phase then
+        duelMusic:transition(snapshot)
         clear()
         if record then record(("Round %d: %s"):format(snapshot.round,snapshot.phase)) end
     end

@@ -7,6 +7,21 @@ return function(t)
         s.testClock+=1/require(game.ServerScriptService.NOVA.ShotLimiter).getRate()
         assert(s:intent(i,s.round,"fire",n))
     end
+    t.test("only lethal contact records a replay and reset clears it",function()
+        local s=F.duel()
+        s.bodies[2].hp=2
+        for n=1,2 do
+            shoot(s,1,n)
+            local b=s.bullets[1]
+            b.x=s.bodies[2].x-1
+            Combat.step(s,.1)
+            if n==1 then assert(not s.finalShot) end
+        end
+        F.near(s.finalShot.x,s.bodies[2].x-cfg.BodyWidth/2-cfg.BulletRadius)
+        F.near(s.finalShot.fromX,s.bodies[2].x-1)
+        s:reset("Waiting")
+        assert(not s.finalShot)
+    end)
     t.test("one sequence per shot, distinct IDs accepted at the firing limit",function()
         local s=F.duel()
         for i=1,64 do shoot(s,1,i); assert(not s:intent(1,s.round,"fire",i)) end

@@ -187,12 +187,27 @@ local function handle(cmd,arg)
     elseif cmd=="partyQueue" then
         assert(not shared.LobbyPlay:InvokeServer("practice"))
         return shared.LobbyPlay:InvokeServer("party")
+    elseif cmd=="faceoff" then
+        local intro=gui.Faceoff
+        if not intro.Visible or not intro.Scene.Versus.Visible then return false end
+        assert(latest.phase=="Selecting" and not stage.MapShuffle.Visible)
+        for i,p in latest.players do
+            local plate=intro.Scene["Identity"..i]
+            assert(plate.DisplayName.Text==p.name and intro.Scene["Player"..i].Skin)
+            assert(plate.Record.Text==("%d W   %d L"):format(p.record.wins,p.record.losses))
+            assert(plate.Streak.Text==("%d WIN STREAK"):format(p.record.streak))
+        end
+        return latest.round
     elseif cmd=="partyState" then
         if not latest then return {} end
         local roll=stage.MapShuffle
         local rules=roll.Modifiers
+        local banner=gui.ResultBanner
         return {phase=latest.phase,round=latest.round,lobby=latest.lobby,map=latest.mapId,modifier=latest.modifier,
+            replay=gui:FindFirstChild("FinalShot")~=nil,impact=latest.finalShot~=nil,
+            title=banner.Origin.Title.Text,complete=banner:GetAttribute("AnimationComplete"),
             party=latest.party,hp=latest.maxHP,rolling=roll.Visible and rules.Visible,
+            introVisible=gui.Faceoff.Visible,
             selection=rules.RuleWindow.Strip.RuleCard3.Title.Text,rule=stage.RightRail.PartyRule.Text,
             result=latest.winner,xp=latest.players[1].xpAward}
     elseif cmd=="sideDuelState" then

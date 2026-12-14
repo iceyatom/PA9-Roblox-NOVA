@@ -223,14 +223,18 @@ function Service:ackStats(r)
 end
 -- Include queued authoritative results immediately, while their existing profile
 -- transaction saves in the background. Replayed receipts cannot add a win twice.
-function Service:winStreak(player)
+function Service:duelRecord(player)
     local r=self.records[player]
-    if not r or not r.data then return 0 end
+    if not r or not r.data then return nil end
     local stats=Stats.validate(r.data.stats)
     for _,event in r.statsQueue or {} do
         assert(Stats.record(stats,event),"Invalid server stats event")
     end
-    return stats.currentWinStreak
+    return {wins=stats.wins,losses=stats.losses,streak=stats.currentWinStreak}
+end
+function Service:winStreak(player)
+    local record=self:duelRecord(player)
+    return record and record.streak or 0
 end
 function Service:recordStats(player,event)
     local r=self.records[player]

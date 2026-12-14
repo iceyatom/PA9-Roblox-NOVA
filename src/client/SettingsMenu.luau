@@ -9,7 +9,7 @@ local mobile=UIS.TouchEnabled
 local C=W.colors
 local player=game.Players.LocalPlayer
 local inventoryOptions={
-    {name="LobbyMusic",label="Lobby music",attribute="MusicMuted",action="musicMuted"},
+    {name="LobbyMusic",label="Music",attribute="MusicMuted",action="musicMuted"},
     {name="SoundEffects",label="Sound effects",attribute="SoundEffectsMuted",action="soundEffectsMuted"},
 }
 local Menu={}

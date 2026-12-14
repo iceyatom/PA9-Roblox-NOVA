@@ -272,7 +272,7 @@ function Hud:update(snap,seat)
         self.sessionReturn.Visible=complete==true
     end
     local resultKey=tostring(snap.lobby)..":"..snap.round
-    if phase=="Results" then self.resultBanner:start(resultKey,snap.winner==0 and "draw" or snap.winner==seat and "win" or "loss")
+    if phase=="Results" then self.resultBanner:start(resultKey,snap.winner==0 and "draw" or snap.winner==seat and "win" or "loss",snap)
     elseif phase~="Waiting" or not self.resultBanner.blocked then self.resultBanner:hide() end
     local blocked=self.resultBanner.blocked or phase=="Results" and not self.resultBanner:ready(resultKey)
     local rival=snap.players[3-seat]

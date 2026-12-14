@@ -3,6 +3,8 @@ local C=W.colors
 local Maps=require(game.ReplicatedStorage.NOVA.Map1)
 local cfg=require(game.ReplicatedStorage.NOVA.Config)
 local ReelAudio=require(script.Parent.ReelAudio)
+local Faceoff=require(script.Parent.Faceoff)
+local reelDuration=cfg.MapRollDuration-Faceoff.Duration
 local PartyModes=require(game.ReplicatedStorage.NOVA.PartyModes)
 local Roller={}
 Roller.__index=Roller
@@ -51,6 +53,7 @@ function Roller.new(stage,mobile)
     W.stroke(overlay,C.line)
     overlay.Active=true
     self.overlay=overlay
+    self.faceoff=Faceoff.new(stage)
     self.audio=ReelAudio.new(overlay,"MapCycleClick")
     self.clickSounds=self.audio.sounds
     self.heading=W.text(overlay,"Heading",24,14,846,30,"SHUFFLING MAPS",22,C.white,Enum.Font.GothamBold)
@@ -75,6 +78,8 @@ function Roller.new(stage,mobile)
 end
 
 function Roller:hide()
+    if not self.key then return end
+    self.faceoff:hide()
     self.overlay.Visible=false
     self.key=nil
     self.lastPin=nil
@@ -92,6 +97,7 @@ function Roller:update(snap)
     self.key=key
     self.lastPin=nil
     self.ends=snap.ends
+    self.faceoff:prepare(snap.players)
     self.selected=Maps.load(snap.mapId)
     if self.strip then self.strip:Destroy() end
     self.strip=W.box(self.window,"Strip",0,0,(landing+2)*pitch,256)
@@ -127,10 +133,17 @@ function Roller:update(snap)
 end
 
 function Roller:tick()
-    if not self.overlay.Visible then return end
+    if not self.key then return end
     local elapsed=cfg.MapRollDuration-(self.ends-workspace:GetServerTimeNow())
-    -- Keep the original motion/reveal proportions when stretching the spin duration.
-    local progress=math.clamp(elapsed/(cfg.MapRollDuration*0.8375),0,1)
+    if elapsed>=reelDuration then
+        if self.overlay.Visible then
+            self.overlay.Visible=false
+            self.audio:stop()
+        end
+        self.faceoff:tick(elapsed-reelDuration)
+        return
+    end
+    local progress=math.clamp(elapsed/(reelDuration*0.81),0,1)
     local distance=(1+(landing-2)*(1-(1-progress)^4))*pitch
     self.strip.Position=UDim2.fromOffset((870-cardWidth)/2-distance,0)
     -- Each integer pitch is another card center passing the fixed selection pins.
@@ -143,7 +156,7 @@ function Roller:tick()
     self.detail.Text=landed and "Get ready for "..self.selected.title or "The next arena is on its way."
     self.winner.BackgroundColor3=landed and W.rgb("2a1b43") or C.panel
     if self.rule then
-        local spin=math.clamp(elapsed/(cfg.MapRollDuration*.88),0,1)
+        local spin=math.clamp(elapsed/(reelDuration*.84),0,1)
         local offset=(ruleLanding-1+(landing-ruleLanding)*(1-spin)^3)*pitch
         self.ruleStrip.Position=UDim2.fromOffset((870-cardWidth)/2-offset,0)
         self.ruleWinner.BackgroundColor3=spin>=1 and W.rgb("492343") or C.panel

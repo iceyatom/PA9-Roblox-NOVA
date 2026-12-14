@@ -82,11 +82,13 @@ local function broadcast(room)
     local sim=room.sim
     local snap = {lobby=room.id,party=sim.party,modifier=sim.modifier,bulletRadius=sim.cfg.BulletRadius,private=room.private,sideDuel=room.sideDuel,botDuel=sim.botDuel==true,phase=sim.phase,round=sim.round,mapId=sim.map.id,tick=sim.stepNumber,ends=workspace:GetServerTimeNow()+sim.count,
         winner=sim.winner,reason=sim.reason,players={},shots={},maxHP=sim.cfg.Health,session=sim:sessionView(workspace:GetServerTimeNow())}
+    if sim.phase=="Results" and sim.reason=="Elimination" and sim.winner~=0 then snap.finalShot=sim.finalShot end
     for i=1,2 do
         local p,b = sim.seats[i],sim.bodies[i]
         local bot=Bots.is(p) and p.level or nil
         snap.players[i] = {uid=p and p.UserId,name=p and p.DisplayName,username=p and not bot and p.Name or nil,bot=bot,x=b.x,y=b.y,hp=b.hp,acceptedShots=b.acceptedShots or 0,vote=sim.votes[i] == true,
             winStreak=p and not bot and p:GetAttribute("WinStreak") or 0,
+            record=sim.phase=="Selecting" and p and not bot and inventory:duelRecord(p) or nil,
             progression=p and progression:view(p),cosmetics=p and inventory:view(p),xpAward=sim.rewards[i],xpRecap=sim.xpRecaps[i],questRecap=sim.questRecaps[i]}
     end
     for i,b in sim.bullets do snap.shots[i]={b.id,b.x,b.y,b.seat,b.vx,b.vy} end

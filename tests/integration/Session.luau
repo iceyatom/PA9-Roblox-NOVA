@@ -452,6 +452,11 @@ return function()
         assert(a.rolling and b.rolling and a.selection==rule.title and b.selection==rule.title)
         note("Party pad and Play paired both clients on "..a.map.." with "..rule.title)
         for _,p in {p1,p2} do
+            untilTrue(function() return request(p,"faceoff")==a.round end,9,"face-off")
+        end
+        note("Both clients showed the same two names and career records after the reels")
+        for _,p in {p1,p2} do assert(not phase(p,"Countdown").introVisible) end
+        for _,p in {p1,p2} do
             local s=phase(p,"Playing")
             assert(s.rule==rule.title and s.hp==(rule.health or require(shared.Config).Health))
         end
@@ -459,13 +464,24 @@ return function()
         for _,p in {p1,p2} do
             local s=phase(p,"Results")
             assert(s.result==1 and s.xp>0)
+            assert(s.impact and s.replay and s.title==(p==p1 and "VICTORY" or "DEFEAT"))
             assert(request(p,"batchProfile").stats.matchesPlayed==0)
         end
+        for _,p in {p1,p2} do
+            untilTrue(function()
+                local s=request(p,"partyState")
+                return s.complete and not s.replay
+            end,9,"final-shot replay and result slam")
+        end
+        note("Both clients replayed the final hit, showed opposite results and cleared the replay")
         note("Party win awarded XP without changing career match counts")
         request(p1,"forceRematch");request(p2,"forceRematch")
         local c,d=phase(p1,"Selecting"),phase(p2,"Selecting")
         assert(c.round==2 and d.round==2 and c.modifier~=a.modifier and c.modifier==d.modifier and c.map==d.map)
         note("Both clients rerolled the same new modifier on rematch")
+        for _,p in {p1,p2} do
+            untilTrue(function() return request(p,"faceoff")==c.round end,9,"rematch face-off")
+        end
     end
     local driver=({["NOVA/party"]=party,["NOVA/batch1"]=batch,["NOVA/batch-stress"]=stress,["NOVA/stats"]=stats,["NOVA/session"]=session,
         ["NOVA/side-duels"]=sideDuels,["NOVA/side-duel-invite"]=sideDuels})[test:GetTestArgs()] or exercise
