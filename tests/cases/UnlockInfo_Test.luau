@@ -17,6 +17,7 @@ return function(t)
         end
         assert(U.hint(C,C.byId.skin_prestige_04)=="Reach Prestige 4, then redeem the Amethyst Axe pack in Progression.")
         assert(U.hint(C,C.byId.crate_mystic)=="Buy this crate in the Shop.")
+        assert(U.hint(C,C.byId.crate_christmas)=="This crate is not available yet.")
     end)
     t.test("unlock chances follow the crate weights",function()
         local catalog={byId={

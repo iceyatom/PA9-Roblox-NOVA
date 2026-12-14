@@ -3,8 +3,17 @@ local Season=require(game.ReplicatedStorage.NOVA.SeasonOne)
 
 local Stand={}
 local Mystic=require(game.ReplicatedStorage.NOVA.Mystic)
+local Christmas=require(game.ReplicatedStorage.NOVA.Christmas)
 local graphite=Color3.fromHex("1c2434")
-local cyan=Color3.fromHex("63ddff")
+-- section opens that page of the Shop. A stand without one is display only.
+local stands={
+    {name="SeasonOneCrateStand",crate=Season,offset=-8,trim=Color3.fromHex("63ddff"),light=Color3.fromHex("9be0ff"),
+        section="crates",prompt="BrowseSeasonOneCrates",artwork=function() return ServerStorage:FindFirstChild("NOVASeasonCrateArtwork") end},
+    {name="MysticCrateStand",crate=Mystic,offset=8,trim=Color3.fromHex("ffce54"),light=Color3.fromHex("ffce54"),
+        section="mystic",prompt="BrowseMysticCrates",artwork=function() return require(script.Parent.MysticArtwork) end},
+    {name="ChristmasCrateStand",crate=Christmas,offset=-24,trim=Color3.fromHex("ff5a5f"),light=Color3.fromHex("ffe2b0"),
+        artwork=function() return ServerStorage:FindFirstChild("NOVAChristmasCrateArtwork") end},
+}
 
 local function part(parent,name,size,cf,color,material,solid)
     local object=Instance.new("Part")
@@ -21,18 +30,16 @@ local function part(parent,name,size,cf,color,material,solid)
     return object
 end
 
-local function ensure(lobby,mystic)
-    local name=mystic and "MysticCrateStand" or "SeasonOneCrateStand"
-    local crate=mystic and Mystic or Season
-    local trim=mystic and Color3.fromHex("ffce54") or cyan
+local function ensure(lobby,stand)
+    local name,crate,trim=stand.name,stand.crate,stand.trim
     local existing=lobby:FindFirstChild(name)
     if existing then return existing end
-    local source=mystic and require(script.Parent.MysticArtwork) or ServerStorage:FindFirstChild("NOVASeasonCrateArtwork")
+    local source=stand.artwork()
     local spawn=lobby:FindFirstChild("LobbySpawn")
     local floor=lobby:FindFirstChild("Floor")
     if not source or not spawn or not floor then return end
 
-    local location=spawn.Position+Vector3.new(24,0,mystic and 8 or -8)
+    local location=spawn.Position+Vector3.new(24,0,stand.offset)
     local ray=RaycastParams.new()
     ray.FilterType=Enum.RaycastFilterType.Include
     ray.FilterDescendantsInstances={floor}
@@ -60,18 +67,20 @@ local function ensure(lobby,mystic)
     local anchor=part(display,"Shop interaction",Vector3.one,view*CFrame.new(0,3.6,-size.Z/2-.25),graphite,Enum.Material.SmoothPlastic)
     anchor.Transparency=1
     anchor.CastShadow=false
-    local prompt=Instance.new("ProximityPrompt")
-    prompt.Name=mystic and "BrowseMysticCrates" or "BrowseSeasonOneCrates"
-    prompt:SetAttribute("CrateSection",mystic and "mystic" or "crates")
-    prompt:SetAttribute("NOVASeasonCrateShop",true)
-    prompt.ObjectText=crate.name
-    prompt.ActionText="Browse crates"
-    prompt.KeyboardKeyCode=Enum.KeyCode.E
-    prompt.GamepadKeyCode=Enum.KeyCode.ButtonR3
-    prompt.ClickablePrompt=true
-    prompt.MaxActivationDistance=11
-    prompt.RequiresLineOfSight=false
-    prompt.Parent=anchor
+    if stand.section then
+        local prompt=Instance.new("ProximityPrompt")
+        prompt.Name=stand.prompt
+        prompt:SetAttribute("CrateSection",stand.section)
+        prompt:SetAttribute("NOVASeasonCrateShop",true)
+        prompt.ObjectText=crate.name
+        prompt.ActionText="Browse crates"
+        prompt.KeyboardKeyCode=Enum.KeyCode.E
+        prompt.GamepadKeyCode=Enum.KeyCode.ButtonR3
+        prompt.ClickablePrompt=true
+        prompt.MaxActivationDistance=11
+        prompt.RequiresLineOfSight=false
+        prompt.Parent=anchor
+    end
 
     local signAnchor=Instance.new("Attachment")
     signAnchor.Position=Vector3.new(0,size.Y+.15,0)
@@ -87,7 +96,7 @@ local function ensure(lobby,mystic)
     label.Size=UDim2.fromScale(1,1)
     label.BackgroundColor3=Color3.fromHex("101827")
     label.BackgroundTransparency=.12
-    label.Text=string.upper(crate.name).." SHOP"
+    label.Text=string.upper(crate.name)..(stand.section and " SHOP" or "")
     label.TextSize=18
     label.TextColor3=Color3.fromHex("e8f6ff")
     label.Font=Enum.Font.GothamBold
@@ -102,7 +111,7 @@ local function ensure(lobby,mystic)
     corners.Parent=label
 
     local light=Instance.new("PointLight")
-    light.Color=mystic and trim or Color3.fromHex("9be0ff")
+    light.Color=stand.light
     light.Brightness=1.5
     light.Range=14
     light.Parent=anchor
@@ -111,9 +120,7 @@ local function ensure(lobby,mystic)
 end
 
 function Stand.ensure(lobby)
-    local season=ensure(lobby,false)
-    ensure(lobby,true)
-    return season
+    for _,stand in stands do ensure(lobby,stand) end
 end
 
 return Stand

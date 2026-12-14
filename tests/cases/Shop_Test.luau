@@ -72,6 +72,23 @@ return function(t)
         end
         assert(data.owned[id]==1 and data.stats.cratesOpened==9 and I.validate(data))
     end)
+    t.test("Christmas crates open, stay out of the Shop and have a drawable reel",function()
+        local catalog=require(shared.InventoryCatalog)
+        local id="crate_christmas"
+        local crate=catalog.byId[id]
+        assert(crate.category=="crates" and crate.image:find("^rbxassetid://%d+$") and #crate.rewards>0)
+        assert(math.abs(catalog.crateOdds(crate).totalWeight-100)<1e-6)
+        for _,section in Shop.sections do assert(section.crateId~=id) end
+        local data=I.new()
+        assert(not I.open(data,id,"open:1",0))
+        assert(I.grant(data,id,9))
+        data=assert(I.validate(data))
+        local ok,one=I.open(data,id,"open:1",.5)
+        assert(ok and one.crateId==id and one.itemId==catalog.roll(crate,.5))
+        local success,batch=I.openMany(data,id,"open:2",3,{0,.5,.99})
+        assert(success and #batch==3 and data.owned[id]==5 and not data.owned.crate_season1)
+        assert(I.validate(data))
+    end)
     t.test("token purchases start now, stack remaining time and replay without regranting",function()
         local data=I.new()
         assert(not I.boostActive(data,"xp",now))

@@ -28,6 +28,7 @@ function Unlock.hint(catalog,item)
     end
     if item.tokenKind then return "Earn this token through Daily check-in, crates or quests, or buy boosts in the Shop." end
     if item.category=="crates" then
+        if item.unreleased then return "This crate is not available yet." end
         return item.id==Mystic.id and "Buy this crate in the Shop." or ("Get this crate from %s."):format(seasonSources)
     end
     local season,mystic=chance(catalog.byId[Season.id],item.id),chance(catalog.byId[Mystic.id],item.id)

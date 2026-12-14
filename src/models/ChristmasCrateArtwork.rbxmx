@@ -1,0 +1,312 @@
+<?xml version='1.0' encoding='utf-8'?>
+<roblox version="4">
+    <Item class="Model">
+        <Properties>
+            <string name="Name">NOVAChristmasCrateArtwork</string>
+        </Properties>
+        <Item class="MeshPart">
+            <Properties>
+                <string name="Name">ChristmasGlow</string>
+                <Content name="MeshID">
+                    <url>rbxassetid://117287164993898</url>
+                </Content>
+                <Color3uint8 name="Color3uint8">4294956636</Color3uint8>
+                <token name="Material">288</token>
+                <bool name="Anchored">true</bool>
+                <bool name="CanCollide">false</bool>
+                <bool name="CanTouch">false</bool>
+                <bool name="CanQuery">false</bool>
+                <Vector3 name="size">
+                    <X>4.5428572</X>
+                    <Y>0.16071445</Y>
+                    <Z>0.10714318</Z>
+                </Vector3>
+                <Vector3 name="InitialSize">
+                    <X>1.2720001</X>
+                    <Y>0.045000046</Y>
+                    <Z>0.030000091</Z>
+                </Vector3>
+                <CoordinateFrame name="CFrame">
+                    <X>0.0046050888</X>
+                    <Y>-2.0839288</Y>
+                    <Z>-2.7214293</Z>
+                    <R00>1</R00>
+                    <R01>0</R01>
+                    <R02>0</R02>
+                    <R10>0</R10>
+                    <R11>1</R11>
+                    <R12>0</R12>
+                    <R20>0</R20>
+                    <R21>0</R21>
+                    <R22>1</R22>
+                </CoordinateFrame>
+            </Properties>
+        </Item>
+        <Item class="MeshPart">
+            <Properties>
+                <string name="Name">ChristmasGold</string>
+                <Content name="MeshID">
+                    <url>rbxassetid://128108129651187</url>
+                </Content>
+                <Color3uint8 name="Color3uint8">4293965626</Color3uint8>
+                <token name="Material">1088</token>
+                <bool name="Anchored">true</bool>
+                <bool name="CanCollide">false</bool>
+                <bool name="CanTouch">false</bool>
+                <bool name="CanQuery">false</bool>
+                <Vector3 name="size">
+                    <X>7.0714293</X>
+                    <Y>2.9357147</Y>
+                    <Z>6.4928579</Z>
+                </Vector3>
+                <Vector3 name="InitialSize">
+                    <X>1.9800003</X>
+                    <Y>0.82200015</Y>
+                    <Z>1.8180002</Z>
+                </Vector3>
+                <CoordinateFrame name="CFrame">
+                    <X>0.0046059405</X>
+                    <Y>-0.23035717</Y>
+                    <Z>0.15000226</Z>
+                    <R00>1</R00>
+                    <R01>0</R01>
+                    <R02>0</R02>
+                    <R10>0</R10>
+                    <R11>1</R11>
+                    <R12>0</R12>
+                    <R20>0</R20>
+                    <R21>0</R21>
+                    <R22>1</R22>
+                </CoordinateFrame>
+            </Properties>
+        </Item>
+        <Item class="MeshPart">
+            <Properties>
+                <string name="Name">ChristmasGreen</string>
+                <Content name="MeshID">
+                    <url>rbxassetid://102919928987605</url>
+                </Content>
+                <Color3uint8 name="Color3uint8">4281299017</Color3uint8>
+                <token name="Material">272</token>
+                <bool name="Anchored">true</bool>
+                <bool name="CanCollide">false</bool>
+                <bool name="CanTouch">false</bool>
+                <bool name="CanQuery">false</bool>
+                <Vector3 name="size">
+                    <X>9.2142868</X>
+                    <Y>1.7356306</Y>
+                    <Z>6.2089295</Z>
+                </Vector3>
+                <Vector3 name="InitialSize">
+                    <X>2.5800004</X>
+                    <Y>0.48597658</Y>
+                    <Z>1.7385002</Z>
+                </Vector3>
+                <CoordinateFrame name="CFrame">
+                    <X>0.0046059405</X>
+                    <Y>1.2161136</Y>
+                    <Z>-0.093750089</Z>
+                    <R00>1</R00>
+                    <R01>0</R01>
+                    <R02>0</R02>
+                    <R10>0</R10>
+                    <R11>1</R11>
+                    <R12>0</R12>
+                    <R20>0</R20>
+                    <R21>0</R21>
+                    <R22>1</R22>
+                </CoordinateFrame>
+            </Properties>
+        </Item>
+        <Item class="MeshPart">
+            <Properties>
+                <string name="Name">ChristmasMaroon</string>
+                <Content name="MeshID">
+                    <url>rbxassetid://108874800303852</url>
+                </Content>
+                <Color3uint8 name="Color3uint8">4284228646</Color3uint8>
+                <token name="Material">272</token>
+                <bool name="Anchored">true</bool>
+                <bool name="CanCollide">false</bool>
+                <bool name="CanTouch">false</bool>
+                <bool name="CanQuery">false</bool>
+                <Vector3 name="size">
+                    <X>8.9614286</X>
+                    <Y>1.8535717</Y>
+                    <Z>4.8375006</Z>
+                </Vector3>
+                <Vector3 name="InitialSize">
+                    <X>2.5092001</X>
+                    <Y>0.51900005</Y>
+                    <Z>1.3545002</Z>
+                </Vector3>
+                <CoordinateFrame name="CFrame">
+                    <X>0.0046033859</X>
+                    <Y>-0.8035717</Y>
+                    <Z>-0.58660895</Z>
+                    <R00>1</R00>
+                    <R01>0</R01>
+                    <R02>0</R02>
+                    <R10>0</R10>
+                    <R11>1</R11>
+                    <R12>0</R12>
+                    <R20>0</R20>
+                    <R21>0</R21>
+                    <R22>1</R22>
+                </CoordinateFrame>
+            </Properties>
+        </Item>
+        <Item class="MeshPart">
+            <Properties>
+                <string name="Name">ChristmasRed</string>
+                <Content name="MeshID">
+                    <url>rbxassetid://117517488053573</url>
+                </Content>
+                <Color3uint8 name="Color3uint8">4289215036</Color3uint8>
+                <token name="Material">272</token>
+                <bool name="Anchored">true</bool>
+                <bool name="CanCollide">false</bool>
+                <bool name="CanTouch">false</bool>
+                <bool name="CanQuery">false</bool>
+                <Vector3 name="size">
+                    <X>9.3214302</X>
+                    <Y>6.2678576</Y>
+                    <Z>6.5892863</Z>
+                </Vector3>
+                <Vector3 name="InitialSize">
+                    <X>2.6100004</X>
+                    <Y>1.7550001</Y>
+                    <Z>1.8450001</Z>
+                </Vector3>
+                <CoordinateFrame name="CFrame">
+                    <X>0.0046042376</X>
+                    <Y>0</Y>
+                    <Z>-0.10178819</Z>
+                    <R00>1</R00>
+                    <R01>0</R01>
+                    <R02>0</R02>
+                    <R10>0</R10>
+                    <R11>1</R11>
+                    <R12>0</R12>
+                    <R20>0</R20>
+                    <R21>0</R21>
+                    <R22>1</R22>
+                </CoordinateFrame>
+            </Properties>
+        </Item>
+        <Item class="MeshPart">
+            <Properties>
+                <string name="Name">ChristmasSnow</string>
+                <Content name="MeshID">
+                    <url>rbxassetid://135131213185395</url>
+                </Content>
+                <Color3uint8 name="Color3uint8">4294244863</Color3uint8>
+                <token name="Material">272</token>
+                <bool name="Anchored">true</bool>
+                <bool name="CanCollide">false</bool>
+                <bool name="CanTouch">false</bool>
+                <bool name="CanQuery">false</bool>
+                <Vector3 name="size">
+                    <X>9.8899355</X>
+                    <Y>1.119912</Y>
+                    <Z>6.3425546</Z>
+                </Vector3>
+                <Vector3 name="InitialSize">
+                    <X>2.769182</X>
+                    <Y>0.31357539</Y>
+                    <Z>1.7759153</Z>
+                </Vector3>
+                <CoordinateFrame name="CFrame">
+                    <X>2.0442531e-07</X>
+                    <Y>1.6519742</Y>
+                    <Z>0.17301306</Z>
+                    <R00>1</R00>
+                    <R01>0</R01>
+                    <R02>0</R02>
+                    <R10>0</R10>
+                    <R11>1</R11>
+                    <R12>0</R12>
+                    <R20>0</R20>
+                    <R21>0</R21>
+                    <R22>1</R22>
+                </CoordinateFrame>
+            </Properties>
+        </Item>
+        <Item class="MeshPart">
+            <Properties>
+                <string name="Name">ChristmasSteel</string>
+                <Content name="MeshID">
+                    <url>rbxassetid://129647718796290</url>
+                </Content>
+                <Color3uint8 name="Color3uint8">4291153364</Color3uint8>
+                <token name="Material">1088</token>
+                <bool name="Anchored">true</bool>
+                <bool name="CanCollide">false</bool>
+                <bool name="CanTouch">false</bool>
+                <bool name="CanQuery">false</bool>
+                <Vector3 name="size">
+                    <X>9.5357151</X>
+                    <Y>5.8285718</Y>
+                    <Z>6.1071439</Z>
+                </Vector3>
+                <Vector3 name="InitialSize">
+                    <X>2.6700003</X>
+                    <Y>1.6320001</Y>
+                    <Z>1.7100003</Z>
+                </Vector3>
+                <CoordinateFrame name="CFrame">
+                    <X>0.0046033859</X>
+                    <Y>0.1875</Y>
+                    <Z>0.17142928</Z>
+                    <R00>1</R00>
+                    <R01>0</R01>
+                    <R02>0</R02>
+                    <R10>0</R10>
+                    <R11>1</R11>
+                    <R12>0</R12>
+                    <R20>0</R20>
+                    <R21>0</R21>
+                    <R22>1</R22>
+                </CoordinateFrame>
+            </Properties>
+        </Item>
+        <Item class="MeshPart">
+            <Properties>
+                <string name="Name">ChristmasWhite</string>
+                <Content name="MeshID">
+                    <url>rbxassetid://127585206613200</url>
+                </Content>
+                <Color3uint8 name="Color3uint8">4294374382</Color3uint8>
+                <token name="Material">272</token>
+                <bool name="Anchored">true</bool>
+                <bool name="CanCollide">false</bool>
+                <bool name="CanTouch">false</bool>
+                <bool name="CanQuery">false</bool>
+                <Vector3 name="size">
+                    <X>6.8357153</X>
+                    <Y>5.8821435</Y>
+                    <Z>6.0428586</Z>
+                </Vector3>
+                <Vector3 name="InitialSize">
+                    <X>1.9140003</X>
+                    <Y>1.6470002</Y>
+                    <Z>1.6920004</Z>
+                </Vector3>
+                <CoordinateFrame name="CFrame">
+                    <X>0.0046033859</X>
+                    <Y>0.19285703</Y>
+                    <Z>0.17142928</Z>
+                    <R00>1</R00>
+                    <R01>0</R01>
+                    <R02>0</R02>
+                    <R10>0</R10>
+                    <R11>1</R11>
+                    <R12>0</R12>
+                    <R20>0</R20>
+                    <R21>0</R21>
+                    <R22>1</R22>
+                </CoordinateFrame>
+            </Properties>
+        </Item>
+    </Item>
+</roblox>

@@ -163,6 +163,13 @@ add(Mystic.id,"crates",Mystic.name,"Chest","ffda68",false,{
     image=Mystic.icon,rarityChances=Mystic.rarityChances,
     rewards=EditorModel.rarityRewards(eligible,Catalog.byId,Mystic.rarityChances),
     description="One Season 1 item. 75% Legendary, 25% Cosmic. Duplicates pay Shards."})
+local Christmas=require(script.Parent.Christmas)
+local festive={}
+for _,id in Christmas.items do table.insert(festive,{id=assert(Catalog.byId[id],"Unknown Christmas item "..id).id}) end
+add(Christmas.id,"crates",Christmas.name,"Chest","e2444b",false,{
+    image=Christmas.icon,unreleased=Christmas.unreleased,rarityChances=Season.rarityChances,
+    rewards=#festive>0 and EditorModel.rarityRewards(festive,Catalog.byId,Season.rarityChances) or EditorModel.copy(season.rewards),
+    description=#festive>0 and "One holiday item. Duplicates pay Shards." or "One Season 1 item. Duplicates pay Shards."})
 function Catalog.roll(crate,value)
     local total=0
     for _,reward in crate.rewards do total+=reward.weight end

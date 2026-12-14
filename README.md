@@ -127,6 +127,8 @@ The local suite simulates bot-versus-bot duels to check that each difficulty bea
 
 The Season 1 crate display sits to the right of the spawn deck. **Browse crates** opens the Shop directly to the crate bundles. The normal shop confirmation handles purchases. The Blender source and GLB export are under `assets/season1/`. The generated place includes the imported Roblox mesh references.
 
+The Christmas Crate (`crate_christmas`) stands in line after Season 1 as a display only: it has no Shop page, drop source or items of its own. Opening one works, including the view other players see. To release it, list its item IDs in `items` in `src/shared/Christmas.luau` (until then it borrows the Season 1 rewards), add a Shop section and products, set `section` and `prompt` on its stand in `SeasonCrateStand`, and remove `unreleased`, which hides the crate from players who do not own one. To try it in Studio Play, run `game.ServerScriptService.NOVA.GrantInventory:Invoke(game.Players:GetPlayers()[1],"crate_christmas",5)` in the server Command Bar. Artwork sources are in `assets/christmas/`.
+
 ## Daily check-in
 
 The lobby's **Daily check-in** button shows a green badge when a reward is ready. Season One records one login day for each UTC calendar date the player is in the game. Missed dates leave the count intact. Each recorded day unlocks the next reward, and unlocked rewards can be collected later. The menu opens in the lobby when a reward is available and shows the complete schedule in one horizontal track. Existing profiles receive credit for their previously recorded check-ins.
