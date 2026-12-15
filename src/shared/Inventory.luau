@@ -19,7 +19,7 @@ end
 local GrantStackLimit=1000000
 local function integer(n,max) return type(n)=="number" and n==n and n>=0 and n<=max and n%1==0 end
 function Inventory.new()
-    return {owned={},equipped=table.clone(Catalog.defaults),favorites={},shards=0,receipts={},receiptOrder={},wins={},openSequence=0,reducedEffects=false,retirementSequence=0,
+    return {owned={},equipped=table.clone(Catalog.defaults),favorites={},shards=0,promoThrough=0,receipts={},receiptOrder={},wins={},openSequence=0,reducedEffects=false,retirementSequence=0,
         musicMuted=false,soundEffectsMuted=false,tutorialEnded=false,crateChance=Drop.BaseChance,dropReceipts={},dropOrder={},boosts={xp=0,crate=0},purchases={},purchaseOrder={},daily=Daily.new(),stats=Stats.new(),quests=Quests.new()}
 end
 -- Boosts are wall-clock expiry timestamps (os.time); 0 means never purchased.
@@ -37,6 +37,8 @@ function Inventory.validate(raw)
     if type(raw)~="table" or type(raw.owned)~="table" or type(raw.equipped)~="table"
         or type(raw.favorites)~="table" or not integer(raw.shards,1000000000) then return nil end
     local data=Inventory.new(); data.shards=raw.shards
+    if raw.promoThrough~=nil and not integer(raw.promoThrough,2^52) then return nil end
+    data.promoThrough=raw.promoThrough or 0
     data.daily=Daily.validate(raw.daily)
     if not data.daily then return nil end
     data.stats=Stats.validate(raw.stats)

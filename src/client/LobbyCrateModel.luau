@@ -54,6 +54,12 @@ function Model.new(crate,spot)
     local steel=mystic and Color3.fromHex("ffce54") or christmas and Color3.fromHex("c5cdd4") or steel
     local gold=mystic and Color3.fromHex("fff09a") or christmas and Color3.fromHex("f0b73a") or gold
     local glow=mystic and Color3.fromHex("e484ff") or christmas and Color3.fromHex("ffd65c") or Color3.fromRGB(101,225,255)
+    if crate.id=="crate_stream" then
+        graphite=Color3.fromHex("211f2b")
+        steel=Color3.fromHex("a51e42")
+        gold=Color3.fromHex("ff4562")
+        glow=Color3.fromHex("ff3350")
+    end
     local model=Instance.new("Model")
     model.Name=crate.name
     model.WorldPivot=CFrame.identity
@@ -88,10 +94,10 @@ function Model.new(crate,spot)
     local plate=part(model,"Name plate",Vector3.new(.68,.40,.08),0,.61,-.99,gold)
     local surface=Instance.new("SurfaceGui")
     surface.Face=Enum.NormalId.Front;surface.CanvasSize=Vector2.new(100,60);surface.LightInfluence=.1;surface.Parent=plate
-    if crate.id=="crate_season1" then
+    if crate.id=="crate_season1" or crate.id=="crate_stream" then
         local mark=Instance.new("TextLabel")
         mark.Name="SeasonMark";mark.Size=UDim2.fromScale(.88,.85);mark.Position=UDim2.fromScale(.06,.075)
-        mark.Font=Enum.Font.GothamBlack;mark.Text="S1";mark.TextColor3=gold;mark.TextScaled=true
+        mark.Font=Enum.Font.GothamBlack;mark.Text=crate.id=="crate_stream" and "LIVE" or "S1";mark.TextColor3=gold;mark.TextScaled=true
         mark.BackgroundColor3=graphite;mark.Parent=surface
     elseif crate.image then
         local mark=Instance.new("ImageLabel")

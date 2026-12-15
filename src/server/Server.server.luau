@@ -57,6 +57,7 @@ end
 inventory.currentPrestige=function(p) return progression:view(p) end
 inventory.savedPrestige=function(p) return progression:savedRank(p) end
 require(script.Parent.ShopService).new(inventory)
+require(script.Parent.PromoService).new(inventory)
 local statsBoards=require(script.Parent.StatsWorld).ensure(world)
 local statsLeaderboards=require(script.Parent.StatsLeaderboards).new(statsBoards)
 inventory.statsChanged=function(player,stats) statsLeaderboards:submit(player,stats) end

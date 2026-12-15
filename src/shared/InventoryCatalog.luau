@@ -156,6 +156,20 @@ Catalog.collections=effective.collections
 local season=Catalog.byId[Season.id]
 season.description=("1 item from %d current rewards. %s Duplicates pay Shards."):format(#season.rewards,
     edits.crates[Season.id] and "Custom item chances." or "Fixed rarity chances, equal chance within each rarity.")
+-- Use the effective Season 1 pool and redistribute the remaining rarity budgets.
+local streamPool={}
+local streamChances={}
+for _,reward in season.rewards do
+    local item=Catalog.byId[reward.id]
+    if item.rarity~="Common" then
+        streamChances[item.rarity]=(streamChances[item.rarity] or 0)+reward.weight
+        if item.category~="tokens" and not item.tokenKind then table.insert(streamPool,reward) end
+    end
+end
+add("crate_stream","crates","Stream Crate","Chest","ff5268",false,{
+    image=Season.icon,
+    rewards=EditorModel.rarityRewards(streamPool,Catalog.byId,streamChances),
+    description="Stream exclusive. One Uncommon or better Season 1 cosmetic. Duplicates pay Shards."})
 -- Derive the premium pool after applying all Season 1 editor changes.
 local Mystic=require(script.Parent.Mystic)
 local eligible={}

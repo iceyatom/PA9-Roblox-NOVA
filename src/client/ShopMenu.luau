@@ -69,7 +69,7 @@ function Menu.new(playerGui,clear,beforeOpen,links)
     launcher.MouseEnter:Connect(function() launcherStroke.Color=C.purple end)
     launcher.MouseLeave:Connect(function() launcherStroke.Color=C.line end)
     -- Running token timers stay visible in the lobby while the shop is closed.
-    local chipRow=W.box(gui,"ActiveTokens",16,496,220,30); self.chipRow=chipRow
+    local chipRow=W.box(gui,"ActiveTokens",0,0,220,30); self.chipRow=chipRow
     self.chipScale=Instance.new("UIScale"); self.chipScale.Parent=chipRow
     for index,kind in {"xp","crate"} do
         local chip=W.box(chipRow,"Token_"..kind,(index-1)*112,0,108,30,C.panel)
@@ -349,7 +349,8 @@ function Menu:tick()
         local left=data and data.boosts and (data.boosts[kind] or 0)-now or 0
         chip.frame.Visible=left>0
         if left>0 then
-            chip.frame.Position=UDim2.fromOffset(shown*112,0); shown+=1
+            chip.frame.Position=self.stackBoosts and UDim2.fromOffset(0,shown*34) or UDim2.fromOffset(shown*112,0)
+            shown+=1
             chip.label.Text=Shop.clock(left)
         end
     end

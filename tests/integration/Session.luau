@@ -461,15 +461,21 @@ return function()
             assert(s.rule==rule.title and s.hp==(rule.health or require(shared.Config).Health))
         end
         request(p1,"sessionWin")
+        local function partySaved(p,round)
+            local profile=request(p,"batchProfile")
+            if #(profile.quests.partyReceipts or {})~=round then return false end
+            local stats=profile.stats
+            local wins=p==p1 and round or 0
+            assert(stats.matchesPlayed==round and stats.wins==wins and stats.losses==round-wins)
+            assert(stats.currentWinStreak==wins and stats.longestWinStreak==wins)
+            assert(p:GetAttribute("WinStreak")==wins)
+            return true
+        end
         for _,p in {p1,p2} do
             local s=phase(p,"Results")
             assert(s.result==1 and s.xp>0)
             assert(s.impact and s.replay and s.title==(p==p1 and "VICTORY" or "DEFEAT"))
-            untilTrue(function()
-                local profile=request(p,"batchProfile")
-                assert(profile.stats.matchesPlayed==0)
-                return #(profile.quests.partyReceipts or {})==1
-            end,6,"first Party quest receipt")
+            untilTrue(function() return partySaved(p,1) end,6,"first Party result")
         end
         for _,p in {p1,p2} do
             untilTrue(function()
@@ -478,7 +484,7 @@ return function()
             end,9,"final-shot replay and result slam")
         end
         note("Both clients replayed the final hit, showed opposite results and cleared the replay")
-        note("Party win awarded XP without changing career match counts")
+        note("Party win awarded XP and updated both career records")
         request(p1,"forceRematch");request(p2,"forceRematch")
         local c,d=phase(p1,"Selecting"),phase(p2,"Selecting")
         assert(c.round==2 and d.round==2 and c.modifier~=a.modifier and c.modifier==d.modifier and c.map==d.map)
@@ -489,13 +495,9 @@ return function()
         phase(p1,"Playing")
         request(p1,"sessionWin")
         for _,p in {p1,p2} do
-            untilTrue(function()
-                local profile=request(p,"batchProfile")
-                assert(profile.stats.matchesPlayed==0)
-                return #(profile.quests.partyReceipts or {})==2
-            end,9,"rematch Party quest receipt")
+            untilTrue(function() return partySaved(p,2) end,9,"rematch Party result")
         end
-        note("Both human Party rounds recorded once for quests and left career totals unchanged")
+        note("Both Party rounds counted once for quests and stats, with a two-win streak")
     end
     local driver=({["NOVA/party"]=party,["NOVA/batch1"]=batch,["NOVA/batch-stress"]=stress,["NOVA/stats"]=stats,["NOVA/session"]=session,
         ["NOVA/side-duels"]=sideDuels,["NOVA/side-duel-invite"]=sideDuels})[test:GetTestArgs()] or exercise

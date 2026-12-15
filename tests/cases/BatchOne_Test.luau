@@ -75,7 +75,8 @@ return function(t)
         assert(crate.name=="Season 1 Crate" and crate.image:match("^rbxassetid://%d+$"))
         local count,seen,total=0,{},0
         for _,item in C.items do if item.category=="crates" then count+=1 end end
-        assert(count==3 and C.byId.crate_mystic.category=="crates" and C.byId.crate_christmas.category=="crates")
+        assert(count==4 and C.byId.crate_mystic.category=="crates" and C.byId.crate_christmas.category=="crates"
+            and C.byId.crate_stream.category=="crates")
         for _,reward in crate.rewards do
             local item=C.byId[reward.id]
             assert(item and not item.default and not item.dailyExclusive and not item.prestigePack and not item.limited and item.category~="crates" and not seen[item.id])

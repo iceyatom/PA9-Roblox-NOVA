@@ -224,15 +224,8 @@ function Quests.record(state,event)
     local won=event.outcome=="win"
     if event.party then
         if table.find(state.partyReceipts,event.key) then return end
-        for _,kind in kinds do
-            if Quests.period(kind,now)==state[kind].period then
-                add(state,kind,"partyMatches",1)
-                if won then add(state,kind,"partyWins",1) end
-            end
-        end
         table.insert(state.partyReceipts,event.key)
         if #state.partyReceipts>partyReceiptLimit then table.remove(state.partyReceipts,1) end
-        return
     end
     for _,kind in kinds do
         local current=state[kind]
@@ -246,6 +239,10 @@ function Quests.record(state,event)
                 if count<32 then current.maps[event.mapId]=true;newMap=true end
             end
             add(state,kind,"matches",1)
+            if event.party then
+                add(state,kind,"partyMatches",1)
+                if won then add(state,kind,"partyWins",1) end
+            end
             add(state,kind,"wins",won and 1 or 0)
             add(state,kind,"shots",event.shots or 0)
             add(state,kind,"hits",event.hits or 0)

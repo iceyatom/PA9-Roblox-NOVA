@@ -361,7 +361,7 @@ function Hud:update(snap,seat)
     if phase=="Waiting" and snap.private then
         self.kicker.Text,self.title.Text,self.note.Text="BOT PRACTICE","Choose your opponent","Bot duels do not count for stats or quests."
     elseif phase=="Waiting" and snap.party then
-        self.kicker.Text,self.title.Text,self.note.Text="PARTY GAMES","Waiting for a rival","Random rules. No career stats or quests."
+        self.kicker.Text,self.title.Text,self.note.Text="PARTY GAMES","Waiting for a rival","Only human rivals count for stats and streaks."
     elseif phase=="Waiting" then
         self.kicker.Text,self.title.Text,self.note.Text="IN QUEUE","Waiting for a rival","The duel starts with two players."
     elseif phase=="Countdown" then

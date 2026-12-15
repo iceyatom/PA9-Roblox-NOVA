@@ -25,7 +25,16 @@ function Preview.icon(parent,category,x,y,size)
     else image.Image=Art[category] or "" end
     image.ScaleType=Enum.ScaleType.Fit
     image.ZIndex=3; image.Parent=parent
+    if type(category)=="table" and category.id=="crate_stream" then Preview.markStreamCrate(image) end
     return image
+end
+function Preview.markStreamCrate(image)
+    image.ImageColor3=W.rgb("ff7790")
+    local badge=W.text(image,"Live",0,0,0,0,"LIVE",14,C.white,Enum.Font.GothamBlack)
+    badge.Size=UDim2.fromScale(.56,.22);badge.Position=UDim2.fromScale(.22,.65)
+    badge.TextScaled=true;badge.TextXAlignment=Enum.TextXAlignment.Center
+    badge.BackgroundColor3=W.rgb("cb2145");badge.BackgroundTransparency=0;badge.ZIndex=4
+    W.round(badge)
 end
 function Preview.color(item)
     local hex=item and item.color or "527eff"

@@ -53,7 +53,7 @@ function Reveal:show(receipt,presentation)
         if object:IsA("GuiObject") and object.Selectable then self.restore[object]=true; object.Selectable=false end
     end
     Gui.SelectedObject=nil
-    local section=Shop.sectionById[product.section]
+    local section=presentation and presentation.section or Shop.sectionById[product.section]
     local width=self.panel.Size.X.Offset
     local screen=self.panel:FindFirstAncestorWhichIsA("ScreenGui")
     local fitted=UIS.TouchEnabled and self.panel.Size.Y.Offset>=650
@@ -133,6 +133,19 @@ function Reveal:show(receipt,presentation)
         end)
     end
     unlock:play()
+end
+-- A code receipt is presentation-only and never registers a purchasable product.
+function Reveal:showCode(receipt)
+    local crate=require(shared.InventoryCatalog).byId[receipt.crateId]
+    self:show(receipt,{
+        product={id="code:"..crate.id,quantity=receipt.quantity},
+        section={unit=crate.name,crateId=crate.id},
+        title="CODE REDEEMED",image=crate.image,item=crate,
+    })
+    if crate.id=="crate_stream" then
+        local icon=self.unlock and self.unlock.icon or self.overlay.ReceivedItem
+        require(script.Parent.InventoryPreview).markStreamCrate(icon)
+    end
 end
 -- Daily tokens are stored units, so the reveal must not say their timer is active.
 function Reveal:showDaily(reward,data)

@@ -29,6 +29,7 @@ function Unlock.hint(catalog,item)
     end
     if item.tokenKind then return "Earn this token through Daily check-in, crates or quests, or buy boosts in the Shop." end
     if item.category=="crates" then
+        if item.id=="crate_stream" then return "Redeem a Stream Crate code in the lobby." end
         if item.unreleased then return "This crate is not available yet." end
         if item.id==Mystic.id or item.id==Christmas.id then return "Buy this crate in the Shop." end
         return ("Get this crate from %s."):format(seasonSources)

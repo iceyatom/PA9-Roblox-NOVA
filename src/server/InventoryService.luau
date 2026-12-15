@@ -181,8 +181,8 @@ function Service:mutate(player,change)
     return ok,result,replay
 end
 local function receivedResult(stats,quests,event)
-    if event.party then return table.find(quests.partyReceipts,event.key)~=nil end
-    return stats.receipts[event.key]==true
+    -- Older Party results have only a quest receipt. Never replay them as new wins.
+    return stats.receipts[event.key]==true or (event.party and table.find(quests.partyReceipts,event.key)~=nil)
 end
 
 -- Bounded batches keep every queued result in the receipt window until its save
@@ -192,7 +192,7 @@ function Service:mergeStats(r,data)
     for i=1,math.min(64,#(r.statsQueue or {})) do
         local event=r.statsQueue[i]
         if not receivedResult(data.stats,data.quests,event) then
-            if not event.party then assert(Stats.record(data.stats,event),"Invalid server stats event") end
+            assert(Stats.record(data.stats,event),"Invalid server stats event")
             Model.rollQuests(data,event.time or os.time())
             Quests.record(data.quests,event)
         end
@@ -213,7 +213,7 @@ function Service:questRecap(r,event)
     if not base then return nil end
     local stats,quests=Stats.validate(base.stats),Quests.validate(base.quests)
     local function apply(e)
-        if not receivedResult(stats,quests,e) and (e.party or Stats.record(stats,e)) then
+        if not receivedResult(stats,quests,e) and Stats.record(stats,e) then
             Quests.record(quests,e)
         end
     end
@@ -234,7 +234,9 @@ function Service:duelRecord(player)
     if not r or not r.data then return nil end
     local stats=Stats.validate(r.data.stats)
     for _,event in r.statsQueue or {} do
-        if not event.party then assert(Stats.record(stats,event),"Invalid server stats event") end
+        if not receivedResult(stats,r.data.quests,event) then
+            assert(Stats.record(stats,event),"Invalid server stats event")
+        end
     end
     return {wins=stats.wins,losses=stats.losses,streak=stats.currentWinStreak}
 end
@@ -249,7 +251,7 @@ function Service:recordStats(player,event)
     event.time=event.time or os.time()
     local recap=self:questRecap(r,event)
     table.insert(r.statsQueue,event)
-    if not event.party then player:SetAttribute("WinStreak",self:winStreak(player)) end
+    player:SetAttribute("WinStreak",self:winStreak(player))
     task.defer(function() if self.records[player]==r then self:maintain(player,r) end end)
     return recap
 end

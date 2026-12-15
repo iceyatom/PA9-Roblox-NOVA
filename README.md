@@ -5,6 +5,39 @@ Players spawn as normal Roblox characters in a dark 3D lobby (`Workspace.NOVALob
 
 Clients send their assigned lobby ID and round with each gameplay intention. The server checks both against the sender's actual membership. Snapshots and Studio tuning events reach only the members of that lobby. Leave queue (while waiting) and Lobby (after a result) respawn the player in the 3D lobby.
 
+## Stream codes
+
+Open **Codes** below Settings in the lobby (on mobile, **More → Codes**). Enter the generated code and press **Redeem**. Case, spaces and hyphens are ignored. Each Roblox account can claim once per activation, across servers. Once the inventory save succeeds, **Code redeemed** uses the shop reward animation to show the number of Stream Crates received and the new balance. **Continue** returns to Codes and **View crates** selects Stream Crates in Inventory. Reduced Effects shows the same receipt immediately without motion. Shards use the text confirmation.
+
+Only UserId **432115180** can open **Codes → Manage**. The server checks the account on every admin request. The starter preset gives **5 Stream Crates to the first 25 accounts for 30 minutes**. No code is active by default.
+
+1. Use the arrows to browse saved presets, or choose **New preset**. Select Stream Crates (1–100) or Shards (1–10,000), players (1–500), and duration in minutes (1–10,080). **Save** keeps the settings without starting a giveaway.
+2. **Generate & activate** saves the preset and starts a new code. Show the generated text on stream. The panel displays time remaining and reserved claims, with counts refreshed about every six seconds.
+3. **Pause claims** leaves the timer running. Add minutes or change the player limit for this activation without changing the saved preset. A new limit must exceed the current count. **End code** requires a second click.
+4. Expiration, reaching the limit or manual termination retires the code and clears the claimant list. Use **Generate & activate** again for a fresh code and a new set of claims. Only **Delete** removes the inactive preset. Up to 12 presets can be saved.
+
+The Stream Crate is absent from the shop. It follows Season 1's effective rarity proportions after excluding Common, with equal odds among eligible cosmetics in each tier. No tokens drop. Duplicates award the usual Shards.
+
+Studio uses in-memory codes and inventory for one play session. Published servers share the `stream` key in `NOVA_StreamCodes_v1`. A single UpdateAsync reserves the account and slot and retires the code on the final reservation. Expired codes are unusable immediately and removed on maintenance or the next successful update. A pending grant survives retirement until acknowledged. The inventory save includes a monotonic delivery receipt (`promoThrough`) so recovery can retry on reconnect without duplicating rewards. The code itself is never stored in the player's inventory. One shared key is intended for modest giveaways and can be throttled under heavy simultaneous demand. Verify cross-server behavior in a private published test before a large stream.
+
+Review [Roblox's promotional offer requirements](https://en.help.roblox.com/hc/en-us/articles/10549651908244-Promo-Offers-for-Virtual-Rewards) before advertising externally. The guidance does not explicitly address shared cosmetic pools with purchasable crates.
+
+## OBS giveaway overlay
+
+In OBS, add **Scene → Add Existing → NOVA Overlay** above the gameplay capture. The separate scene contains a transparent 640 × 232 local Browser Source, **NOVA Stream Code**. Position the card in the overlay scene. The source depends on the files in `tools/obs`. If you move this project, update its Local File path to `overlay.html`.
+
+1. For placement, run [Preview in OBS](tools/obs/Preview%20in%20OBS.cmd) while OBS displays the scene. This uses a labeled sample code. Close the preview helper before starting live mode. You can also open [preview.html](tools/obs/preview.html) in a browser.
+2. Before streaming, run [Start NOVA Overlay](tools/obs/Start%20NOVA%20Overlay.cmd). On first use, press Enter for [Roblox's key setup](https://create.roblox.com/dashboard/credentials?prefill=1&scope=universe-datastores.objects%3A10775297291%2CNOVA_StreamCodes_v1%3Aread). Verify the only operation is **Read** for Data Store Objects on NOVA universe `10775297291`, store `NOVA_StreamCodes_v1`. Keep the key private. Paste it only into the helper's hidden input. Optional saving uses Windows encryption for your account under `%LOCALAPPDATA%\NOVA-OBS`. [Change Key](tools/obs/Change%20Key.cmd) accepts a replacement. Choose to remember it to overwrite the saved key.
+3. Leave the helper open. Use **Codes → Manage → Generate & activate** in a published server. Studio Play sessions keep codes in memory and do not feed OBS. Press Ctrl+C to stop the helper.
+
+The helper reads the published `stream` entry every three seconds, selects the most recently launched eligible code, and writes public fields only to a local file. The card counts down each second. Paused, expired, ended and fully claimed codes drop out. If no eligible code remains, the scene becomes transparent. A disconnected feed hides within 12 seconds. The preview helper is separate from live mode and never reads the Roblox key.
+
+## TikTok LIVE Studio
+
+Run [Start TikTok Link](tools/obs/Start%20TikTok%20Link.cmd) on the streaming PC. It uses Node.js and serves only the overlay files on the loopback interface. Keep it open alongside the existing [preview](tools/obs/Preview%20in%20OBS.cmd) or [live helper](tools/obs/Start%20NOVA%20Overlay.cmd). If OBS is already receiving live data, the same helper feeds both apps.
+
+In LIVE Studio, choose **Add source → Link**, enter `http://127.0.0.1:34874/`, and position it above gameplay. Use a 640 × 232 viewport if available. Stop the preview before starting the live helper. Refresh the source after restarting the link launcher if necessary. No active code means a transparent overlay.
+
 ## Architecture decision
 NOVA draws native ScreenGui rectangles on a fixed 16:9 stage. A server-owned fixed-step simulation operates in tile units with separate collision masks for bodies and projectiles. This preserves the reference's flat silhouettes, avoids perspective and 3D physics ownership differences, and lets the same collision code run in isolated tests. Roblox characters exist only in the 3D lobby; queued and dueling players have none. The client sends input edges and displays authoritative snapshots.
 
@@ -21,7 +54,7 @@ When two queued players pair, the server chooses a map. The reel and map reveal 
 
 ### Pre-match face-off
 
-During the last 4.7 seconds of Selecting, Player 1 enters from the lower left and Player 2 from the upper right. The blue and red frames show the equipped square skins. Beneath each display name are career wins, losses and the current win streak. Bots show their difficulty. The server sends these totals only at selection, including pending results on rematches. Party rounds leave those totals unchanged.
+During the last 4.7 seconds of Selecting, Player 1 enters from the lower left and Player 2 from the upper right. The blue and red frames show the equipped square skins. Beneath each display name are career wins, losses and the current win streak. Bots show their difficulty. The server sends these totals only at selection, including pending results on rematches. Standard and Party Games share these totals across human opponents.
 
 `src/client/Faceoff.luau` uses the same server deadline as the reels. Sound Effects controls the pitched rise, impact and processed spark sounds. Reduced Effects keeps the skins, names and static lightning, skips the shake, flash, flying sparks and crackle, and softens the impact. The Studio `NOVA/party` integration test checks both clients at the reveal, countdown and rematch.
 
@@ -45,7 +78,7 @@ The server chooses the map and one shared modifier. A second reel below the map 
 | Triple Shot | One input sends a center shot and two side shots at ±12°. Each deals one damage. |
 | Double Bullet & Player Speed | Double projectile speed and horizontal movement speed. |
 
-Party Games awards the usual XP and crate rolls for the opponent type. Completed rounds against human opponents, including rematches, count toward Party Games quests. Party rounds leave standard duel quests, career match stats and win streaks unchanged. The four career boards retain their stores. The retired scoring challenge has no active data store, remotes or leaderboard in this build. Its historical scores are untouched.
+Party Games awards the usual XP and crate rolls for the opponent type. Completed rounds against human opponents, including rematches, count toward career stats, leaderboards, win streaks, ordinary duel quests and Party Games quests. The four career boards retain their stores. The retired scoring challenge has no active data store, remotes or leaderboard in this build. Its historical scores are untouched.
 
 The menu image is in `assets/play-menu/v2/party-games.png` and uses Roblox image `112962640577501`. Run `game:GetService("StudioTestService"):ExecuteMultiplayerTestAsync(1,"NOVA/party")` in Edit to check both entry paths, paired rolls, match rewards and rematch selection.
 
@@ -74,7 +107,7 @@ For a temporary test-server override, run `game:GetService("ConfigService"):SetT
 
 Open **Career stats** in the 3D lobby for matches played, wins, losses, win/loss ratio, current and longest win streak, accepted duel shots fired, crates opened, and best map. **By map** lists each played map's matches and W/L/D record. Best map means most wins, then highest win rate, then stable map ID for ties. A player with no wins has no best map; a positive win count with no losses shows an infinite W/L ratio. The summary includes draws. The menu uses large text, scrolling on phones, and controller navigation, and closes when entering matchmaking.
 
-Completed duels count once per player. An active-combat disconnect gives the survivor a win and the departing player a loss; both count a match. Leaving during queue, map selection, countdown, or after an already recorded result adds nothing. Draws and losses end the current streak; longest streak survives. Shot totals use only server-accepted duel shots and are recorded when that duel ends, including combat disconnects. Party and bot duel shots are excluded. Single, triple and five-crate openings count every consumed crate once, including duplicate cosmetic rolls; reopening an old receipt never adds another opening.
+Completed duels count once per player. An active-combat disconnect gives the survivor a win and the departing player a loss; both count a match. Leaving during queue, map selection, countdown, or after an already recorded result adds nothing. Draws and losses end the current streak; longest streak survives. Shot totals use only server-accepted duel shots and are recorded when that duel ends, including combat disconnects. Party Games use the same rules against real players. Bot duels and warmups never affect stats or streaks. Single, triple and five-crate openings count every consumed crate once, including duplicate cosmetic rolls; reopening an old receipt never adds another opening.
 
 Career stats share the existing leased inventory profile. Match callbacks enqueue ordered server events, save in bounded batches, and acknowledge only committed result keys. Ambiguous saves retain their exact candidate, and crate consumption and its opening count commit together. Existing profiles recover the historical `openSequence` as crates opened. Previously unsaved match/shot history cannot be reconstructed and starts at zero with this update. Career stats carry over when a player prestiges.
 
@@ -93,7 +126,7 @@ Open **Quests** in the 3D lobby (below Career stats). The launcher shows a mint 
 
 Both career groups use five tiers paying 500, 1,000, 2,500, 5,000 and 10,000 XP. Tiers 2, 4 and 5 also grant bundles of Season 1 Crates, Double XP tokens or Double Crates tokens, as shown on each quest. Tokens are stored until activated in Class setup. A tier claim saves its inventory bundle and claimed status together.
 
-Every player gets the same daily and weekly quests, derived from the day or week number, with no two quests of the same type in one set. A finished quest that is not claimed before its reset pays out automatically, and the menu says so the next time it opens. Double XP tokens do not double quest XP. Human Party rounds count only for Party quests, and bot duels give no quest progress.
+Every player gets the same daily and weekly quests, derived from the day or week number, with no two quests of the same type in one set. A finished quest that is not claimed before its reset pays out automatically, and the menu says so the next time it opens. Double XP tokens do not double quest XP. Human Party rounds advance both ordinary duel quests and Party quests. Bot duels give no quest progress.
 
 The chest card below the daily and weekly quests tracks how many challenges are complete. Finish the full set to claim 3 daily or 10 weekly Season 1 Crates with the shop's chest reveal. An earned chest bonus left unclaimed goes to inventory when its rotation resets.
 
@@ -124,6 +157,8 @@ The render scripts are in `assets/christmas/skins/<pack>/`. `_tools/go.sh <pack>
 Players can duel a server-run bot in two ways. While waiting alone in the 1v1 queue, the waiting screen offers four difficulty buttons under **Play a bot while you wait**. The player stays in the queue: when a real opponent arrives, the bot duel ends at once with no result or reward, and the real duel starts with a new map roll. The blue **Bot Practice** beacon to the left of the queue pad opens a private room that never matches with other players.
 
 The four difficulties are **Beginner**, **Intermediate**, **Experienced** and **Veteran**. They differ in fire rate, aim error, how often they notice and dodge incoming shots, reaction time, how much they stand still, and how quickly they move to find a clear shot. `src/shared/Bots.luau` holds these values. A bot sets the same move, jump and fire inputs a player can send and obeys the shared server fire limit. Its shots aim at the player with a small random error; it does not lead its target.
+
+Bots close long gaps to give opponents less time to dodge. A bot holding fire can take a shot as soon as cover clears. In Party Games, bots open fire sooner and reposition faster when blocked. Ricochet and Triple Shot bots keep firing while they move to find a clear path, since a bounce or side shot can still connect. Dodging accounts for the extra radius in Big Bullets.
 
 After a bot duel, **Rematch** starts the next duel immediately and the difficulty buttons change the bot for the next duel. Bot duels have no 11-match limit. The session score still counts wins against the bot.
 

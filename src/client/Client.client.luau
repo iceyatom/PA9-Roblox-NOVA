@@ -65,14 +65,49 @@ local daily=require(script.Parent.DailyRewardsMenu).new(player.PlayerGui,clear,n
 local stats=require(script.Parent.StatsMenu).new(player.PlayerGui,clear,nil,inventoryProfile)
 local quests=require(script.Parent.QuestsMenu).new(player.PlayerGui,clear,nil,inventoryProfile)
 local collections=require(script.Parent.CollectionsMenu).new(player.PlayerGui,clear,nil,inventoryProfile)
+local codes=require(script.Parent.PromoMenu).new(player.PlayerGui,clear,settingsMenu.launcher,inventory)
 local playMenu=require(script.Parent.PlayMenu).new(player,shared:WaitForChild("LobbyPlay"))
-local menus={progressionMenu,inventory,shop,daily,stats,quests,collections,settingsMenu,playMenu}
+local menus={progressionMenu,inventory,shop,daily,stats,quests,collections,codes,settingsMenu,playMenu}
 local mobileLobby
 local tutorial
 if mobile then
     mobileLobby=require(script.Parent.MobileLobby).new(player.PlayerGui,
-        {progressionMenu,inventory,shop,daily},{settingsMenu,quests,collections,stats},shop.chipRow,
+        {progressionMenu,inventory,shop,daily},{settingsMenu,codes,quests,collections,stats},shop.chipRow,
         function(toggle) return not tutorial or tutorial:allowsDrawer(toggle) end)
+else
+    -- Short windows move some launchers into the right column. Follow the
+    -- last button still on the left, leaving the same gap as the other rows.
+    local row=shop.chipRow
+    local buttons={shop.launcher,daily.launcher,stats.launcher,quests.launcher,collections.launcher}
+    local function placeBoosts()
+        local anchor=shop.launcher
+        local x=anchor.Position.X.Offset
+        local bottom=0
+        for _,button in buttons do
+            if button.Position.X==anchor.Position.X then
+                bottom=math.max(bottom,button.Position.Y.Offset+button.Size.Y.Offset)
+            end
+        end
+        local y=bottom+8
+        local viewport=shop.gui.AbsoluteSize
+        local dock=playMenu.dock
+        local bottomLimit=viewport.Y-12
+        if (viewport.X-dock.Size.X.Offset)/2<x+row.Size.X.Offset+8 then
+            bottomLimit=viewport.Y+dock.Position.Y.Offset-dock.Size.Y.Offset-8
+        end
+        shop.stackBoosts=false
+        if y+row.Size.Y.Offset>bottomLimit then
+            x+=anchor.Size.X.Offset+8
+            -- Keep both timers inside the gap between columns on narrow desktops.
+            shop.stackBoosts=viewport.X<2*x+row.Size.X.Offset
+            local height=shop.stackBoosts and 64 or row.Size.Y.Offset
+            y=anchor.Position.Y.Offset+(anchor.Size.Y.Offset-height)/2
+        end
+        row.Position=UDim2.fromOffset(x,y)
+    end
+    for _,button in buttons do button:GetPropertyChangedSignal("Position"):Connect(placeBoosts) end
+    shop.gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(placeBoosts)
+    placeBoosts()
 end
 local function openMenu()
     for _,menu in menus do
@@ -157,6 +192,7 @@ local function setMode(duel)
     stats:setAvailable(not duel)
     quests:setAvailable(not duel)
     collections:setAvailable(not duel)
+    codes:setAvailable(not duel)
     playMenu:setAvailable(not duel)
     local camera=workspace.CurrentCamera
     if camera then

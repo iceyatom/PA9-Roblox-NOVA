@@ -4,11 +4,12 @@ local Combat=require(script.Parent.Combat)
 local Bots=require(game.ReplicatedStorage.NOVA.Bots)
 local Bot={}
 
-local function brainFor(body,level)
+local function brainFor(body,level,party)
     if body.brain then return body.brain end
     local random=Random.new()
     local brain={random=random,clock=0,axis=0,moveIn=0,noSight=0,lastX=body.x,seen={},seekIn=0,avoid=0,seekTime=0}
-    brain.fireIn=level.react+level.fire*(0.5+random:NextNumber())
+    brain.interval=level.fire*(party and 0.85 or 1)
+    brain.fireIn=level.react+brain.interval*(party and 0.35 or 1)*(0.5+random:NextNumber())
     body.brain=brain
     return brain
 end
@@ -38,7 +39,7 @@ end
 function Bot.step(sim,seat,dt)
     local level=Bots.levels[sim.seats[seat].level]
     local body,target=sim.bodies[seat],sim.bodies[3-seat]
-    local brain=brainFor(body,level)
+    local brain=brainFor(body,level,sim.party)
     local random=brain.random
     brain.clock+=dt
     local sight=Combat.sight(sim.map,sim.cfg,body.x,body.y,target.x,target.y)
@@ -48,7 +49,8 @@ function Bot.step(sim,seat,dt)
     brain.moveIn-=dt
     local blocked=brain.axis~=0 and math.abs(body.x-brain.lastX)<1e-4
     brain.lastX=body.x
-    local chasing=brain.noSight>level.chase
+    local chasing=brain.noSight>level.chase*(sim.party and 0.6 or 1)
+    local distant=sight and math.abs(target.x-body.x)>level.range
     if brain.moveIn<=0 or blocked then
         brain.moveIn=0.4+1.1*random:NextNumber()
         if blocked then
@@ -56,7 +58,7 @@ function Bot.step(sim,seat,dt)
             body.jump=true
             brain.avoid=0.9
         elseif brain.avoid<=0 and random:NextNumber()<level.pause then brain.axis=0
-        elseif chasing and math.abs(target.x-body.x)>1 then brain.axis=target.x>body.x and 1 or -1
+        elseif distant or (chasing and math.abs(target.x-body.x)>1) then brain.axis=target.x>body.x and 1 or -1
         else brain.axis=random:NextNumber()<0.5 and -1 or 1 end
     end
     local axis=brain.axis
@@ -83,6 +85,8 @@ function Bot.step(sim,seat,dt)
 
     -- Dodging: each incoming shot is noticed once, by chance, after a reaction delay.
     local seen={}
+    local soonest=0.9
+    local clearance=sim.cfg.BulletRadius+0.32
     for _,bullet in sim.bullets do
         if bullet.seat~=seat then
             local note=brain.seen[bullet.id] or {at=brain.clock+level.react,aware=random:NextNumber()<level.dodge}
@@ -90,9 +94,10 @@ function Bot.step(sim,seat,dt)
             if note.aware and brain.clock>=note.at then
                 local speed=bullet.vx*bullet.vx+bullet.vy*bullet.vy
                 local t=speed>0 and ((body.x-bullet.x)*bullet.vx+(body.y-bullet.y)*bullet.vy)/speed or -1
-                if t>0 and t<0.9 then
+                if t>0 and t<soonest then
                     local cx,cy=bullet.x+bullet.vx*t,bullet.y+bullet.vy*t
-                    if math.abs(cx-body.x)<0.9 and math.abs(cy-body.y)<0.95 then
+                    if math.abs(cx-body.x)<sim.cfg.BodyWidth/2+clearance and math.abs(cy-body.y)<sim.cfg.BodyHeight/2+clearance then
+                        soonest=t
                         -- Jump over flat shots; step out from under steep ones.
                         if math.abs(bullet.vy)<math.abs(bullet.vx)*0.7 and body.grounded then body.jump=true
                         else axis=body.x>=cx and 1 or -1 end
@@ -105,11 +110,19 @@ function Bot.step(sim,seat,dt)
     body.axis=axis
 
     brain.fireIn-=dt
+    if sight and brain.holding then brain.fireIn=0 end
     if brain.fireIn<=0 then
-        if sight or random:NextNumber()>=level.patience then
-            brain.fireIn=level.fire*(0.7+0.6*random:NextNumber())
+        brain.holding=false
+        -- A blocked center ray says little about rebounds or the two side shots.
+        -- Keep seeking a better position even while firing these volleys.
+        if sight or sim.cfg.Bounces or sim.cfg.TripleSpread or random:NextNumber()>=level.patience then
+            brain.fireIn=brain.interval*(0.75+0.5*random:NextNumber())
             Combat.fire(sim,seat,body.lastShot+1,math.rad(level.spread)*(2*random:NextNumber()-1))
-        else brain.fireIn=0.25 end
+        else
+            -- Keep the shot ready for a short opening without rerolling patience every tick.
+            brain.fireIn=0.25
+            brain.holding=true
+        end
     end
 end
 

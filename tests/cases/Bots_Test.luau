@@ -137,6 +137,46 @@ return function(t)
         d.dropReceipts["bot/1"].chance=10;assert(not I.validate(d))
         d.dropReceipts["bot/1"].chance=30;d.dropReceipts["bot/1"].bot="yes";assert(not I.validate(d))
     end)
+    -- Freeze movement so a bot cannot accidentally find an opening during the test.
+    local function behindCover(level,mode)
+        local Bot=require(server.Bot)
+        local cfg=mode and require(shared.PartyModes).config(Config,mode) or Config
+        local rows=table.create(12,string.rep(".",20))
+        local map=Map.compile(rows,{Vector2.new(3.5,11.5),Vector2.new(16.5,11.5)},true)
+        map.shot={{x=9,y=11,x2=10,y2=12}}
+        local sim=Match.new(map,cfg,nil,mode~=nil)
+        sim.seats={Bots.key(level),"target"}
+        local clock=0
+        sim.fireClock=function() return clock end
+        return sim,function()
+            clock+=Config.Step
+            Bot.step(sim,1,Config.Step)
+        end
+    end
+    t.test("all difficulties keep firing ricochets and side shots behind cover",function()
+        for _,level in Bots.order do
+            for _,mode in {2,4} do
+                local sim,tick=behindCover(level,mode)
+                for _=1,3/Config.Step do tick() end
+                local shots=sim.bodies[1].acceptedShots
+                assert(shots and shots>=2 and shots<=36)
+                assert(#sim.bullets==shots*(mode==4 and 3 or 1))
+                assert(sim.bodies[1].brain.noSight>2.9)
+            end
+        end
+    end)
+    t.test("Veteran takes a brief opening without skipping its next cooldown",function()
+        for _,mode in {false,1,3,5} do
+            local sim,tick=behindCover("veteran",mode or nil)
+            for _=1,20 do tick() end
+            assert(#sim.bullets==0)
+            sim.map.shot={}
+            tick()
+            assert(#sim.bullets==1)
+            tick()
+            assert(sim.bodies[1].lastShot==1)
+        end
+    end)
     t.test("bots fire within the shared rate limit and finish their duels",function()
         local sim=botDuel("veteran","veteran",120)
         assert(sim.phase=="Results",sim.phase)

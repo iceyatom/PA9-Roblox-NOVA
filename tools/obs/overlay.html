@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' file:; script-src 'self' file:; style-src 'self' 'unsafe-inline' file:">
+<title>NOVA • Stream rewards</title>
+<style>
+* {box-sizing:border-box}
+html,body {margin:0;width:100%;height:100%;background:transparent;overflow:hidden}
+body {display:grid;place-items:center;font-family:"Segoe UI",sans-serif;color:white;font-weight:700}
+[hidden]{display:none!important}
+#frame {position:absolute;top:50%;left:50%;width:640px;height:232px;transform-origin:0 0}
+#card {position:absolute;inset:6px 7px 10px;border-radius:23px;isolation:isolate;overflow:clip;
+ background:radial-gradient(ellipse 43% 119% at 84% 68%,#6431bc 0%,#35196f 40%,transparent 86%),
+ linear-gradient(118deg,#19182d 0%,#111022 59%,#261443 100%);
+ box-shadow:inset 0 0 0 2px #aa90ff82,0 4px 8px #03020b6b}
+#card:before {position:absolute;inset:0;content:"";z-index:-1;
+ background:repeating-linear-gradient(118deg,transparent 0 15px,#d7b6ff14 15px 17px);
+ mask-image:linear-gradient(90deg,transparent 52%,black)}
+header {display:flex;align-items:center;gap:16px;height:56px;padding:0 23px;
+ background:#0a0918a1;border-bottom:1px solid #b4a6ff42;margin:2px 2px 0;border-radius:21px 21px 0 0}
+.stat {display:flex;align-items:center;gap:9px;white-space:nowrap}
+header.long {gap:11px;padding:0 19px}
+header.long .stat {gap:7px}
+header.long .stat span {font-size:14px;letter-spacing:.35px}
+header.long .stat b {font-size:26px}
+.stat svg{width:26px;height:26px;stroke:#74f8c8;stroke-width:2.2;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.stat b {font:900 28px/1 "Segoe UI Black","Segoe UI",sans-serif;font-variant-numeric:tabular-nums}
+.stat span {color:#d5d2eb;font:800 16px "Segoe UI",sans-serif;letter-spacing:.7px}
+#clock svg{stroke:#beabff}
+#clock.urgent b,#clock.urgent svg{color:#ffbe66;stroke:#ffbe66}
+.separator{width:2px;height:24px;background:#ffffff25}
+.brand {display:flex;align-items:center;gap:9px;margin-left:auto;font:italic 900 23px "Arial Black",sans-serif;letter-spacing:-1.1px;color:#f7f4ff}
+.brand svg{width:25px;height:24px}
+main{position:absolute;left:26px;top:70px;width:380px}
+#prompt {font-size:16px;letter-spacing:2.9px;color:#bbabff;font-weight:800}
+#code {display:block;white-space:nowrap;width:max-content;font:900 65px/1.08 "Segoe UI Black","Arial Black",sans-serif;letter-spacing:2px;
+ text-shadow:0 4px 0 #6245b6,0 0 18px #9672ff42;transform-origin:left center}
+.reward {display:flex;gap:9px;align-items:center;color:#77ffcf;font-size:25px;font-weight:800;line-height:36px;margin-top:2px}
+.reward svg {width:26px;height:26px;stroke:currentColor;stroke-width:2.1;fill:none;stroke-linejoin:round}
+.art {position:absolute;right:5px;top:55px;width:222px;height:154px;display:grid;place-items:center}
+.art:before{content:"";width:270px;height:260px;position:absolute;
+ background:repeating-conic-gradient(from -10deg,#c6a9ff70 0 6deg,transparent 6deg 19deg);
+ mask-image:radial-gradient(ellipse closest-side,#000 10%,transparent 94%);z-index:-1}
+#case {position:absolute;width:207px;top:-24px;filter:drop-shadow(0 7px 6px #100123ba)}
+.case-badge{position:absolute;top:73px;left:47px;background:#e52252;border:2px solid #ff879f;
+ transform:skewY(10deg);border-radius:5px;line-height:23px;width:55px;text-align:center;
+ font:900 16px "Segoe UI Black",sans-serif;letter-spacing:1px;box-shadow:0 2px 6px #190627}
+#gem {width:165px;height:145px;filter:drop-shadow(0 7px 9px #140835)}
+.spark{position:absolute;color:#ffedac;font-size:32px;line-height:1;text-shadow:0 0 10px #fff6a9}
+.a{top:12px;right:19px}.b{bottom:22px;left:7px;font-size:24px}
+.track{position:absolute;bottom:0;height:6px;left:0;right:0;background:#fafafa19}
+#bar{width:100%;height:100%;background:linear-gradient(90deg,#7654ff,#bf8bff 62%,#77ffcf);transition:width .38s ease}
+#preview {position:absolute;right:22px;bottom:10px;font-size:12px;letter-spacing:2px;color:white;background:#241653;padding:1px 7px;border-radius:3px}
+</style>
+</head>
+<body>
+<div id="frame" hidden>
+<section id="card">
+ <header>
+  <div class="stat"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="4"/><path d="M2 21v-2a6 6 0 0 1 6-6h2a6 6 0 0 1 6 6v2M16 4a4 4 0 0 1 0 8m2 2q4 1 4 6"/></svg><b id="left"></b><span>CLAIMS LEFT</span></div>
+  <div class="separator"></div>
+  <div class="stat" id="clock"><svg viewBox="0 0 24 24"><circle cx="12" cy="13.5" r="9"/><path d="M12 8v6l3 1M9 1h6m-3 0v3m7 2 2-2"/></svg><b id="time"></b><span>TIME LEFT</span></div>
+  <div class="brand"><svg viewBox="0 0 28 26" fill="#aa89ff"><path d="M6 2h9l7 12 2-12h4l-5 22h-7L8 11 5 24H0z"/></svg>NOVA</div>
+ </header>
+ <main>
+  <div id="prompt">REDEEM CODE</div>
+  <div id="code"></div>
+  <div class="reward"><svg viewBox="0 0 24 24"><path d="M2 8h20v5H2zm2 5v9h16v-9M12 8v14M12 8C0 8 5-4 12 8c7-12 12 0 0 0Z"/></svg><span id="prize"></span></div>
+ </main>
+ <div class="art">
+  <svg width="0" height="0" style="position:absolute"><filter id="rose" color-interpolation-filters="sRGB"><feColorMatrix values="1.35 0 0 0 0   0 .61 0 0 0   0 0 .72 0 0   0 0 0 1 0"/></filter></svg>
+  <img id="case" style="filter:url(#rose) drop-shadow(0 7px 6px #100123ba)" src="stream-crate.png" alt="">
+  <div class="case-badge" id="live">LIVE</div>
+  <svg id="gem" viewBox="0 0 150 144" hidden>
+   <path fill="#be99ff" d="M23 73 6 35l32 7 22 81zm79 50 6-81 36-14-4 48z"/>
+   <path fill="#6741ee" d="M23 73 6 35l50 73zm79 50 42-95-4 48z"/>
+   <path fill="#87fff6" d="m78 3 35 46-35 89-42-83z"/>
+   <path fill="#3179ea" d="m78 3-3 68-39-16zm-3 68 38-22-35 89z"/>
+   <path fill="#41cdea" d="m75 71 3 67-42-83z"/>
+   <path fill="#daffff" d="m78 3 3 59 32-13-38 22z"/>
+  </svg>
+  <div class="spark a">✦</div><div class="spark b">✦</div>
+ </div>
+ <div class="track"><div id="bar"></div></div>
+ <div id="preview" hidden>PREVIEW</div>
+</section>
+</div>
+<script src="display.js"></script>
+</body>
+</html>
