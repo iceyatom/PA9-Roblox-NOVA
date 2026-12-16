@@ -64,7 +64,7 @@ function Service:canMoveInTutorial(player)
     local r=self.records[player]
     local data=r and r.data
     if not data then return nil end
-    return data.tutorialEnded or r.tutorialWalkReady==true and Model.tutorialCrateStepDone(data)
+    return data.tutorialEnded or r.tutorialWalkReady==true and Model.tutorialCrateStepDone(data) and Model.tutorialPackOwned(data)
 end
 function Service:snapshot(player)
     local r=self.records[player]
@@ -316,6 +316,9 @@ function Service:request(player,action,id,key)
         end
         if not r.data.tutorialEnded and not Model.tutorialCrateStepDone(r.data) then
             return {ok=false,message="Finish opening your first crate."}
+        end
+        if not r.data.tutorialEnded and not Model.tutorialPackOwned(r.data) then
+            return {ok=false,message="Redeem your Prestige Zero pack in Progression."}
         end
         r.tutorialWalkReady=true
         return {ok=true}

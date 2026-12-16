@@ -19,7 +19,6 @@ function Music.new()
         local sound=Instance.new("Sound")
         sound.Name=track.name
         sound.SoundId=track.id
-        sound.Volume=.2
         sound.SoundGroup=Mix.music
         sound.Parent=folder
         self.sounds[index]=sound
@@ -29,6 +28,11 @@ function Music.new()
             self:playTrack(0)
         end)
     end
+    local function updateVolume()
+        for _,sound in self.sounds do sound.Volume=.2*Mix.music.Volume end
+    end
+    Mix.music:GetPropertyChangedSignal("Volume"):Connect(updateVolume)
+    updateVolume()
     folder.Parent=SoundService
     return self
 end

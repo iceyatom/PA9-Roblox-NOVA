@@ -8,22 +8,32 @@ local progression=require(script.Parent.ProgressionService).new()
 local inventory=require(script.Parent.InventoryService).new()
 local CrateDrop=require(shared.CrateDrop)
 local Bots=require(shared.Bots)
-local function recordStats(player,sim,outcome,seat)
+local function recordStats(player,sim,outcome,seat,opponentStreak)
     local body=sim.bodies[seat]
     -- Returns the quest rows this result moved, for the results screen.
     return inventory:recordStats(player,{key=("%s/%d/%d/%d"):format(inventory.session,sim.roomId,sim.round,player.UserId),
         party=sim.party==true,mapId=sim.map.id,mapName=sim.map.title or sim.map.id,outcome=outcome,shots=body.acceptedShots or 0,hits=body.hits or 0,
-        flawless=outcome=="win" and sim.reason=="Elimination" and body.hp==sim.cfg.Health,time=os.time()})
+        flawless=outcome=="win" and sim.reason=="Elimination" and body.hp==sim.cfg.Health,
+        opponentStreak=opponentStreak,time=os.time()})
 end
 inventory.questXP=function(player,amount) return progression:grant(player,amount,"Quest rewards") end
 local lobbies
 lobbies = require(script.Parent.Lobbies).new(map,Config,Maps.choose,function(sim)
     -- Bot duels pay XP by difficulty and roll for crates at half chance.
     local bot=sim.botDuel==true
+    local opponentStreak
+    if not bot and sim.winner~=0 and sim.reason=="Elimination" then
+        -- The losing seat may be recorded first, which resets its streak.
+        opponentStreak=inventory:winStreak(sim.seats[3-sim.winner])
+    end
     for i,p in sim.seats do
         if Bots.is(p) then continue end
         inventory:finishTutorial(p)
-        if not bot then sim.questRecaps[i]=recordStats(p,sim,sim.winner==0 and "draw" or sim.winner==i and "win" or "loss",i) end
+        if not bot then
+            local won=sim.winner==i
+            local outcome=sim.winner==0 and "draw" or won and "win" or "loss"
+            sim.questRecaps[i]=recordStats(p,sim,outcome,i,won and opponentStreak or nil)
+        end
         local opponent=sim.seats[3-i]
         local botLevel=Bots.is(opponent) and opponent.level or nil
         local outcome=CrateDrop.outcome(sim.winner,sim.reason,i)
@@ -76,6 +86,7 @@ local state = remote("State")
 local input = remote("Input")
 local sideDuelInvite=Instance.new("RemoteFunction")
 sideDuelInvite.Name="SideDuelInvite"
+for i,station in sideDuels do sideDuelInvite:SetAttribute("Station"..i.."Party",station.party) end
 sideDuelInvite.Parent=shared
 inventory.crateOpened=require(script.Parent.LobbyCrates).broadcast(world,remote("LobbyCrates"),inventory.canUse)
 local function broadcast(room)
@@ -155,8 +166,8 @@ local function enterBots(p)
     flush()
     return true
 end
-local function enterSideDuel(left,right)
-    if not lobbies:joinSideDuel(left,right) then return false end
+local function enterSideDuel(left,right,party)
+    if not lobbies:joinSideDuel(left,right,party) then return false end
     removeCharacter(left)
     removeCharacter(right)
     flush()
@@ -169,10 +180,10 @@ local function returnToLobby(p)
     spawnInLobby(p)
 end
 
-lobbies.sessionEnded=function(p,sideDuel)
+lobbies.sessionEnded=function(p,sideDuel,party)
     if p.Parent~=Players then return end
     if sideDuel then
-        lobbies:join(p)
+        lobbies:join(p,party)
         return
     end
     state:FireClient(p,{phase="Lobby"})
@@ -207,7 +218,7 @@ sideDuelInvite.OnServerInvoke=function(p,index,userId)
     if not opponent or opponent.UserId~=userId then return false end
     local left,right=opponent,p
     if seat==2 then left,right=p,opponent end
-    if not enterSideDuel(left,right) then return false end
+    if not enterSideDuel(left,right,station.party) then return false end
     sideDuelInvite:SetAttribute(attr,nil)
     return true
 end
@@ -286,7 +297,7 @@ input.OnServerEvent:Connect(function(p,kind,lobbyId,round,a,b)
     if kind == "leave" and (phase == "Results" or phase == "Waiting") then
         if entry.room.sideDuel then
             lobbies:remove(p)
-            lobbies:join(p)
+            lobbies:join(p,entry.room.sim.party)
             flush()
         else
             returnToLobby(p)

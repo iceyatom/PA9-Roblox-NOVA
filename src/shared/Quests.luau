@@ -2,6 +2,8 @@
 -- quest state; it shares the leased inventory profile with career stats.
 local Catalog=require(script.Parent.InventoryCatalog)
 local SeasonOne=require(script.Parent.SeasonOne)
+local Mystic=require(script.Parent.Mystic)
+local Stats=require(script.Parent.Stats)
 local Quests={DaySeconds=86400,DailyCount=3,WeeklyCount=3,Limit=2^52,RecapRows=4}
 local partyReceiptLimit=128
 
@@ -66,9 +68,16 @@ Quests.career={
     career("c_crates","cratesOpened","Collector","Open %s crates",{5,25,100,250,500},
         bundle(nil,nil,15),bundle(nil,nil,30),bundle(5,nil,60)),
 }
+local function expert(id,stat,title,text,single)
+    local final=bundle(10,60,60)
+    table.insert(final,2,{id=Mystic.id,quantity=1})
+    return career(id,stat,title,text,{1,3,5,10,20},bundle(3,30),bundle(10,nil,60),final,single)
+end
 Quests.expert={
-    career("c_flawless","flawlessWins","Untouchable","Win %s duels without taking a hit",{1,5,15,40,100},
-        bundle(3,30),bundle(10,nil,60),bundle(20,60,60),"Win a duel without taking a hit"),
+    expert("c_flawless","flawlessWins","Untouchable","Win %s duels without taking a hit","Win a duel without taking a hit"),
+    expert("c_streak_breaker","streakBreakWins","Streak Breaker",
+        ("Win %%s duels against players on win streaks of %d or more"):format(Stats.StreakBreakMinimum),
+        ("Defeat a player on a win streak of %d or more"):format(Stats.StreakBreakMinimum)),
 }
 local careerGroups={"career","expert"}
 local pools={daily=Quests.daily,weekly=Quests.weekly}

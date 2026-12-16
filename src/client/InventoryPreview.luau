@@ -51,6 +51,7 @@ function Preview.stopSounds(parent)
     end
 end
 function Preview.sound(parent,item)
+    if Mix.effects.Volume==0 then return end
     if not item.setId and (not item.sound or item.sound=="") then return end
     for i=#voices,1,-1 do if not voices[i].Parent then table.remove(voices,i) end end
     if #voices>=8 then table.remove(voices,1):Destroy() end

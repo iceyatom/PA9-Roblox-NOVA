@@ -31,7 +31,15 @@ local stage={
     open={"Open your crate","Choose Open 1 to reveal your reward."},
     opening={"Open your crate","Your crate is opening."},
     reward={"See what you got","Choose Continue when you’re ready."},
-    leave={"Head to the 1v1 pad","Close Inventory to follow the purple arrows."},
+    leave={"Crate opened","Close Inventory to return to the lobby."},
+    progression={"Explore Progression","Select your player card to open Progression."},
+    preview={"Explore the Prestiges","Use the right arrow to preview Prestige 1 and its skin pack."},
+    previewNext={"Each Prestige has a pack","Reach a Prestige to claim its pack. Preview Prestige 2 next."},
+    back={"Return to Prestige Zero","Use the left arrow to go back to Prestige 0 for your free pack."},
+    redeem={"Claim your Prestige Zero pack","Choose Redeem pack to add all four cosmetics to your inventory."},
+    redeeming={"Claiming your pack","Waiting for your rewards…"},
+    packReveal={"Prestige Zero pack claimed","Check out your new cosmetics, then choose Continue."},
+    progressionClose={"Ready for your first duel","Close Progression to follow the purple arrows."},
     dismiss={"Back to the walkthrough","Close this panel to continue."},
     match={"Play your first 1v1","Follow the purple arrows to the pad. Finish a duel to complete the tutorial."},
 }
@@ -71,9 +79,13 @@ local function targetBounds(node,size)
 end
 
 local function blocker(parent,name)
-    local button=W.button(parent,name,0,0,0,0,"",false)
+    -- Absorb input without the hover and click sounds attached by W.button.
+    local button=Instance.new("TextButton")
+    button.Name=name;button.Text="";button.BorderSizePixel=0
+    button.Size=UDim2.fromOffset(0,0)
     button.ZIndex=1;button.BackgroundColor3=shade
     button.AutoButtonColor=false;button.Selectable=false;button.Active=true
+    button.Parent=parent
     return button
 end
 
@@ -81,8 +93,8 @@ local function revealContinue(reveal)
     return reveal.overlay and reveal.overlay:FindFirstChild("Continue")
 end
 
-function Tutorial.new(playerGui,daily,inventory,mobileLobby,openMenu)
-    local self=setmetatable({daily=daily,inventory=inventory,mobileLobby=mobileLobby,openMenu=openMenu,
+function Tutorial.new(playerGui,daily,inventory,progression,mobileLobby,openMenu)
+    local self=setmetatable({daily=daily,inventory=inventory,progression=progression,mobileLobby=mobileLobby,openMenu=openMenu,
         inLobby=true,elapsed=0},Tutorial)
     local gui=Instance.new("ScreenGui")
     gui.Name="NOVAFirstTimeTutorial";gui.ResetOnSpawn=false;gui.DisplayOrder=70;gui.Enabled=false
@@ -186,6 +198,7 @@ function Tutorial:allowsMenu(menu)
     if not data then return true end
     local key=self:target(data,nil)
     return key=="dailyMenu" and menu==self.daily or key=="inventory" and menu==self.inventory
+        or key=="progression" and menu==self.progression
 end
 
 function Tutorial:allowsDrawer(toggle)
@@ -216,7 +229,24 @@ end
 
 function Tutorial:target(data,currentMenu)
     local daily,inventory=self.daily,self.inventory
-    if currentMenu and currentMenu~=daily and currentMenu~=inventory then return "dismiss",currentMenu.close end
+    local progression=self.progression
+    if currentMenu and currentMenu~=daily and currentMenu~=inventory and currentMenu~=progression then
+        return "dismiss",currentMenu.close
+    end
+    if progression.opened then
+        local reveal=progression.packReveal.root
+        if reveal then return "packReveal",reveal:FindFirstChild("Continue",true) end
+        if progression.packBusy then return "redeeming" end
+        if not Inventory.tutorialCrateStepDone(data) then return "dismiss",progression.close end
+        if Inventory.tutorialPackOwned(data) then return "progressionClose",progression.close end
+        -- Remember the preview on the way back through Prestige 1.
+        if progression.selected>=3 then self.previewed=true end
+        if not self.previewed then
+            return progression.selected==1 and "preview" or "previewNext",progression.forward
+        end
+        if progression.selected>1 then return "back",progression.previous end
+        return "redeem",progression.packMenu.redeem
+    end
     if daily.opened and daily.reveal.active then return "dailyReveal",revealContinue(daily.reveal) end
     if inventory.opened and inventory.reveal.active then return "reward",revealContinue(inventory.reveal) end
     if inventory.opened then
@@ -232,6 +262,10 @@ function Tutorial:target(data,currentMenu)
     if Inventory.tutorialCrateStepDone(data) then
         if inventory.opened then return "leave",inventory.close,inventory.overlay end
         if daily.opened then return "dailyClose",daily.close,daily.overlay end
+        if not Inventory.tutorialPackOwned(data) then
+            local button=self:launcher(progression)
+            return "progression",button,button:FindFirstAncestorWhichIsA("ScrollingFrame")
+        end
         return "match"
     end
     if daily.opened then return "dailyClose",daily.close,daily.overlay end

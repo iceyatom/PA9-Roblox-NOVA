@@ -57,11 +57,10 @@ function Lobbies:joinPrivate(player)
     return entry
 end
 
-function Lobbies:joinSideDuel(left,right)
+function Lobbies:joinSideDuel(left,right,party)
     if left==right or self.membership[left] or self.membership[right] then return false end
-    local room=self:create(true)
+    local room=self:create(true,party)
     room.sideDuel=true
-    room.sim.cfg.SessionMatchLimit=1
     for _,player in {left,right} do
         self.membership[player]={room=room,seat=assert(room.sim:join(player))}
     end
@@ -116,9 +115,11 @@ function Lobbies:intent(player,roomId,round,kind,a,b)
     local entry=self.membership[player]
     if not entry or entry.room.id~=roomId then return false end
     local room=entry.room
+    if room.sideDuel and kind=="bot" then return false end
     local accepted=room.sim:intent(entry.seat,round,kind,a,b)
     if accepted and (kind=="rematch" or kind=="bot") then
-        self.dirty[room.id]=true
+        if room.sideDuel and room.sim.phase=="Waiting" then self:closeSession(room)
+        else self.dirty[room.id]=true end
         self:pairWaiting()
     end
     return accepted
@@ -141,7 +142,7 @@ function Lobbies:closeSession(room)
     self.dirty[room.id]=nil
     table.clear(room.sim.seats)
     for _,player in players do
-        if self.sessionEnded then self.sessionEnded(player,room.sideDuel) end
+        if self.sessionEnded then self.sessionEnded(player,room.sideDuel,sim.party) end
     end
     return true
 end

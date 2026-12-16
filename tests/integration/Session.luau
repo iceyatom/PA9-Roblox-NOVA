@@ -348,10 +348,11 @@ return function()
     local function sideDuels()
         local Match=require(game.ServerScriptService.NOVA.Match)
         local original=Match.new
-        Match.new=function(map,cfg,choose)
+        Match.new=function(map,cfg,choose,party)
             local tuned=table.clone(cfg);tuned.Countdown=.25;tuned.MapRollDuration=.5;tuned.SessionReturnDelay=15
-            return original(map,tuned,choose)
+            return original(map,tuned,choose,party)
         end
+        local party=test:GetTestArgs()=="NOVA/side-duel-invite"
         local function view(p) return request(p,"sideDuelState") end
         local function phase(p,name)
             return untilTrue(function()
@@ -382,7 +383,12 @@ return function()
         for _,p in pair do prepare(p) end
         local stations=workspace.NOVALobby.SideDuels
         assert(#stations:GetChildren()==4)
+        for i=1,4 do
+            local sign=stations[("Station%02d"):format(i)].Monitor.Matchup.Title.Text
+            assert(sign:find(i>=3 and "PARTY GAMES 1V1" or "DIRECT 1V1",1,true))
+        end
         local first,second=stations.Station01,stations.Station02
+        if party then first,second=stations.Station03,stations.Station04 end
         stand(left,first.Blue.Pad)
         stand(right,second.Red.Pad)
         untilTrue(function()
@@ -390,13 +396,14 @@ return function()
         end,5,"pads show occupancy")
         task.wait(2)
         assert(left.Character and right.Character and view(regular).phase=="Waiting","Different stations must not pair")
-        if test:GetTestArgs()=="NOVA/side-duel-invite" then
+        if party then
             untilTrue(function() return request(right,"sideDuelInvite")==left.DisplayName end,6,"waiting opponent popup")
+            assert(request(right,"sideDuelInviteTitle")=="PARTY GAMES 1V1")
             assert(request(regular,"sideDuelInvite")=="","Regular queue showed a direct-duel invite")
             local offset=workspace.NOVALobby.Floor.CFrame.RightVector*10+Vector3.new(0,3.8,0)
             left.Character:PivotTo(CFrame.new(first.Blue.Pad.Position+offset))
             untilTrue(function() return request(right,"sideDuelInvite")=="" end,6,"invite clears after leaving pad")
-            assert(request(right,"sideDuelTryStaleInvite",left.UserId)==true,"Accepted an expired invite")
+            assert(request(right,"sideDuelTryStaleInvite",{station=3,userId=left.UserId})==true,"Accepted an expired invite")
             right.Character:PivotTo(CFrame.new(second.Red.Pad.Position+offset))
             stand(left,first.Blue.Pad)
             untilTrue(function() return request(right,"sideDuelInvite")==left.DisplayName end,6,"new invite after returning to pad")
@@ -406,23 +413,48 @@ return function()
             stand(right,first.Red.Pad)
         end
         local a,b=phase(left,"Playing"),phase(right,"Playing")
-        assert(a.lobby==b.lobby and a.lobby~=publicRoom and a.session.limit==1)
+        assert(a.lobby==b.lobby and a.lobby~=publicRoom and a.session.limit==11 and b.session.limit==11)
+        assert(a.party==party and b.party==party and (not party or a.modifier and a.modifier==b.modifier))
         assert(a.players[1].uid==left.UserId and a.players[2].uid==right.UserId and view(regular).phase=="Waiting")
         assert(first.Blue.LightRing.Material~=Enum.Material.Neon and first.Red.LightRing.Material~=Enum.Material.Neon)
         assert(second.Red.LightRing.Material~=Enum.Material.Neon,"Stepping off did not clear the other station")
-        request(left,"sessionWin")
-        a,b=phase(left,"Results"),phase(right,"Results")
-        assert(a.session.complete and b.session.complete and not a.rematch and not b.rematch)
-        request(left,"leave")
-        local joined=phase(left,"Playing")
-        assert(joined.lobby==publicRoom and joined.session.limit>1)
-        local timed=untilTrue(function()
-            local snapshot=view(right)
-            return snapshot.phase=="Waiting" and snapshot.lobby~=a.lobby and snapshot
-        end,20,"automatic public queue handoff")
-        assert(timed.session.played==0 and not right.Character)
+        local directRoom=a.lobby
+        local matches=party and 2 or 11
+        for game=1,matches do
+            assert(a.lobby==directRoom and b.lobby==directRoom and a.session.game==game and b.session.game==game)
+            local modifier=a.modifier
+            request(left,"sessionWin")
+            a,b=phase(left,"Results"),phase(right,"Results")
+            assert(a.session.played==game and b.session.played==game and a.session.wins[1]==game and b.session.wins[1]==game)
+            assert(a.session.complete==(game==11) and b.session.complete==(game==11))
+            assert(a.rematch==(game<11) and b.rematch==(game<11))
+            note(("Direct %s match %d: both clients show %d-0"):format(party and "Party Games" or "1v1",game,game))
+            if game<matches then
+                request(left,"vote");request(right,"vote")
+                a,b=phase(left,"Playing"),phase(right,"Playing")
+                if party then assert(a.modifier and a.modifier~=modifier and a.modifier==b.modifier) end
+            end
+        end
+        if party then
+            request(left,"leave")
+            local joined=phase(left,"Playing")
+            assert(joined.party and joined.lobby~=directRoom and joined.session.played==0)
+            assert(phase(right,"Playing").lobby==joined.lobby and view(regular).phase=="Waiting")
+            note("Leaving a direct Party Games session hands both rivals to the Party Games queue")
+        else
+            request(left,"forceRematch");request(right,"forceRematch")
+            assert(view(left).round==a.round and view(right).phase=="Results","Votes started match 12")
+            request(left,"leave")
+            local joined=phase(left,"Playing")
+            assert(joined.lobby==publicRoom and joined.session.limit==11)
+            local timed=untilTrue(function()
+                local snapshot=view(right)
+                return snapshot.phase=="Waiting" and snapshot.lobby~=directRoom and snapshot
+            end,20,"automatic public queue handoff")
+            assert(timed.session.played==0 and not right.Character)
+            note("Final votes were blocked and both manual and timed handoffs used the Standard queue")
+        end
         Match.new=original
-        note("Verified station isolation, occupancy feedback, one direct round, and both paths into the regular queue")
     end
     local function party()
         local p1=untilTrue(function() return next(ready) end,45,"party pad client")

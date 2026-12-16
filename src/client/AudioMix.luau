@@ -1,22 +1,33 @@
 local Players=game:GetService("Players")
 local SoundService=game:GetService("SoundService")
 local player=Players.LocalPlayer
+local Mix={}
+local sessionMute={}
 
 local function group(name,attribute)
-    local existing=SoundService:FindFirstChild(name)
-    if existing and existing:IsA("SoundGroup") then return existing end
-    local channel=Instance.new("SoundGroup")
-    channel.Name=name
+    local channel=SoundService:FindFirstChild(name)
+    if not channel or not channel:IsA("SoundGroup") then
+        channel=Instance.new("SoundGroup")
+        channel.Name=name
+        channel.Parent=SoundService
+    end
     local function refresh()
-        channel.Volume=player:GetAttribute(attribute)==true and 0 or 1
+        if sessionMute[channel]==nil then
+            channel.Volume=player:GetAttribute(attribute)==true and 0 or 1
+        end
     end
     player:GetAttributeChangedSignal(attribute):Connect(refresh)
     refresh()
-    channel.Parent=SoundService
     return channel
 end
 
-return {
-    music=group("NOVAMusicMix","MusicMuted"),
-    effects=group("NOVASoundEffectsMix","SoundEffectsMuted"),
-}
+Mix.music=group("NOVAMusicMix","MusicMuted")
+Mix.effects=group("NOVASoundEffectsMix","SoundEffectsMuted")
+
+function Mix.setMuted(channel,muted)
+    -- Keep the player's current choice while the inventory save replicates.
+    sessionMute[channel]=muted
+    channel.Volume=muted and 0 or 1
+end
+
+return Mix

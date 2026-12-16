@@ -9,7 +9,6 @@ local player=Players.LocalPlayer
 local shared=game.ReplicatedStorage.NOVA
 local Quests=require(shared.Quests)
 local Catalog=require(shared.InventoryCatalog)
-local SeasonOne=require(shared.SeasonOne)
 local W=require(script.Parent.Widgets)
 local Style=require(script.Parent.InventoryStyle)
 local MobilePanel=require(script.Parent.MobilePanel)
@@ -43,8 +42,8 @@ local function rewardLines(reward)
     local boosts={}
     for _,entry in reward.items or {} do
         local item=Catalog.byId[entry.id]
-        if entry.id==SeasonOne.id then
-            table.insert(lines,("%s Season 1 Crates"):format(Quests.commas(entry.quantity)))
+        if item and item.category=="crates" then
+            table.insert(lines,("%s %s%s"):format(Quests.commas(entry.quantity),item.name,entry.quantity==1 and "" or "s"))
         elseif item and item.tokenKind then
             table.insert(boosts,("2× %s (%dm)"):format(item.tokenKind=="xp" and "XP" or "Crates",item.minutes))
         end

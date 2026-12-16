@@ -33,6 +33,9 @@ end
 function Inventory.tutorialCrateStepDone(data)
     return data.daily.day>0 and (data.openSequence>0 or data.stats.cratesOpened>0 or not data.owned[SeasonOne.id])
 end
+function Inventory.tutorialPackOwned(data)
+    return PrestigePacks.owned(data.owned,PrestigePacks.list[1])
+end
 function Inventory.validate(raw)
     if type(raw)~="table" or type(raw.owned)~="table" or type(raw.equipped)~="table"
         or type(raw.favorites)~="table" or not integer(raw.shards,1000000000) then return nil end

@@ -4,6 +4,7 @@ local TweenService = game:GetService("TweenService")
 local Mix = require(script.Parent.AudioMix)
 local Faceoff = require(script.Parent.Faceoff)
 local Config = require(game.ReplicatedStorage.NOVA.Config)
+local songVolume = .16
 local tracks = {
     {"Grid Rush", "138323745663156"},
     {"Phase Shift", "125585739800022"},
@@ -22,7 +23,7 @@ function Music.new()
         s.SoundId = "rbxassetid://"..id
         s.Looped = loop
         s.SoundGroup = loop and Mix.music or Mix.effects
-        s.Volume = loop and .16 or .24
+        s.Volume = loop and songVolume*Mix.music.Volume or .24
         s.Parent = folder
         return s
     end
@@ -30,6 +31,10 @@ function Music.new()
     for i,track in tracks do
         self.songs[i] = sound(track[1],track[2],true)
     end
+    Mix.music:GetPropertyChangedSignal("Volume"):Connect(function()
+        if self.active then self.active.Volume = songVolume*Mix.music.Volume end
+        if self.fade and Mix.music.Volume==0 then self.fade:Cancel(); self.fade=nil end
+    end)
     folder.Parent = SoundService
     task.spawn(function() pcall(function() Content:PreloadAsync(folder:GetChildren()) end) end)
     return self
@@ -85,7 +90,7 @@ function Music:transition(snap)
     end
     self.active = song
     song.TimePosition = 0
-    song.Volume = .16
+    song.Volume = songVolume*Mix.music.Volume
     song:Play()
 end
 

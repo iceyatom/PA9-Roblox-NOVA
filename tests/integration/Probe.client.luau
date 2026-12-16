@@ -179,11 +179,15 @@ local function handle(cmd,arg)
         local invite=player.PlayerGui:WaitForChild("NOVASideDuelInvite")
         local daily=player.PlayerGui.NOVADailyRewards
         if daily.DailyOverlay.Visible then click(center(daily.DailyOverlay.Panel.Close));task.wait(.2) end
+        local series=player.PlayerGui.NOVAShop:FindFirstChild("ChristmasSeries")
+        if series and series.Visible then click(center(series.Panel.Cancel));task.wait(.2) end
         return invite.Enabled and invite.Invite.WaitingPlayer.Text or ""
+    elseif cmd=="sideDuelInviteTitle" then
+        return player.PlayerGui.NOVASideDuelInvite.Invite.Title.Text
     elseif cmd=="sideDuelJoin" then
         click(center(player.PlayerGui.NOVASideDuelInvite.Invite.Join),.1)
     elseif cmd=="sideDuelTryStaleInvite" then
-        return shared.SideDuelInvite:InvokeServer(1,arg)==false
+        return shared.SideDuelInvite:InvokeServer(arg.station,arg.userId)==false
     elseif cmd=="partyQueue" then
         assert(not shared.LobbyPlay:InvokeServer("practice"))
         return shared.LobbyPlay:InvokeServer("party")
@@ -212,7 +216,8 @@ local function handle(cmd,arg)
             result=latest.winner,xp=latest.players[1].xpAward}
     elseif cmd=="sideDuelState" then
         if not latest then return {} end
-        return {phase=latest.phase,lobby=latest.lobby,players=latest.players,session=latest.session,
+        return {phase=latest.phase,lobby=latest.lobby,round=latest.round,players=latest.players,session=latest.session,
+            party=latest.party,modifier=latest.modifier,
             rematch=notice.Rematch.Visible,resultsReady=gui.ResultBanner:GetAttribute("AnimationComplete")}
     elseif cmd=="read" then
         local seat=stage.Seat1.Text:find("YOU",1,true) and 1 or 2

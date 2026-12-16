@@ -44,7 +44,7 @@ function Invite.new(player,remote)
     gui:GetPropertyChangedSignal("AbsoluteSize"):Connect(resize)
     resize()
 
-    W.text(card,"Title",16,8,160,21,"DIRECT DUEL",13,C.muted,Enum.Font.GothamBold)
+    local title=W.text(card,"Title",16,8,160,21,"DIRECT DUEL",13,C.muted,Enum.Font.GothamBold)
     local nextOffer=W.button(card,"NextOpponent",179,7,54,24,"",false)
     nextOffer.TextSize=12
     round(nextOffer,6)
@@ -81,6 +81,7 @@ function Invite.new(player,remote)
         gui.Enabled=available and player:GetAttribute("LobbyPlayReady")==true and selected~=nil
         if not gui.Enabled then return end
         local offer=offers[selected]
+        title.Text=offer.party and "PARTY GAMES 1V1" or "DIRECT DUEL"
         local opponent=Players:GetPlayerByUserId(offer.userId)
         local displayName=opponent and opponent.DisplayName or "Player"
         name.Text=displayName
@@ -99,9 +100,10 @@ function Invite.new(player,remote)
         offers={}
         local match
         for station=1,4 do
-            local userId=remote:GetAttribute("Station"..station)
+            local attribute="Station"..station
+            local userId=remote:GetAttribute(attribute)
             if type(userId)=="number" and userId~=player.UserId then
-                table.insert(offers,{station=station,userId=userId})
+                table.insert(offers,{station=station,userId=userId,party=remote:GetAttribute(attribute.."Party")==true})
                 if userId==previous then match=#offers end
             end
         end

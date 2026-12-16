@@ -1,5 +1,5 @@
 -- Server-recorded career totals. Crate openings share the inventory transaction.
-local Stats={Limit=2^52,ReceiptLimit=128}
+local Stats={Limit=2^52,ReceiptLimit=128,StreakBreakMinimum=3}
 Stats.boards={
     {id="matchesPlayed",name="Matches Played",store="NOVA_Stats_Matches_v1",color="527eff",offset=24},
     {id="longestWinStreak",name="Longest Win Streak",store="NOVA_Stats_Streak_v1",color="ffde5b",offset=46},
@@ -8,7 +8,7 @@ Stats.boards={
 }
 local fields={"matchesPlayed","wins","losses","draws","currentWinStreak","longestWinStreak","shotsFired","cratesOpened"}
 -- Added with quests. Profiles saved before then have no value and start at zero.
-local optional={"shotsHit","flawlessWins"}
+local optional={"shotsHit","flawlessWins","streakBreakWins"}
 local function integer(n) return type(n)=="number" and n==n and n>=0 and n<=Stats.Limit and n%1==0 end
 function Stats.new()
     local data={maps={},receipts={},receiptOrder={}}
@@ -25,7 +25,8 @@ function Stats.validate(raw)
         if raw[field]~=nil and not integer(raw[field]) then return nil end
         data[field]=raw[field] or 0
     end
-    if data.flawlessWins>data.wins or data.matchesPlayed~=data.wins+data.losses+data.draws or data.currentWinStreak>data.longestWinStreak
+    if data.flawlessWins>data.wins or data.streakBreakWins>data.wins
+        or data.matchesPlayed~=data.wins+data.losses+data.draws or data.currentWinStreak>data.longestWinStreak
         or data.longestWinStreak>data.wins or type(raw.maps)~="table" or type(raw.receipts)~="table"
         or type(raw.receiptOrder)~="table" or #raw.receiptOrder>Stats.ReceiptLimit then return nil end
     local count,total,wins,losses,draws=0,0,0,0,0
@@ -51,7 +52,8 @@ function Stats.record(data,event)
         or type(event.mapId)~="string" or #event.mapId<1 or #event.mapId>80
         or type(event.mapName)~="string" or #event.mapName>100 or not integer(event.shots)
         or (event.outcome~="win" and event.outcome~="loss" and event.outcome~="draw")
-        or (event.hits~=nil and not integer(event.hits)) or (event.flawless~=nil and type(event.flawless)~="boolean") then return false end
+        or (event.hits~=nil and not integer(event.hits)) or (event.flawless~=nil and type(event.flawless)~="boolean")
+        or (event.opponentStreak~=nil and not integer(event.opponentStreak)) then return false end
     if data.receipts[event.key] then return true,true end
     if data.matchesPlayed>=Stats.Limit or data.shotsFired>Stats.Limit-event.shots
         or data.shotsHit>Stats.Limit-(event.hits or 0) then return false end
@@ -65,6 +67,7 @@ function Stats.record(data,event)
     data.matchesPlayed+=1;data[field]+=1;data.shotsFired+=event.shots
     data.shotsHit+=event.hits or 0
     if event.outcome=="win" and event.flawless then data.flawlessWins+=1 end
+    if event.outcome=="win" and (event.opponentStreak or 0)>=Stats.StreakBreakMinimum then data.streakBreakWins+=1 end
     row.matches+=1;row[field]+=1;row.name=event.mapName
     data.currentWinStreak=event.outcome=="win" and data.currentWinStreak+1 or 0
     data.longestWinStreak=math.max(data.longestWinStreak,data.currentWinStreak)

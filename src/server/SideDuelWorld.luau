@@ -4,6 +4,7 @@ local C=LobbyWorld.colors
 local SideDuelWorld={}
 local padRadius=3.35
 local readyTime=1.75
+local partyColor=Color3.fromHex("ff51ca")
 
 local function part(parent,name,size,cf,color)
     local p=Instance.new("Part")
@@ -109,7 +110,7 @@ local function makeStation(parent,floor,index,z)
     gui.SizingMode=Enum.SurfaceGuiSizingMode.FixedSize
     gui.CanvasSize=Vector2.new(690,360)
     gui.Parent=monitor
-    label(gui,"Title",("DIRECT 1V1   /   %02d"):format(index),.055,.065,.89,.115,C.white,Enum.Font.GothamBlack)
+    label(gui,"Title","",.055,.065,.89,.115,C.white,Enum.Font.GothamBlack)
     label(gui,"Versus","VS",.43,.43,.14,.14,C.white,Enum.Font.GothamBlack)
     label(gui,"Status","STEP ON A PAD",.055,.83,.89,.10,C.muted,Enum.Font.Code)
     local padOrigin=floorTop*CFrame.new(left+9,.29,z)
@@ -142,7 +143,10 @@ function SideDuelWorld.build(lobby)
     for i=1,4 do
         local station=model[stationName(i)]
         local screen=station.Monitor.Matchup
-        stations[i]={slots={bindSlot(station,screen,"Blue",C.blue),bindSlot(station,screen,"Red",C.red)},status=screen.Status}
+        local party=i>=3
+        screen.Title.Text=("%s   /   %02d"):format(party and "PARTY GAMES 1V1" or "DIRECT 1V1",i)
+        screen.Title.TextColor3=party and partyColor or C.white
+        stations[i]={party=party,slots={bindSlot(station,screen,"Blue",C.blue),bindSlot(station,screen,"Red",C.red)},status=screen.Status}
     end
     return stations
 end
@@ -199,7 +203,7 @@ function SideDuelWorld.update(stations,players,now,pair)
         local ready=left and right
         if ready then
             station.readyAt=station.readyAt or now+readyTime
-            if now>=station.readyAt and pair(left,right) then
+            if now>=station.readyAt and pair(left,right,station.party) then
                 setOccupant(blue,nil)
                 setOccupant(red,nil)
                 station.readyAt=nil

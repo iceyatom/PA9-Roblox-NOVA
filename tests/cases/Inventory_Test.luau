@@ -1,4 +1,20 @@
 return function(t)
+    t.test("Tutorial requires the full Prestige Zero pack and recognizes it after reload",function()
+        local shared=game.ReplicatedStorage.NOVA
+        local Inventory=require(shared.Inventory)
+        local pack=require(shared.PrestigePacks).list[1]
+        local data=Inventory.new()
+        local now=20000*86400
+        require(shared.DailyRewards).recordLogin(data.daily,now)
+        assert(Inventory.checkIn(data,"daily:1",now))
+        assert(not Inventory.tutorialCrateStepDone(data))
+        assert(Inventory.open(data,"crate_season1","open:1",0))
+        assert(Inventory.tutorialCrateStepDone(data) and not Inventory.tutorialPackOwned(data))
+        data.owned[pack.items[1].id]=1
+        assert(not Inventory.tutorialPackOwned(data))
+        assert(Inventory.redeemPrestige(data,pack.key,{prestige=0,master=false}))
+        assert(Inventory.tutorialPackOwned(Inventory.validate(data)))
+    end)
     t.test("Prestige pack redemptions use reached rank and persist exactly four pieces",function()
         local shared=game.ReplicatedStorage.NOVA
         local Packs=require(shared.PrestigePacks)

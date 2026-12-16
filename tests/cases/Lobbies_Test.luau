@@ -56,4 +56,52 @@ return function(t)
         assert(service.membership[1].room==service.membership[5].room)
         assert(service.membership[1].room.sim.phase=="Countdown" and b.sim.phase=="Playing")
     end)
+    t.test("both direct-duel modes keep the same opponents for eleven matches",function()
+        for _,party in {false,true} do
+            local service=make()
+            assert(service:joinSideDuel(1,2,party))
+            local room=service.membership[1].room
+            local sim=room.sim
+            assert(room.private and room.sideDuel and sim.party==party)
+            assert(service:join(3,party).room~=room)
+            for game=1,11 do
+                service:step(sim.cfg.Countdown)
+                assert(sim.phase=="Playing" and sim.seats[1]==1 and sim.seats[2]==2)
+                assert(sim:sessionView(0).game==game and sim.cfg.SessionMatchLimit==11)
+                sim:finish(1,"Elimination")
+                assert(sim.session.wins[1]==game and sim.session.played==game)
+                if game<11 then
+                    local modifier=sim.modifier
+                    assert(service:intent(1,room.id,sim.round,"rematch") and sim.phase=="Results")
+                    assert(service:intent(2,room.id,sim.round,"rematch") and sim.phase=="Countdown")
+                    if party then assert(modifier and sim.modifier~=modifier) end
+                end
+            end
+            assert(sim.session.complete and not service:intent(1,room.id,sim.round,"rematch"))
+            local returned={}
+            service.sessionEnded=function(player,sideDuel,mode)
+                assert(sideDuel and mode==party)
+                returned[player]=true
+            end
+            service:step(sim.cfg.SessionReturnDelay)
+            assert(returned[1] and returned[2] and not service.rooms[room.id])
+        end
+    end)
+    t.test("a disconnected direct-duel rival cannot be replaced in the private room",function()
+        local service=make()
+        assert(service:joinSideDuel(1,2,true))
+        local room=service.membership[1].room
+        service:step(room.sim.cfg.Countdown)
+        service:remove(2)
+        assert(room.sim.reason=="Disconnect" and room.sim.winner==1)
+        assert(not service:intent(1,room.id,room.sim.round,"bot","beginner"))
+        service.sessionEnded=function(player,sideDuel,party)
+            assert(player==1 and sideDuel and party)
+            service:join(player,party)
+        end
+        assert(service:intent(1,room.id,room.sim.round,"rematch"))
+        assert(not service.rooms[room.id])
+        local queued=service.membership[1].room
+        assert(not queued.private and queued.sim.party and queued.sim.phase=="Waiting")
+    end)
 end

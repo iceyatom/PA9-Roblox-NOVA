@@ -5,12 +5,13 @@ local Gamepad=game:GetService("GamepadService")
 local Core=game:GetService("StarterGui")
 local W=require(script.Parent.Widgets)
 local Style=require(script.Parent.InventoryStyle)
+local Mix=require(script.Parent.AudioMix)
 local mobile=UIS.TouchEnabled
 local C=W.colors
 local player=game.Players.LocalPlayer
 local inventoryOptions={
-    {name="LobbyMusic",label="Music",attribute="MusicMuted",action="musicMuted"},
-    {name="SoundEffects",label="Sound effects",attribute="SoundEffectsMuted",action="soundEffectsMuted"},
+    {name="LobbyMusic",label="Music",channel=Mix.music,action="musicMuted"},
+    {name="SoundEffects",label="Sound effects",channel=Mix.effects,action="soundEffectsMuted"},
 }
 local Menu={}
 Menu.__index=Menu
@@ -102,13 +103,13 @@ function Menu.new(playerGui,settings,clear)
         local button=Style.button(panel,option.name,0,0,0,0,"",false)
         self.audio[i]=button
         local function sync()
-            local muted=player:GetAttribute(option.attribute)==true
+            local muted=option.channel.Volume==0
             button.Text=option.label..(muted and ": Muted" or ": On")
             button.BackgroundColor3=muted and C.purple or C.line
         end
-        player:GetAttributeChangedSignal(option.attribute):Connect(sync)
+        option.channel:GetPropertyChangedSignal("Volume"):Connect(sync)
         sync()
-        button.Activated:Connect(function() self:setInventoryOption(option.attribute,option.action) end)
+        button.Activated:Connect(function() self:setInventoryOption(nil,option.action,option.channel) end)
     end
     local effects=Style.button(panel,"ReducedEffects",0,0,0,0,"",false)
     self.effects=effects
@@ -211,17 +212,26 @@ function Menu:layout()
     self.reset.TextSize=narrow and 15 or 18
 end
 
-function Menu:setInventoryOption(attribute,action)
+function Menu:setInventoryOption(attribute,action,channel)
     if not self:canActivate() or self.inventoryBusy then return end
     self.inventoryBusy=true
+    local enabled
+    if channel then
+        enabled=channel.Volume~=0
+        Mix.setMuted(channel,enabled)
+    else
+        enabled=player:GetAttribute(attribute)~=true
+    end
     local ok,response=pcall(function()
-        return game.ReplicatedStorage.NOVA.InventoryRequest:InvokeServer(action,player:GetAttribute(attribute) and "off" or "on")
+        return game.ReplicatedStorage.NOVA.InventoryRequest:InvokeServer(action,enabled and "on" or "off")
     end)
     self.inventoryBusy=false
-    if not ok or type(response)~="table" then
-        self.message="Could not save. Try again."
+    if ok and type(response)=="table" and response.ok then
+        self.message=nil
+    elseif channel then
+        self.message="Audio changed for this session. Could not confirm the save."
     else
-        self.message=not response.ok and response.message or nil
+        self.message=ok and type(response)=="table" and response.message or "Could not save. Try again."
     end
     self:refresh()
 end

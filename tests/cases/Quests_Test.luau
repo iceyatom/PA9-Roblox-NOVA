@@ -19,6 +19,55 @@ return function(t)
         return state
     end
     local function row(list,title) for _,entry in list do if entry.title==title then return entry end end end
+    t.test("Streak Breaker saves qualifying wins and makes its reward claimable",function()
+        local state=hand()
+        local legacy=S.new()
+        legacy.streakBreakWins=nil
+        local stats=assert(S.validate(legacy))
+        assert(S.record(stats,event("short-streak","win",{opponentStreak=2})))
+        assert(S.record(stats,event("loss","loss",{opponentStreak=3})))
+        assert(S.record(stats,event("disconnect","win")))
+        assert(S.record(stats,event("draw","draw",{opponentStreak=6})))
+        local before=Q.view(state,stats,now)
+        assert(row(before.expert,"Streak Breaker").progress==0)
+
+        local win=event("streak-break","win",{opponentStreak=3})
+        assert(S.record(stats,win))
+        assert(S.record(stats,win))
+        stats=assert(S.validate(stats))
+        assert(stats.streakBreakWins==1)
+        local after=Q.view(state,stats,now)
+        local challenge=row(after.expert,"Streak Breaker")
+        assert(challenge.complete and after.ready==1)
+        local recap=row(Q.changes(before,after),"Streak Breaker")
+        assert(recap and recap.complete)
+
+        assert(S.record(stats,event("higher-streak","win",{opponentStreak=6})))
+        assert(stats.streakBreakWins==2)
+    end)
+    t.test("both Expert challenges grant the same rewards once at each cumulative milestone",function()
+        local milestones={1,3,5,10,20}
+        local xp={500,1000,2500,5000,10000}
+        for _,def in Q.expert do
+            local data=I.new()
+            for tier,goal in milestones do
+                data.stats[def.stat]=goal-1
+                local before=row(Q.view(data.quests,data.stats,now).expert,def.title)
+                assert(before.tier==tier and before.tiers==5 and before.goal==goal and not before.complete)
+                assert(not I.claimQuest(data,before.key,now))
+                data.stats[def.stat]=goal
+                local ok,reward=I.claimQuest(data,before.key,now)
+                assert(ok and reward.xp==xp[tier] and reward.tier==tier)
+                assert(not I.claimQuest(data,before.key,now))
+                assert((data.owned.crate_season1 or 0)==({0,3,3,13,23})[tier])
+                assert((data.owned.crate_mystic or 0)==(tier==5 and 1 or 0))
+                assert((data.owned.token_xp_30 or 0)==(tier>=2 and 1 or 0))
+                assert((data.owned.token_crate_60 or 0)==(tier>=4 and tier-3 or 0))
+                assert((data.owned.token_xp_60 or 0)==(tier==5 and 1 or 0))
+            end
+            assert(data.quests.claimedXP==19000)
+        end
+    end)
     t.test("quest rotation is the same on every server and mixes quest types",function()
         local changed=false
         for offset=0,60 do
@@ -138,24 +187,26 @@ return function(t)
     end)
     t.test("expert quest bundles commit once with claim state and remain stored while boosts are active",function()
         local data=I.new()
-        for i=1,100 do assert(S.record(data.stats,event(tostring(i),"win",{flawless=true}))) end
+        for i=1,20 do assert(S.record(data.stats,event(tostring(i),"win",{flawless=true}))) end
         data.quests.career.c_flawless=4
         data.quests.claimedXP=9000
         data.boosts.xp=now+600
         data.boosts.crate=now+600
         data.owned.token_crate_60=1000000
         local tier=row(Q.view(data.quests,data.stats,now,data.owned).expert,"Untouchable")
-        assert(tier.complete and #tier.items==3)
+        assert(tier.complete and #tier.items==4)
         assert(not I.claimQuest(data,tier.key,now))
         assert(data.quests.career.c_flawless==4 and data.quests.claimedXP==9000)
-        assert(not data.owned.crate_season1 and not data.owned.token_xp_60)
+        assert(not data.owned.crate_season1 and not data.owned.crate_mystic and not data.owned.token_xp_60)
         data.owned.token_crate_60=0
         local ok,reward=I.claimQuest(data,tier.key,now)
-        assert(ok and reward.xp==10000 and #reward.items==3)
-        assert(data.owned.crate_season1==20 and data.owned.token_xp_60==1 and data.owned.token_crate_60==1)
+        assert(ok and reward.xp==10000 and #reward.items==4)
+        assert(data.owned.crate_season1==10 and data.owned.crate_mystic==1
+            and data.owned.token_xp_60==1 and data.owned.token_crate_60==1)
         assert(data.boosts.xp==now+600 and data.boosts.crate==now+600)
         data=assert(I.validate(data))
-        assert(not I.claimQuest(data,tier.key,now) and data.quests.claimedXP==19000 and data.owned.crate_season1==20)
+        assert(not I.claimQuest(data,tier.key,now) and data.quests.claimedXP==19000
+            and data.owned.crate_season1==10 and data.owned.crate_mystic==1)
     end)
     t.test("Untouchable keeps its career claim history and appears in the expert group and recap",function()
         local state=hand()
@@ -163,12 +214,12 @@ return function(t)
         state.claimedXP=500
         state=assert(Q.validate(state))
         local stats=S.new()
-        stats.flawlessWins=4
+        stats.flawlessWins=2
         local before=Q.view(state,stats,now)
         assert(not row(before.career,"Untouchable") and before.ready==0)
         local expert=row(before.expert,"Untouchable")
-        assert(expert.tier==2 and expert.progress==4 and expert.goal==5 and not expert.complete)
-        stats.flawlessWins=5
+        assert(expert.tier==2 and expert.progress==2 and expert.goal==3 and not expert.complete)
+        stats.flawlessWins=3
         local after=Q.view(state,stats,now)
         local recap=Q.changes(before,after)
         assert(after.ready==1 and #recap==1 and recap[1].kind=="career" and recap[1].title=="Untouchable")

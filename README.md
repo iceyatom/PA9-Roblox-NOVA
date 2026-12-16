@@ -66,7 +66,7 @@ Run `python tools/compose_duels.py` with NumPy and FFmpeg to render the original
 
 ## Party Games
 
-Select **Play → Party Games** or step on the pink pad to the right of Standard 1v1. The two queues are separate. You can play a party round against a bot while waiting. A human party rival ends the warmup and starts a fresh session. Private Bot Duels and direct duels use standard rules.
+Select **Play → Party Games** or step on the pink pad to the right of Standard 1v1. The two queues are separate. You can play a party round against a bot while waiting. A human party rival ends the warmup and starts a fresh session. Sidewall stations **03** and **04** start direct Party Games sessions. Stations **01** and **02** and private Bot Duels use standard rules.
 
 The server chooses the map and one shared modifier. A second reel below the map scrolls in the opposite direction and lands just after the map, within the same 4.8-second reel window. The countdown and HUD show the selected modifier. Each rematch picks a different modifier and starts from the base config.
 
@@ -90,6 +90,8 @@ A/D move, Space jumps from a surface, and gravity brings the player down. Each l
 The left rail shows **Session Score** for Player 01 (blue) and Player 02 (red), the current **Match N / 11**, completed matches, and draws. The first duel counts toward the score and limit. Rematches keep the same tally; each completed win/loss or draw counts as one match, exactly once. Draws award neither side a session win. These scores are separate from career win streaks.
 
 After the **11th completed match**, the session ends, rematches are rejected by the server, and the results show **Session Complete** with a **30-second lobby return countdown**. Players can use Lobby or open their earned chest sooner; both remaining players automatically respawn in the 3D lobby when the timer expires and must queue again. Rewards still save through the existing pipeline. Leaving or disconnecting cannot reopen the completed session. Changing opponents or queueing again starts at 0-0; other active duels remain independent.
+
+Direct sessions at the sidewall stations use the same 11-match limit, score, and rematch votes. On expiry or when a player selects **Join queue**, the station hands them to the public queue for that mode. Party Games stations pick a new modifier on each rematch.
 
 `SessionMatchLimit` and `SessionReturnDelay` live in `src/shared/Config.luau`. The logic suite includes session boundaries, draws, disconnects, early departures, score resets, blocked rematches, and automatic seat cleanup. The real two-client Studio check is `game:GetService("StudioTestService"):ExecuteMultiplayerTestAsync(1,"NOVA/session")`; it plays eleven duels through rematch buttons and checks both clients' scoreboards, blocked extra votes, automatic return, and fresh requeue.
 

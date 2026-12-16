@@ -279,7 +279,7 @@ function Hud:update(snap,seat)
     local blocked=self.resultBanner.blocked or phase=="Results" and not self.resultBanner:ready(resultKey)
     local rival=snap.players[3-seat]
     -- Offered to a lone player, and after a bot duel to change difficulty.
-    local pick=not blocked and not complete and (phase=="Waiting" or phase=="Results" and (rival.bot~=nil or not rival.uid))
+    local pick=not blocked and not complete and not snap.sideDuel and (phase=="Waiting" or phase=="Results" and (rival.bot~=nil or not rival.uid))
     local pickHeight=pick and 102 or 0
     for i,p in snap.players do
         local side=self.seats[i]
@@ -368,7 +368,7 @@ function Hud:update(snap,seat)
         self.kicker.Text,self.note.Text=rule and "PARTY GAMES" or "BOTH PLAYERS READY",rule and rule.title or "Movement and fire unlock together."
         self:tick()
     elseif phase=="Results" then
-        self.kicker.Text=snap.sideDuel and "DIRECT DUEL COMPLETE" or complete and "SESSION COMPLETE" or "ROUND COMPLETE"
+        self.kicker.Text=complete and "SESSION COMPLETE" or "ROUND COMPLETE"
         self.title.Text=snap.winner==0 and "Draw" or snap.winner==seat and "Victory" or "Defeat"
         self.note.Text=snap.reason=="Disconnect" and "Your rival disconnected." or snap.winner==0 and "Both players landed the final hit." or snap.maxHP==1 and "One hit. Duel complete." or "Ten hits. Duel complete."
         local reward=snap.players[seat].xpAward

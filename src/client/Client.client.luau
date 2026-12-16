@@ -151,7 +151,7 @@ local function syncMenus()
 end
 for _,menu in menus do menu.gui:GetAttributeChangedSignal("MenuOpen"):Connect(syncMenus) end
 syncMenus()
-tutorial=require(script.Parent.FirstTimeTutorial).new(player.PlayerGui,daily,inventory,mobileLobby,openMenu)
+tutorial=require(script.Parent.FirstTimeTutorial).new(player.PlayerGui,daily,inventory,progressionMenu,mobileLobby,openMenu)
 game:GetService("ProximityPromptService").PromptTriggered:Connect(function(prompt,triggeredPlayer)
     if triggeredPlayer==player and prompt:GetAttribute("NOVASeasonCrateShop")==true then
         shop:openCrateOffers(prompt:GetAttribute("CrateSection"))
