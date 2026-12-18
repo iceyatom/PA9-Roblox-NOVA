@@ -19,7 +19,7 @@ end
 local GrantStackLimit=1000000
 local function integer(n,max) return type(n)=="number" and n==n and n>=0 and n<=max and n%1==0 end
 function Inventory.new()
-    return {owned={},equipped=table.clone(Catalog.defaults),favorites={},shards=0,promoThrough=0,receipts={},receiptOrder={},wins={},openSequence=0,reducedEffects=false,retirementSequence=0,
+    return {owned={},equipped=table.clone(Catalog.defaults),favorites={},shardSequence=0,shards=0,promoThrough=0,receipts={},receiptOrder={},wins={},openSequence=0,reducedEffects=false,retirementSequence=0,
         musicMuted=false,soundEffectsMuted=false,tutorialEnded=false,crateChance=Drop.BaseChance,dropReceipts={},dropOrder={},boosts={xp=0,crate=0},purchases={},purchaseOrder={},daily=Daily.new(),stats=Stats.new(),quests=Quests.new()}
 end
 -- Boosts are wall-clock expiry timestamps (os.time); 0 means never purchased.
@@ -38,8 +38,12 @@ function Inventory.tutorialPackOwned(data)
 end
 function Inventory.validate(raw)
     if type(raw)~="table" or type(raw.owned)~="table" or type(raw.equipped)~="table"
-        or type(raw.favorites)~="table" or not integer(raw.shards,1000000000) then return nil end
+        or type(raw.favorites)~="table" or not integer(raw.shards,Shop.ShardLimit) then return nil end
     local data=Inventory.new(); data.shards=raw.shards
+    if raw.shardSequence~=nil then
+        if not integer(raw.shardSequence,2^52) then return nil end
+        data.shardSequence=raw.shardSequence
+    end
     if raw.promoThrough~=nil and not integer(raw.promoThrough,2^52) then return nil end
     data.promoThrough=raw.promoThrough or 0
     data.daily=Daily.validate(raw.daily)
@@ -326,6 +330,52 @@ function Inventory.exchangeChristmas(data,id)
     return true,{productId=id,quantity=quantity,owned=total,exchange=true}
 end
 
+-- One confirmed exchange per sequence, including after a save retry or reconnect.
+function Inventory.spendShards(data,id,sequence)
+    local offer=Shop.byReward[id]
+    if not offer then return false,"Unknown reward." end
+    if sequence~=data.shardSequence+1 then return false,"Inventory changed. Check your balance." end
+    if data.shards<offer.shardCost then return false,"Not enough Shards." end
+    if (data.owned[id] or 0)>=GrantStackLimit then return false,"Token inventory full." end
+    if id~=Shop.KeyId then
+        local item=Catalog.byId[id]
+        if not item or not item.tokenKind then return false,"Token unavailable." end
+    end
+    data.owned[id]=(data.owned[id] or 0)+1
+    data.shards-=offer.shardCost
+    data.shardSequence=sequence
+    return true
+end
+
+-- Only active crate cosmetics can be chosen. A default or an unrelated piece cannot start a set.
+local collectible={}
+for _,crate in Catalog.items do
+    if crate.category=="crates" and not crate.unreleased then
+        for _,row in crate.rewards or {} do
+            local item=Catalog.byId[row.id]
+            if row.weight>0 and item and Catalog.defaults[item.category] and item.collectionId
+                and not (item.default or item.dailyExclusive or item.prestigePack or item.unreleased) then
+                collectible[item.id]=true
+            end
+        end
+    end
+end
+function Inventory.canUnlockPiece(data,id)
+    if not collectible[id] or Inventory.owns(data,id) then return false end
+    for _,piece in Catalog.setItems(Catalog.byId[id]) do
+        if not piece.default and Catalog.defaults[piece.category] and Inventory.owns(data,piece.id) then return true end
+    end
+    return false
+end
+function Inventory.unlockPiece(data,id)
+    local keys=data.owned[Shop.KeyId] or 0
+    if keys<1 then return false,"You need a Collection Key." end
+    if not Inventory.canUnlockPiece(data,id) then return false,"Choose a missing piece from a set you have started." end
+    data.owned[id]=1
+    data.owned[Shop.KeyId]=keys>1 and keys-1 or nil
+    return true
+end
+
 -- Robux purchase delivery. purchaseId is Roblox's receipt ID; a replayed receipt grants nothing twice.
 function Inventory.purchase(data,productId,purchaseId,now)
     local product=Shop.byId[productId]
@@ -335,7 +385,11 @@ function Inventory.purchase(data,productId,purchaseId,now)
     if not integer(now,2^52) then return false,"Invalid purchase." end
     if data.purchases[purchaseId] then return true,nil,true end
     local receipt={productId=product.id,purchaseId=purchaseId}
-    if product.quantity then
+    if product.shards then
+        if data.shards+product.shards>Shop.ShardLimit then return false,"Shard wallet full." end
+        data.shards+=product.shards
+        receipt.shards=product.shards;receipt.balance=data.shards
+    elseif product.quantity then
         local crateId=Shop.sectionById[product.section].crateId
         local total=(data.owned[crateId] or 0)+product.quantity
         if total>(crateId==Shop.CrateId and 3000000 or 1000000) then return false,"Chest inventory full." end

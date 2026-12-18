@@ -10,6 +10,8 @@ local player=Players.LocalPlayer
 local shared=game.ReplicatedStorage.NOVA
 local Catalog=require(shared.InventoryCatalog)
 local Inventory=require(shared.Inventory)
+local Shop=require(shared.ShopCatalog)
+local Art=require(shared.ShopArt)
 local Rows=require(shared.CollectionRows)
 local LimitedEvents=require(shared.LimitedEvents)
 local W=require(script.Parent.Widgets)
@@ -64,6 +66,10 @@ function Menu.new(playerGui,clear,beforeOpen,getProfile)
     self.panel=W.box(overlay,"Panel",0,0,width,height,C.panel);self.panel.Active=true;Style.surface(self.panel,12)
     MobilePanel.attach(overlay,self.panel)
     label(self.panel,"Title",pad,16,380,48,"Collections",36,C.white).Font=Enum.Font.GothamBlack
+    local keyIcon=Instance.new("ImageLabel")
+    keyIcon.Name="KeyIcon";keyIcon.BackgroundTransparency=1;keyIcon.Image=Art.key
+    keyIcon.Position=UDim2.fromOffset(264,22);keyIcon.Size=UDim2.fromOffset(36,36);keyIcon.Parent=self.panel
+    self.keys=label(self.panel,"Keys",306,20,112,40,"",17,C.mint)
     self.summary=label(self.panel,"Summary",420,20,width-420-96,40,"",20,C.mint)
     self.summary.TextXAlignment=Enum.TextXAlignment.Right
     self.close=Style.button(self.panel,"Close",width-80,18,56,44,"×",false);self.close.TextSize=28
@@ -220,7 +226,9 @@ function Menu:updateRow(row,data)
         cell.root:SetAttribute("Locked",not has)
         SetPreview.dim(cell.art,has)
         cell.title.TextColor3=has and C.white or C.muted
-        cell.state.Text=has and "Owned" or "Locked";cell.state.TextColor3=has and C.mint or C.muted
+        local eligible=not has and Inventory.canUnlockPiece(data,cell.item.id)
+        cell.state.Text=has and "Owned" or eligible and "Unlock with key" or "Locked"
+        cell.state.TextColor3=(has or eligible) and C.mint or C.muted
         cell.accent.BackgroundTransparency=has and 0 or .6
     end
     row.count.Text=row.source.set and ("%d of %d owned"):format(owned,row.source.total) or "Not part of a set"
@@ -251,6 +259,45 @@ function Menu:openPreview(item)
     self.previewed=item.id;self.list.ScrollingEnabled=false
     -- Bullets are shown without the equipped tracer, so the preview holds only this item.
     self.focus:show(item,{tracers=Catalog.defaults.tracers},Inventory.owns(data,item.id))
+    if not Inventory.canUnlockPiece(data,item.id) then return end
+    local root=self.focus.root
+    local panel=root.Panel
+    local count=data.owned[Shop.KeyId] or 0
+    local status=panel.Ownership
+    status.Text=item.rarity.." · "..item.collectionName.."\n"..(count>0 and ("Collection Keys ×"..count) or "Get a Collection Key in Shop → Shards.")
+    if count==0 then return end
+    status.Size=UDim2.fromOffset(366,62)
+    local use=Style.button(panel,"UnlockPiece",404,66,252,44,"Use 1 Collection Key",true)
+    local confirm=Style.button(panel,"ConfirmKey",24,562,400,48,"Confirm unlock",true)
+    confirm.Visible=false
+    use.Activated:Connect(function()
+        if self.unlocking then return end
+        use.Visible=false
+        if panel:FindFirstChild("Audition") then panel.Audition.Visible=false end
+        confirm.Visible=true
+        status.Size=UDim2.fromOffset(632,62)
+        status.Text="Spend 1 Collection Key to permanently unlock this piece?\n"..item.collectionName.." · "..count.." available"
+        if gamepad() then Gui.SelectedObject=panel.ClosePreview end
+    end)
+    confirm.Activated:Connect(function()
+        if self.unlocking or not confirm.Visible then return end
+        self.unlocking=true
+        confirm.Text="Unlocking…"
+        local ok,result=pcall(function() return shared.InventoryRequest:InvokeServer("unlockPiece",item.id) end)
+        self.unlocking=false
+        if ok and result.profile and (not self.latest or result.profile.version>=self.latest.version) then
+            self.latest=result.profile
+            self:refresh()
+        end
+        if self.focus.root~=root then return end
+        if ok and result.ok then
+            self:openPreview(item)
+            self.focus.root.Panel.Ownership.TextColor3=C.mint
+        else
+            status.Text=ok and result.message or "Check your collection before trying again."
+            confirm.Text="Confirm unlock"
+        end
+    end)
 end
 function Menu:closePreview()
     self.focus:hide();self.list.ScrollingEnabled=true
@@ -279,6 +326,7 @@ function Menu:refresh()
     self.setHeading.Visible=not section.limited;self.back.Visible=section.limited and not listing;self.eventsHeading.Visible=listing==true
     local profile=self:profile();local data=profile and profile.data
     if not data then self.summary.Text=profile and profile.status or "Loading collection…";return end
+    self.keys.Text="Keys ×"..Shop.commas(data.owned[Shop.KeyId] or 0)
     local all,here=0,0
     for i,entry in self.sections do
         for _,row in entry.rows do

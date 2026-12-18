@@ -14,7 +14,53 @@ Hud.__index=Hud
 local bold=Enum.Font.GothamBold
 local heavy=Enum.Font.GothamBlack
 
-function Hud.new(playerGui)
+local function controlsGuide(parent,x,y,settings)
+    local label=require(game.ReplicatedStorage.NOVA.ControlBindings).label
+    local panel=W.box(parent,"Controls",x,y,207,180)
+    panel.Visible=false
+    W.box(panel,"Divider",0,0,207,1,C.line)
+    W.text(panel,"Heading",0,10,207,30,"Controls",25,C.white,bold)
+    local values={}
+    for i,action in {"Move","Jump","Shoot"} do
+        local top=44+(i-1)*27
+        W.text(panel,action,0,top,62,25,action,17,C.white,bold)
+        local value=W.text(panel,action.."Input",63,top,144,25,"",18,C.mint,bold)
+        value.TextXAlignment=Enum.TextXAlignment.Right
+        value.TextScaled=true
+        local limit=Instance.new("UITextSizeConstraint")
+        limit.MaxTextSize=18
+        limit.Parent=value
+        values[action]=value
+    end
+    W.text(panel,"AimNote",0,131,207,22,"No aiming.",17,C.white,bold)
+    local note=W.text(panel,"FireNote",0,153,207,24,"",16,C.muted)
+    local function refresh()
+        local device=UIS.PreferredInput
+        local b=settings.bindings
+        if device==Enum.PreferredInput.Touch then
+            values.Move.Text="Drag stick"
+            values.Jump.Text="Stick up"
+            values.Shoot.Text="Tap FIRE"
+            note.Text="Tap once per shot."
+        elseif device==Enum.PreferredInput.Gamepad then
+            values.Move.Text=label(b.console.move)
+            values.Jump.Text=label(b.console.jump)
+            values.Shoot.Text=label(b.console.fire)
+            note.Text="Press once per shot."
+        else
+            values.Move.Text=label(b.pc.left).." / "..label(b.pc.right)
+            values.Jump.Text=label(b.pc.jump)
+            values.Shoot.Text=label(b.pc.fire)
+            note.Text=b.pc.fire:match("^MouseButton") and "Keep clicking to fire." or "Press once per shot."
+        end
+    end
+    settings.changed.Event:Connect(refresh)
+    UIS:GetPropertyChangedSignal("PreferredInput"):Connect(refresh)
+    refresh()
+    return panel
+end
+
+function Hud.new(playerGui,settings)
     local self=setmetatable({},Hud)
     local gui=Instance.new("ScreenGui")
     gui.Name="NOVA"
@@ -128,15 +174,16 @@ function Hud.new(playerGui)
     maxSize.MaxTextSize=21
     maxSize.Parent=self.rule
     W.text(guide,"FieldGuide",rx,229,218,30,"Field guide",26,C.white,bold)
-    W.box(guide,"LegendRule",rx,276,207,1,C.line)
+    W.box(guide,"LegendRule",rx,mobile and 264 or 276,207,1,C.line)
     local keys={{"Solid wall","Blocks all",C.purple},{"Phase wall","Blocks players",C.dark},
         {"Shot shield","Blocks shots",C.light},{"Launch pad","Boosts upward",C.mint}}
     for i,row in keys do
-        local y=301+(i-1)*67
+        local y=mobile and 269+(i-1)*48 or 301+(i-1)*67
         W.box(guide,"Swatch",rx,y+6,12,12,row[3])
         W.text(guide,"Tile",rx+24,y,184,25,row[1],19,C.white,bold)
         W.text(guide,"Mask",rx+24,y+25,184,21,row[2],15,C.muted)
     end
+    self.controls=controlsGuide(rightRail,rx,mobile and 466 or 572,settings)
     self.notice=W.box(stage,"MatchNotice",520,389,400,111,C.panel,8)
     if mobile then
         self.noticeScale=Instance.new("UIScale")
@@ -243,6 +290,7 @@ end
 function Hud:update(snap,seat)
     self.snap=snap; self.seat=seat
     local phase=snap.phase
+    self.controls.Visible=phase=="Countdown" or phase=="Playing"
     local rule=PartyModes.list[snap.modifier]
     self.mode.Text=snap.party and "PARTY GAMES  /  1v1" or "1v1"
     self.rule.Visible=rule~=nil and phase~="Selecting"

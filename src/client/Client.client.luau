@@ -27,7 +27,8 @@ local player=Players.LocalPlayer
 local shared=game.ReplicatedStorage:WaitForChild("NOVA")
 local input=shared:WaitForChild("Input")
 local state=shared:WaitForChild("State")
-local hud=require(script.Parent.Hud).new(player:WaitForChild("PlayerGui"))
+local settings=require(script.Parent.ControlSettings).new()
+local hud=require(script.Parent.Hud).new(player:WaitForChild("PlayerGui"),settings)
 local arena=require(script.Parent.Arena).new(hud.stage)
 hud.resizeArena=function(width,height) arena:fit(width,height) end
 hud:resize()
@@ -44,7 +45,6 @@ local function fire(kind,a,b)
     if kind=="fire" then sequence+=1; a=sequence end
     input:FireServer(kind,snapshot.lobby,snapshot.round,a,b)
 end
-local settings=require(script.Parent.ControlSettings).new()
 hud.resultBanner.getBindings=function() return settings.bindings end
 local clear,showTouch=require(script.Parent.Input).connect(fire,function()
     return not settings.opened and seat and snapshot.phase=="Playing"

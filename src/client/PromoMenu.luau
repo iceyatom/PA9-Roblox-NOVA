@@ -43,11 +43,12 @@ function Menu.new(parent,clear,settings,inventory)
     launcher.Font=Enum.Font.GothamBlack;launcher.BackgroundColor3=C.panel;launcher.TextSize=26
     Style.surface(launcher,10);self.launcher=launcher
     local function position()
-        if launcher.Parent==gui then
+        -- MobileLobby scales the full-size button, even if Settings starts compact.
+        if not UIS.TouchEnabled and launcher.Parent==gui then
             -- On short desktops Collections occupies the right column below Settings.
             -- Keep Codes beside Inventory, above the compact boost timers.
             local size=gui.AbsoluteSize
-            if not UIS.TouchEnabled and size.Y<504 and settings.Position.X.Offset==-16 then
+            if size.Y<504 and settings.Position.X.Offset==-16 then
                 local w=math.clamp(size.X-488,68,220)
                 launcher.AnchorPoint=Vector2.new(.5,0)
                 launcher.Position=UDim2.new(.5,0,0,96)

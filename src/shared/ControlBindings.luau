@@ -6,6 +6,10 @@ local buttons={ButtonA=true,ButtonB=true,ButtonX=true,ButtonY=true,ButtonL1=true
 local mouse={MouseButton1=true,MouseButton2=true,MouseButton3=true}
 local moves={Thumbstick1=true,Thumbstick2=true,DPad=true}
 local labels={left="Move left",right="Move right",move="Move",jump="Jump",fire="Fire"}
+local names={MouseButton1="Left mouse",MouseButton2="Right mouse",MouseButton3="Middle mouse",Thumbstick1="Left stick",Thumbstick2="Right stick",DPad="D-pad",ButtonA="A (Cross)",ButtonB="B (Circle)",ButtonX="X (Square)",ButtonY="Y (Triangle)",ButtonL1="LB (L1)",ButtonR1="RB (R1)",ButtonL2="LT (L2)",ButtonR2="RT (R2)",ButtonL3="Left stick click",ButtonR3="Right stick click",DPadLeft="D-pad left",DPadRight="D-pad right",DPadUp="D-pad up",DPadDown="D-pad down"}
+function Bindings.label(name)
+    return names[name] or name:gsub("(%l)(%u)","%1 %2")
+end
 function Bindings.copy(value)
     return {pc=table.clone(value.pc),console=table.clone(value.console)}
 end

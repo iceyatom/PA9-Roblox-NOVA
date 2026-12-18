@@ -306,7 +306,7 @@ function Service:request(player,action,id,key)
     if now-(r.lastRequest or -math.huge)<.15 then return {ok=false,message="Please wait."} end
     r.lastRequest=now
     if action=="read" and id==nil and key==nil then return {ok=true,profile=self:snapshot(player)} end
-    if type(id)~="string" or #id>64 or (not openCount and key~=nil) then return {ok=false,message="Invalid request."} end
+    if type(id)~="string" or #id>64 or (not openCount and action~="spendShards" and key~=nil) then return {ok=false,message="Invalid request."} end
     if openCount and id=="crate_christmas" and (not self.canOpenChristmasCrate or not self.canOpenChristmasCrate(player)) then
         return {ok=false,message="Christmas Crates are unavailable."}
     end
@@ -347,6 +347,8 @@ function Service:request(player,action,id,key)
         elseif action=="claimQuestSet" then return Model.claimQuestSet(data,id,os.time())
         elseif action=="ackQuests" and id=="auto" then return Quests.ack(data.quests)
         elseif action=="checkIn" then return Model.checkIn(data,id,os.time())
+        elseif action=="spendShards" then return Model.spendShards(data,id,key)
+        elseif action=="unlockPiece" then return Model.unlockPiece(data,id)
         elseif action=="useToken" then return Model.useToken(data,id)
         elseif action=="equip" then return Model.equip(data,id)
         elseif action=="equipSet" then return Model.equipSet(data,id)

@@ -15,8 +15,7 @@ local inventoryOptions={
 }
 local Menu={}
 Menu.__index=Menu
-local names={MouseButton1="Left mouse",MouseButton2="Right mouse",MouseButton3="Middle mouse",Thumbstick1="Left stick",Thumbstick2="Right stick",DPad="D-pad",ButtonA="A (Cross)",ButtonB="B (Circle)",ButtonX="X (Square)",ButtonY="Y (Triangle)",ButtonL1="LB (L1)",ButtonR1="RB (R1)",ButtonL2="LT (L2)",ButtonR2="RT (R2)",ButtonL3="Left stick click",ButtonR3="Right stick click",DPadLeft="D-pad left",DPadRight="D-pad right",DPadUp="D-pad up",DPadDown="D-pad down"}
-local function label(name) return names[name] or name:gsub("(%l)(%u)","%1 %2") end
+local label=require(game.ReplicatedStorage.NOVA.ControlBindings).label
 local function isGamepad(kind) return kind.Name:sub(1,7)=="Gamepad" end
 local function rect(object,x,y,width,height)
     object.Position=UDim2.fromOffset(x,y)

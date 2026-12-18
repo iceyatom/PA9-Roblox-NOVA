@@ -22,6 +22,7 @@ local Reveal=require(script.Parent.ShopReveal)
 local C=W.colors
 local robux=utf8.char(0xE002) -- Roblox's built-in Robux glyph
 local crateHighlights={
+    shards_8500={tag="Best Value",interval=4,delay=1.2},
     crates_50={tag="Popular",interval=8,delay=3.4},
     crates_100={tag="Best Value",interval=4,delay=1.2},
     christmas_10={tag="Best Value",interval=4,delay=1.2},
@@ -122,7 +123,12 @@ function Menu.new(playerGui,clear,beforeOpen,links)
     end)
     self.contentsButton.TextSize=15
     self.contentsButton.Activated:Connect(function()
-        if not self.reveal.active and self.links.contents then self.links.contents(Shop.sections[self.section].crateId) end
+        if self.reveal.active or self.confirmation then return end
+        if Shop.sections[self.section].id=="shards" then
+            self.buyShards=not self.buyShards
+            self.message=nil
+            self:resize()
+        elseif self.links.contents then self.links.contents(Shop.sections[self.section].crateId) end
     end)
     self.offers=W.box(panel,"Offers",24,224,992,372)
     self.status=W.text(panel,"Status",24,622,992,20,"",14,C.muted,Enum.Font.GothamBold)
@@ -149,7 +155,7 @@ function Menu.new(playerGui,clear,beforeOpen,links)
     shared:WaitForChild("ShopDelivered").OnClientEvent:Connect(function(receipt) self:delivered(receipt) end)
     Market.PromptProductPurchaseFinished:Connect(function(userId,productId,purchased)
         local pending=self.pending
-        if userId~=player.UserId or not pending or Shop.byId[pending.id].productId~=productId then return end
+        if userId~=player.UserId or not pending or not Shop.byId[pending.id] or Shop.byId[pending.id].productId~=productId then return end
         if purchased then pending.state="delivering"; pending.started=os.clock() else self.pending=nil end
         self:refresh()
     end)
@@ -211,6 +217,12 @@ function Menu:offerState(product,profile)
         and shared:FindFirstChild("ShopStudioPurchase")
     if product.productId==0 and not test then return "Coming soon",false end
     if not profile or not profile.ready then return "Loading…",false end
+    if product.shardCost then
+        if profile.data.shards<product.shardCost then return "Need more",false end
+        if product.id~=Shop.KeyId and not Catalog.byId[product.id] then return "Unavailable",false end
+        return "Redeem",not pending and not self.reveal.active and not self.confirmation
+    end
+    if product.shards and profile.data.shards+product.shards>Shop.ShardLimit then return "Wallet full",false end
     if self.exchange then
         local cost=Shop.ChristmasCosts[product.id]
         if not cost or (profile.data.owned[Season.id] or 0)<cost then return "Need more",false end
@@ -250,15 +262,23 @@ function Menu:buy(product)
     local connection=root:GetPropertyChangedSignal("AbsoluteSize"):Connect(resize)
     root.Destroying:Once(function() connection:Disconnect() end);resize()
     local cost=self.exchange and Shop.ChristmasCosts[product.id]
-    local title=W.text(panel,"Title",24,18,532,34,cost and "CONFIRM EXCHANGE" or "CONFIRM PURCHASE",25,C.white,Enum.Font.GothamBlack);title.TextXAlignment=Enum.TextXAlignment.Center
-    icon(panel,sectionArt(Shop.sectionById[product.section]),246,65,88)
-    local description=product.quantity and (Shop.commas(product.quantity).." "..Shop.sectionById[product.section].unit..(product.quantity==1 and "" or "s"))
+    local sequence=product.shardCost and profile.data.shardSequence+1
+    local title=W.text(panel,"Title",24,18,532,34,product.shardCost and "REDEEM SHARDS" or cost and "CONFIRM EXCHANGE" or "CONFIRM PURCHASE",25,C.white,Enum.Font.GothamBlack);title.TextXAlignment=Enum.TextXAlignment.Center
+    icon(panel,product.icon or sectionArt(Shop.sectionById[product.section]),246,65,88)
+    local description=product.shardCost and (product.name.." · "..product.detail)
+        or product.shards and (Shop.commas(product.shards).." Shards")
+        or product.quantity and (Shop.commas(product.quantity).." "..Shop.sectionById[product.section].unit..(product.quantity==1 and "" or "s"))
         or (product.minutes.." minutes of "..Shop.sectionById[product.section].name)
     local summary=wrapped(panel,"Summary",24,163,532,56,description,26,C.white,Enum.Font.GothamBold);summary.TextXAlignment=Enum.TextXAlignment.Center
-    local price=W.text(panel,"Price",24,223,532,38,cost and ("Spend %d Season 1 crates"):format(cost) or robux.." "..Shop.commas(product.price).." Robux",26,C.mint,Enum.Font.GothamBlack);price.TextXAlignment=Enum.TextXAlignment.Center
+    local price=W.text(panel,"Price",24,223,532,38,product.shardCost and ("Spend "..Shop.commas(product.shardCost).." Shards") or cost and ("Spend %d Season 1 crates"):format(cost) or robux.." "..Shop.commas(product.price).." Robux",26,C.mint,Enum.Font.GothamBlack);price.TextXAlignment=Enum.TextXAlignment.Center
     local test=Run:IsStudio() and product.productId==0
     local note=test and "Studio test purchase — no Robux will be charged." or "Confirm to continue to Roblox’s purchase prompt."
     if cost then note="This trade is final. No Robux will be charged." end
+    if product.shardCost then
+        note=product.id==Shop.KeyId and "In Collections, choose a missing crate item from a set you’ve started. One key unlocks one piece."
+            or "Stored in Class setup. Activate your token there when you’re ready to start the timer."
+        note..="\nBalance after exchange • "..Shop.commas(profile.data.shards-product.shardCost).." Shards"
+    end
     if product.minutes then note..=" Boost time starts immediately and adds to any active time." end
     local detail=wrapped(panel,"Detail",28,272,524,64,note,16,C.muted);detail.TextXAlignment=Enum.TextXAlignment.Center
     local cancel=Style.button(panel,"Cancel",24,354,260,44,"Cancel",false)
@@ -267,11 +287,32 @@ function Menu:buy(product)
     confirm.Activated:Connect(function()
         if self.confirmation~=root then return end
         confirm.Active=false;self:closeConfirmation()
-        if cost then self:trade(product) else self:purchase(product) end
+        if product.shardCost then self:redeem(product,sequence) elseif cost then self:trade(product) else self:purchase(product) end
     end)
     cancel.NextSelectionRight=confirm;confirm.NextSelectionLeft=cancel
     self:refresh()
     if gamepad() then Gui.SelectedObject=cancel end
+end
+function Menu:redeem(product,sequence)
+    if self.pending then return end
+    self.pending={id=product.id,state="exchange",started=os.clock()}
+    self.message=nil
+    self:refresh()
+    local ok,result=pcall(function() return shared.InventoryRequest:InvokeServer("spendShards",product.id,sequence) end)
+    self.pending=nil
+    if ok and result.ok then
+        if not self.latest or self.latest.version<=result.profile.version then self.latest=result.profile end
+        local key=product.id==Shop.KeyId
+        if self.opened then
+            self.overlay.CanvasPosition=Vector2.zero
+            self.reveal:show({productId=product.id},{product=product,title="REDEMPTION COMPLETE",image=product.icon,
+                headline=key and product.name or product.name.." · "..product.detail,
+                note=key and "Select a missing piece in Collections." or "Activate your token in Class setup."})
+        end
+    else
+        self.message=ok and result.message or "Check your inventory before trying again."
+    end
+    self:refresh()
 end
 function Menu:trade(product)
     if self.pending or not self.exchange then return end
@@ -370,7 +411,10 @@ function Menu:tick()
     end
     self.reveal:tick(now)
     local section=Shop.sections[self.section]
-    if section.crateId~=nil then
+    if section.id=="shards" then
+        self.state.Text=Shop.commas(data and data.shards or 0).." SHARDS"
+        self.state.TextColor3=C.mint
+    elseif section.crateId~=nil then
         self.state.Text=("OWNED  ×%s"):format(Shop.commas(data and data.owned[section.crateId] or 0))
         self.state.TextColor3=C.white
     else
@@ -396,36 +440,39 @@ function Menu:resize()
     rect(self.title,compact and 78 or 94,compact and 22 or 21,compact and panelWidth-170 or 510,39)
     rect(self.headerIcon,compact and 20 or 18,compact and 16 or 10,compact and 48 or 62,compact and 48 or 62)
     rect(self.close,panelWidth-86,24,62,40)
-    local tabWidth=(inner-(#self.tabs-1)*8)/#self.tabs
+    local split=compact and inner<620
+    local columns=split and 3 or #self.tabs
+    local tabWidth=(inner-(columns-1)*8)/columns
     for i,tab in self.tabs do
-        rect(tab,24+(i-1)*(tabWidth+8),92,tabWidth,44)
-        local narrow=tabWidth<190
+        rect(tab,24+((i-1)%columns)*(tabWidth+8),split and 78+math.floor((i-1)/columns)*36 or 92,tabWidth,split and 32 or 44)
+        local narrow=split or tabWidth<190
         tab.Sprite.Visible=not narrow
-        rect(tab.Label,narrow and 4 or 48,0,narrow and tabWidth-8 or tabWidth-56,44)
+        rect(tab.Label,narrow and 4 or 48,0,narrow and tabWidth-8 or tabWidth-56,split and 32 or 44)
         tab.Label.TextXAlignment=narrow and Enum.TextXAlignment.Center or Enum.TextXAlignment.Left
     end
     local crates=Shop.sections[self.section].crateId~=nil
     local festive=Shop.sections[self.section].id=="christmas"
+    local shards=Shop.sections[self.section].id=="shards"
     local infoHeight=compact and (festive and 176 or crates and 132 or 96) or 58
     rect(self.info,24,152,inner,infoHeight)
     if compact then
         rect(self.blurb,14,8,inner-28,crates and 76 or 52)
-        rect(self.state,14,infoHeight-36,inner-(crates and 190 or 28),28)
+        rect(self.state,14,infoHeight-36,inner-((crates or shards) and 190 or 28),28)
         rect(self.exchangeButton,14,88,inner-28,36)
         rect(self.contentsButton,inner-170,infoHeight-42,156,34)
         self.blurb.TextSize=13; self.state.TextSize=15
         self.state.TextXAlignment=Enum.TextXAlignment.Left
     else
         rect(self.exchangeButton,580,9,116,40)
-        rect(self.blurb,16,6,crates and 560 or 640,46)
-        rect(self.state,festive and 704 or crates and 590 or 660,0,festive and 86 or crates and 200 or 316,58)
+        rect(self.blurb,16,6,(crates or shards) and 560 or 640,46)
+        rect(self.state,festive and 704 or (crates or shards) and 590 or 660,0,festive and 86 or (crates or shards) and 200 or 316,58)
         rect(self.contentsButton,806,9,170,40)
         self.blurb.TextSize=crates and 13 or 14; self.state.TextSize=16
         self.state.TextXAlignment=Enum.TextXAlignment.Right
     end
-    self.state.TextScaled=festive and not compact
+    self.state.TextScaled=festive and not compact or shards and compact
     self.state.TextWrapped=false
-    local count=#Shop.sections[self.section].products
+    local count=shards and not self.buyShards and #Shop.redemptions or #Shop.sections[self.section].products
     local offersY=152+infoHeight+(compact and 12 or 14)
     local offersHeight=compact and count*110-10 or 372
     rect(self.offers,24,offersY,inner,offersHeight)
@@ -446,6 +493,7 @@ end
 function Menu:setSection(index)
     if self.confirmation or self.reveal.active or index==self.section then return end
     self.exchange=false
+    self.buyShards=false
     self.section=index; self.message=nil
     if self.compact then self.overlay.CanvasPosition=Vector2.zero end
     self:resize()
@@ -525,7 +573,7 @@ end
 -- Bundles read as a pile: more crates behind the front one, with the count on a tag.
 local function offerArt(card,product,x,y,size)
     local holder=W.box(card,"Art",x,y,size,size)
-    if not product.quantity then icon(holder,Art[product.section],0,0,size); return holder end
+    if not product.quantity then icon(holder,product.icon or Art[product.section],0,0,size); return holder end
     local behind=product.quantity>=10 and 2 or product.quantity>=5 and 1 or 0
     local front=behind>0 and size*.82 or size
     if behind==2 then
@@ -543,6 +591,48 @@ local function offerArt(card,product,x,y,size)
     return holder
 end
 
+-- On a wide panel the two rows of timed boosts sit beside the permanent unlock.
+local function redemptionCard(menu,offer,index,owned,text)
+    local key=offer.id==Shop.KeyId
+    local width=(menu.inner-36)/4
+    local x,y,w,h=((index-1)%3)*(width+12),math.floor((index-1)/3)*192,width,180
+    if key then x,y,h=menu.inner-width,0,372 end
+    if menu.compact then x,y,w,h=0,(index-1)*110,menu.inner,100 end
+    local card=W.box(menu.offers,offer.id,x,y,w,h,key and W.rgb("102634") or C.ink)
+    local function line(name,top,value,size,color)
+        local label=W.text(card,name,8,top,w-16,26,value,size,color,Enum.Font.GothamBold)
+        label.TextXAlignment=Enum.TextXAlignment.Center
+    end
+    local cost=Shop.commas(offer.shardCost).." Shards"
+    local button
+    if menu.compact then
+        icon(card,offer.icon,6,26,48)
+        local title=W.text(card,"Title",58,11,w-176,23,offer.name,16,C.white,Enum.Font.GothamBold)
+        title.TextScaled=true
+        local cap=Instance.new("UITextSizeConstraint");cap.MaxTextSize=16;cap.Parent=title
+        W.text(card,"Kind",58,36,w-174,24,key and "One piece" or offer.detail,14,C.muted,Enum.Font.GothamBold)
+        W.text(card,"Owned",58,62,w-174,20,"Owned ×"..owned,13,C.muted,Enum.Font.GothamBold)
+        W.text(card,"Cost",w-114,11,110,26,cost,14,C.mint,Enum.Font.GothamBold)
+        button=Style.button(card,"Buy",w-116,44,106,42,text,true)
+    else
+        if key then
+            icon(card,offer.icon,(w-122)/2,16,122)
+            line("Title",152,offer.name,21,C.white)
+            local hint=wrapped(card,"Kind",16,182,w-32,58,"Choose a missing crate item from a set you’ve started.",15,C.muted,Enum.Font.GothamBold)
+            hint.TextXAlignment=Enum.TextXAlignment.Center
+            line("Owned",244,"Owned ×"..owned,14,C.muted)
+        else
+            icon(card,offer.icon,12,12,68)
+            W.text(card,"Title",90,11,w-94,24,offer.name,17,C.white,Enum.Font.GothamBold)
+            W.text(card,"Kind",90,36,w-94,21,offer.detail,16,C.muted,Enum.Font.GothamBold)
+            W.text(card,"Owned",90,58,w-94,20,"Owned ×"..owned,13,C.muted,Enum.Font.GothamBold)
+        end
+        line("Cost",h-90,cost,19,C.mint)
+        button=Style.button(card,"Buy",14,h-56,w-28,42,text,true)
+    end
+    return card,button
+end
+
 function Menu:refresh()
     if not self.status then return end
     local data,profile=self:profile()
@@ -555,24 +645,29 @@ function Menu:refresh()
     if self.exchange then
         self.blurb.Text=("Trade 2 Season 1 crates for each Christmas crate.\nSeason 1 crates owned: %s"):format(Shop.commas(data and data.owned[Season.id] or 0))
     end
-    self.contentsButton.Visible=crates and self.links.contents~=nil
-    self.contentsButton.Text=section.id=="christmas" and "Items & odds" or "View contents"
+    local shards=section.id=="shards"
+    local redeem=shards and not self.buyShards
+    if redeem then self.blurb.Text="Activate stored boosts in Class setup. Use Collection Keys in Collections to unlock a missing piece." end
+    self.contentsButton.Visible=shards or crates and self.links.contents~=nil
+    self.contentsButton.Text=shards and (redeem and "Buy Shards" or "Spend Shards") or section.id=="christmas" and "Items & odds" or "View contents"
     self.contentsButton.Active=not self.reveal.active and not self.confirmation; self.contentsButton.Selectable=self.contentsButton.Visible and self.contentsButton.Active
     local focusId=Gui.SelectedObject and Gui.SelectedObject:GetAttribute("ProductId")
     for _,card in self.cards do card:Destroy() end
     self.cards={}; self.buttons={}; self.bundleEffects={}
-    local products=section.products
+    local products=redeem and Shop.redemptions or section.products
     local inner=self.inner or 992
     local gap=#products>3 and 12 or 16
     local cardWidth=(inner-(#products-1)*gap)/#products
     local focused
     for i,product in products do
         local card,button
-        local title=Shop.title(product)
+        local title=product.name or Shop.title(product)
         local cost=self.exchange and Shop.ChristmasCosts[product.id]
         local highlight=not cost and crateHighlights[product.id]
         local text,active=self:offerState(product,profile)
-        if self.compact then
+        if redeem then
+            card,button=redemptionCard(self,product,i,data and data.owned[product.id] or 0,text)
+        elseif self.compact then
             -- Phone-width rows: art, name and markdown on the left; sale price over the button on the right.
             local narrow=inner<420
             local side=narrow and 124 or 160
@@ -600,7 +695,7 @@ function Menu:refresh()
             button=Style.button(card,"Buy",inner-side-12,highlight and 53 or 44,side,42,text,true)
         else
             card=W.box(self.offers,product.id,(i-1)*(cardWidth+gap),0,cardWidth,372,C.ink)
-            local art=math.min(150,cardWidth-44)
+            local art=shards and math.min(cardWidth-4,80+i*12) or math.min(150,cardWidth-44)
             offerArt(card,product,(cardWidth-art)/2,30+(150-art)/2,art)
             if not cost then savingsBadge(card,product,12,12,highlight~=nil) end
             local name=W.text(card,"Title",8,196,cardWidth-16,32,title,cardWidth<240 and 22 or 26,C.white,Enum.Font.GothamBlack)
@@ -635,7 +730,7 @@ function Menu:refresh()
     local restricted=crates and self.restricted and (self.policyFailed and "Could not confirm crate availability for your region. Reopen the shop to retry."
         or "Crates are not available for purchase in your region.")
     self.status.Text=self.message or restricted or self.exchange and "Select a bundle to review the trade." or profile and not profile.ready and profile.status
-        or not profile and "Loading inventory…" or "Purchases are saved to your inventory as soon as Roblox confirms them."
+        or not profile and "Loading inventory…" or redeem and "Each redemption gives one stored token. No Robux will be charged." or "Purchases are saved to your inventory as soon as Roblox confirms them."
     self.status.TextColor3=self.message and C.white or C.muted
     self:tick()
 end

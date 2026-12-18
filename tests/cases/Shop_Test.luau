@@ -28,7 +28,8 @@ return function(t)
     local now=1800000000
     local function price(id) local p=Shop.byId[id];return p.price,p.listPrice end
     t.test("shop offers use the configured prices and markdowns",function()
-        local expected={christmas_1={29},christmas_5={116,145},christmas_10={232,290},
+        local expected={shards_200={49},shards_425={99},shards_900={199},shards_1900={399},shards_4000={799},shards_8500={1599},
+            christmas_1={29},christmas_5={116,145},christmas_10={232,290},
             mystic_1={119},mystic_5={476,595},mystic_10={952,1190},xp_15={99},xp_30={159,198},xp_60={316,396},
             crate2x_15={149},crate2x_30={238,298},crate2x_60={476,596},
             crates_1={19},crates_5={76,95},crates_10={152,190},crates_50={760,950},crates_100={1241,1900}}
@@ -42,7 +43,7 @@ return function(t)
             and Shop.savings(Shop.byId.crates_5)==20 and Shop.savings(Shop.byId.crates_10)==20
             and Shop.savings(Shop.byId.crates_50)==20 and Shop.savings(Shop.byId.crates_100)==35)
         for _,product in Shop.products do
-            assert((product.minutes~=nil)~=(product.quantity~=nil) and Shop.sectionById[product.section])
+            assert((product.minutes and 1 or 0)+(product.quantity and 1 or 0)+(product.shards and 1 or 0)==1 and Shop.sectionById[product.section])
             if product.quantity and product.listPrice then
                 assert(product.listPrice==price(product.section.."_1")*product.quantity)
             end
@@ -65,7 +66,70 @@ return function(t)
             assert(replay and cached)
             assert((product.quantity and data.owned[Shop.sectionById[product.section].crateId] or data.boosts[product.section])==before)
         end
-        for _,product in Shop.products do assert(expected[product.id]==product.productId) end
+        for _,product in Shop.products do assert(product.shards or expected[product.id]==product.productId) end
+    end)
+    t.test("Shard packs credit the full amount once, including after reload",function()
+        local rate=0
+        for index,p in Shop.sectionById.shards.products do
+            assert(p.shards==({200,425,900,1900,4000,8500})[index] and p.shards/p.price>rate)
+            assert(p.productId==({3746550890,3746550936,3746550961,3746551011,3746551029,3746551050})[index] and Shop.byProductId[p.productId]==p)
+            rate=p.shards/p.price
+            assert(p.icon:match("^rbxassetid://%d+$"))
+            local data=I.new()
+            data.shards=Shop.ShardLimit-p.shards+1
+            assert(not I.purchase(data,p.id,"receipt") and not data.purchases.receipt)
+            data.shards=25
+            local ok,r=I.purchase(data,p.id,"receipt")
+            assert(ok and r.shards==p.shards and r.balance==25+p.shards)
+            data=assert(I.validate(data))
+            local success,_,cached=I.purchase(data,p.id,"receipt")
+            assert(success and cached and data.shards==r.balance)
+        end
+    end)
+    t.test("Shard exchanges grant stored tokens, reject tampering and ignore duplicate confirmations",function()
+        local data=I.new()
+        data.shardSequence=nil
+        data=assert(I.validate(data))
+        assert(data.shardSequence==0)
+        for i,offer in Shop.redemptions do
+            assert(offer.shardCost==({500,800,1550,750,1200,2350,2500})[i])
+            data.shards=offer.shardCost-1
+            assert(not I.spendShards(data,offer.id,i) and not data.owned[offer.id])
+            data.shards=offer.shardCost*2
+            assert(not I.spendShards(data,"shards_200",i) and not I.spendShards(data,offer.id,i+1))
+            assert(I.spendShards(data,offer.id,i))
+            data=assert(I.validate(data))
+            assert(not I.spendShards(data,offer.id,i) and data.shards==offer.shardCost and data.owned[offer.id]==1)
+            assert(data.boosts.xp==0 and data.boosts.crate==0)
+        end
+        assert(I.useToken(data,"token_crate_30",now) and data.boosts.crate==now+1800)
+        data.owned[Shop.KeyId]=1000000
+        assert(not I.spendShards(data,Shop.KeyId,8) and data.shards==2500)
+    end)
+    t.test("Collection keys require a started set and grant only the selected missing piece",function()
+        local catalog=require(shared.InventoryCatalog)
+        local data=I.new()
+        data.owned[Shop.KeyId]=2
+        local target
+        for _,row in catalog.byId[Shop.CrateId].rewards do
+            local item=catalog.byId[row.id]
+            if item.collectionId and #catalog.setItems(item)>1 then target=item;break end
+        end
+        assert(target and not I.unlockPiece(data,target.id))
+        for _,item in catalog.setItems(target) do
+            if item~=target then data.owned[item.id]=1;break end
+        end
+        for _,item in catalog.items do
+            if item.default or item.prestigePack or item.dailyExclusive or item.collectionId~=target.collectionId then
+                assert(not I.unlockPiece(data,item.id))
+            end
+        end
+        assert(data.owned[Shop.KeyId]==2 and I.unlockPiece(data,target.id))
+        data=assert(I.validate(data))
+        assert(data.owned[target.id]==1 and not I.unlockPiece(data,target.id) and data.owned[Shop.KeyId]==1)
+        data.owned[target.id]=nil
+        data.owned[Shop.KeyId]=nil
+        assert(not I.unlockPiece(data,target.id) and not data.owned[target.id])
     end)
     t.test("Mystic uses the Season 1 high tiers and shared opening receipts",function()
         local catalog=require(shared.InventoryCatalog)

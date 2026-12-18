@@ -24,7 +24,7 @@ local function centered(parent,name,y,width,height,value,size,color,font)
     label.ZIndex=48
     return label
 end
-function Reveal.still(product) return product.quantity and Shop.sectionById[product.section].icon or Art[product.section] end
+function Reveal.still(product) return product.icon or product.quantity and Shop.sectionById[product.section].icon or Art[product.section] end
 function Reveal.new(panel,onDone,onViewCrates)
     return setmetatable({panel=panel,onDone=onDone,onViewCrates=onViewCrates,generation=0,active=false},Reveal)
 end
@@ -62,9 +62,9 @@ function Reveal:show(receipt,presentation)
     local root=W.box(self.panel,"ShopReveal",0,0,width,math.max(650,self.panel.Size.Y.Offset),C.ink,40)
     root.Active=true; Style.round(root,12); self.overlay=root
     root:SetAttribute("ContentHeight",height); root:SetAttribute("ProductId",product.id)
-    local headline=presentation and presentation.headline or product.quantity and ("%d %s%s"):format(product.quantity,section.unit:upper(),product.quantity==1 and "" or "S")
+    local headline=presentation and presentation.headline or product.shards and (Shop.commas(product.shards).." SHARDS") or product.quantity and ("%d %s%s"):format(product.quantity,section.unit:upper(),product.quantity==1 and "" or "S")
         or ("%d MINUTES OF %s"):format(product.minutes,section.unit:upper())
-    local note=presentation and presentation.note or product.quantity and ("You now own %s"):format(Shop.commas(receipt.owned or product.quantity)) or ""
+    local note=presentation and presentation.note or product.shards and ("Balance • "..Shop.commas(receipt.balance).." Shards") or product.quantity and ("You now own %s"):format(Shop.commas(receipt.owned or product.quantity)) or ""
     local still=(presentation and presentation.image or Reveal.still(product)) or ""
     local flat=reduced()
     local title=centered(root,"Title",short and 4 or 22,width,short and 28 or 36,presentation and presentation.title or "PURCHASE COMPLETE",presentation and 24 or short and 18 or 21,gold,Enum.Font.GothamBlack)

@@ -237,7 +237,7 @@ game.ServerScriptService.NOVA.GrantInventory:Invoke(game.Players:GetPlayers()[1]
 
 The bundle grants all current cosmetics, boost tokens, and ten Season 1 crates. For just five crates, use `:Invoke(player, "crate_season1", 5)`. Individual stable IDs are in `src/shared/InventoryCatalog.luau`; for example `skin_mint` or `card_nebula`. This tool is a server-only BindableFunction, accessible to trusted developer server code; it has no client remote, chat command, or public admin UI. In a published server, trusted server-side invocation changes that player's saved inventory. Studio grants are session-only.
 
-Opening a **Season 1 Crate** consumes one crate and grants one server-selected cosmetic. A scrolling reel slows onto that exact reward, using the map roll's click sound as cards pass the pins. The received sprite is prepared during the spin and immediately lifts, grows and stamps down at landing, with the prestige animation's golden rays, rings and sparks. Continue appears after two seconds. Duplicates become **Shards**, a placeholder currency with no spending or purchase system. Crate details disclose rarity odds. The drop table and duplicate values live in `InventoryCatalog`; rewards do not affect combat statistics. The server checks ownership, lobby membership, profile readiness, request rate, and the opening cooldown. A bounded history of request receipts makes connection retries idempotent, including after a profile reload; the animation never grants rewards.
+Opening a **Season 1 Crate** consumes one crate and grants one server-selected cosmetic. A scrolling reel slows onto that exact reward, using the map roll's click sound as cards pass the pins. The received sprite is prepared during the spin and immediately lifts, grows and stamps down at landing, with the prestige animation's golden rays, rings and sparks. Continue appears after two seconds. Duplicates become **Shards**, spendable in **Shop → Shards**. Crate details disclose rarity odds. The drop table and duplicate values live in `InventoryCatalog`; rewards do not affect combat statistics. The server checks ownership, lobby membership, profile readiness, request rate, and the opening cooldown. A bounded history of request receipts makes connection retries idempotent, including after a profile reload; the animation never grants rewards.
 
 Crate menus offer **Open 1**, **Open 3**, and **Open 5** when the corresponding quantity is owned. Batches commit all rewards in one inventory save and replay the same consecutive opening receipts on retry. Three or five vertically stacked reels start 0.24 seconds apart, use independent click-sound pools, and settle at slightly different times. Each revealed reward can be equipped. When crates remain, **Open again** appears after single openings, and batch results also offer another batch when affordable. Continue remains purple. Reduced-effects mode skips reel motion and shows the same reward controls.
 
@@ -345,6 +345,32 @@ To regenerate just the Prestige 10 Celestial Dragon pack, run `blender -b -P too
 | `tests/integration` | `ServerStorage.NOVATesting` | Multiplayer session driver and per-client input probe |
 
 LobbyWorld builds `Workspace.NOVALobby` and the night lighting at server start unless the place already contains a NOVALobby, so a hand-edited lobby in Studio is kept. The build maps `.server.luau` to Script, `.client.luau` to LocalScript and other `.luau` files to ModuleScript. At runtime the server creates State and Input under ReplicatedStorage.NOVA. Each client creates PlayerGui.NOVA. Only a named Studio integration run clones the input probe into test clients.
+
+## Shards and Collection Keys
+
+Open **Shop → Shards** to spend duplicate rewards or select **Buy Shards** to see the Robux packs. Every exchange includes a confirmation and shows the balance that will remain. Stored boost timers start in **Inventory → Class setup**. Direct Robux purchases in the Double XP and Double Crates tabs still activate immediately.
+
+| Stored boost | 15 minutes | 30 minutes | 60 minutes |
+| --- | ---: | ---: | ---: |
+| Double XP | 500 | 800 | 1,550 |
+| Double Crates | 750 | 1,200 | 2,350 |
+
+Prices are in Shards. A Cosmic duplicate pays for the shortest XP boost. Double Crates follows the roughly 1.5× price ratio in the Robux shop. Longer boosts reduce the cost per minute.
+
+**Collection Key** costs 2,500 Shards, equal to five Cosmic duplicates. In **Collections**, select **Unlock with key** on a missing piece, then choose **Use 1 Collection Key** and **Confirm unlock**. The server verifies the player owns another non-default cosmetic from the same collection. Only missing pieces available from active crates qualify, including available holiday items. This preserves prestige and daily rewards. One key grants the exact item selected and does not equip it.
+
+| Shards | Robux | Developer product | Shop sprite |
+| ---: | ---: | ---: | ---: |
+| 200 | 49 | 3746550890 | 82356629338327 |
+| 425 | 99 | 3746550936 | 88961183961641 |
+| 900 | 199 | 3746550961 | 93881039078331 |
+| 1,900 | 399 | 3746551011 | 88857340381527 |
+| 4,000 | 799 | 3746551029 | 117812660510603 |
+| 8,500 | 1,599 | 3746551050 | 107225889008875 |
+
+The 200 pack costs 49 Robux. The larger packs increase Shards per Robux, up to about 30% more per Robux for the largest box. Product IDs and prices are in `ShopCatalog`. Roblox controls checkout prices. Each product is a fixed grant processed by the existing `ShopService` receipt handler, with the same 64-receipt history. If a pack exceeds the wallet cap its receipt stays pending until there is room. The exchange sequence, balance and purchased item are saved together. Collection Keys use the inventory count `token_collection_key` outside the crate pools and timed boost list.
+
+The source artwork and 512 px PNGs are in `assets/shop/shards/`. ForgeGUI used the Season 1 crate and XP token as references. The first two shard icons and the key came from ForgeGUI. The other four use the same crystals in compositions built by `render.cjs` with Node, `pngjs` and `@resvg/resvg-js`. The key sprite is `rbxassetid://121087280690191`.
 
 ## Reproduce the MCP deployment
 
