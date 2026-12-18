@@ -5,6 +5,14 @@ Players spawn as normal Roblox characters in a dark 3D lobby (`Workspace.NOVALob
 
 Clients send their assigned lobby ID and round with each gameplay intention. The server checks both against the sender's actual membership. Snapshots and Studio tuning events reach only the members of that lobby. Leave queue (while waiting) and Lobby (after a result) respawn the player in the 3D lobby.
 
+## First-time tutorial
+
+New players enter a private Beginner bot duel once the client and both profiles are ready. The normal map reel and face-off lead into a six-second countdown that highlights the controls and shows the current fire binding. Any completed result counts. The Lobby button and a ten-second timer both return the player to the lobby.
+
+The lobby guide highlights Day 1 check-in, then the free Prestige Zero pack on the player card. The crate stays in Inventory until the player chooses to open it. Closing Progression after both claims unlocks movement and matchmaking. Players can also confirm Skip tutorial during the guided lobby steps.
+
+The inventory saves `tutorialDuelDone` separately from `tutorialEnded`. Leaving mid-duel restarts the duel on rejoin. Leaving after the result resumes any outstanding reward steps. Previously completed or skipped tutorials stay complete. Normal Studio Play uses a fresh in-memory profile, while the named multiplayer integration scenarios start in the lobby.
+
 ## Stream codes
 
 Open **Codes** below Settings in the lobby (on mobile, **More → Codes**). Enter the generated code and press **Redeem**. Case, spaces and hyphens are ignored. Each Roblox account can claim once per activation, across servers. Once the inventory save succeeds, **Code redeemed** uses the shop reward animation to show the number of Stream Crates received and the new balance. **Continue** returns to Codes and **View crates** selects Stream Crates in Inventory. Reduced Effects shows the same receipt immediately without motion. Shards use the text confirmation.

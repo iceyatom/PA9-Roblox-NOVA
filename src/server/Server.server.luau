@@ -28,7 +28,7 @@ lobbies = require(script.Parent.Lobbies).new(map,Config,Maps.choose,function(sim
     end
     for i,p in sim.seats do
         if Bots.is(p) then continue end
-        inventory:finishTutorial(p)
+        if sim.tutorial then inventory:finishTutorialDuel(p) end
         if not bot then
             local won=sim.winner==i
             local outcome=sim.winner==0 and "draw" or won and "win" or "loss"
@@ -91,7 +91,7 @@ sideDuelInvite.Parent=shared
 inventory.crateOpened=require(script.Parent.LobbyCrates).broadcast(world,remote("LobbyCrates"),inventory.canUse)
 local function broadcast(room)
     local sim=room.sim
-    local snap = {lobby=room.id,party=sim.party,modifier=sim.modifier,bulletRadius=sim.cfg.BulletRadius,private=room.private,sideDuel=room.sideDuel,botDuel=sim.botDuel==true,phase=sim.phase,round=sim.round,mapId=sim.map.id,tick=sim.stepNumber,ends=workspace:GetServerTimeNow()+sim.count,
+    local snap = {lobby=room.id,tutorial=sim.tutorial,party=sim.party,modifier=sim.modifier,bulletRadius=sim.cfg.BulletRadius,private=room.private,sideDuel=room.sideDuel,botDuel=sim.botDuel==true,phase=sim.phase,round=sim.round,mapId=sim.map.id,tick=sim.stepNumber,ends=workspace:GetServerTimeNow()+sim.count,
         winner=sim.winner,reason=sim.reason,players={},shots={},maxHP=sim.cfg.Health,session=sim:sessionView(workspace:GetServerTimeNow())}
     if sim.phase=="Results" and sim.reason=="Elimination" and sim.winner~=0 then snap.finalShot=sim.finalShot end
     for i=1,2 do
@@ -126,7 +126,9 @@ end
 local function spawnInLobby(p)
     if p.Parent==Players and not lobbies.membership[p] then p:LoadCharacter() end
 end
+local awaitingClient={}
 local function track(p)
+    awaitingClient[p]=true
     task.spawn(function() progression:load(p) end)
     task.spawn(function() inventory:load(p) end)
     p.CharacterAdded:Connect(function(character)
@@ -135,7 +137,18 @@ local function track(p)
             if p.Character==character then spawnInLobby(p) end
         end)
     end)
-    spawnInLobby(p)
+    -- Wait for the client's State listener before starting the timed map reel.
+    while p.Parent==Players and (awaitingClient[p] or not inventory:ready(p)) do task.wait(.1) end
+    if p.Parent~=Players then return end
+    if inventory:needsTutorialDuel(p) and not (Run:IsStudio() and shared:FindFirstChild("AcceptanceProbe")) then
+        while p.Parent==Players and not (progression:ready(p) and inventory:ready(p)) do task.wait(.1) end
+        if p.Parent~=Players then return end
+        lobbies:joinTutorial(p)
+        flush()
+    else
+        state:FireClient(p,{phase="Lobby"})
+        spawnInLobby(p)
+    end
 end
 Players.PlayerAdded:Connect(track)
 for _,p in Players:GetPlayers() do task.spawn(track,p) end
@@ -280,6 +293,7 @@ Run.Heartbeat:Connect(function(dt)
 end)
 
 Players.PlayerRemoving:Connect(function(p)
+    awaitingClient[p]=nil
     nextInviteRequest[p]=nil
     tutorialAnchors[p]=nil
     local entry=lobbies.membership[p]
@@ -291,6 +305,7 @@ Players.PlayerRemoving:Connect(function(p)
 end)
 input.OnServerEvent:Connect(function(p,kind,lobbyId,round,a,b)
     if p.Parent~=Players then return end
+    if kind=="ready" then awaitingClient[p]=nil;return end
     local entry=lobbies.membership[p]
     if not entry or entry.room.id~=lobbyId or entry.room.sim.round~=round then return end
     local phase=entry.room.sim.phase

@@ -70,9 +70,9 @@ function Match:finish(winner,reason)
     local session=self.session
     session.played+=1
     if winner==0 then session.draws+=1 else session.wins[winner]+=1 end
-    -- Bot duels have no match limit.
-    session.complete=not self.botDuel and session.played>=self.cfg.SessionMatchLimit
-    if session.complete then session.remaining=self.cfg.SessionReturnDelay end
+    -- Tutorial practice ends after one round. Regular bot practice stays unlimited.
+    session.complete=self.tutorial==true or not self.botDuel and session.played>=self.cfg.SessionMatchLimit
+    if session.complete then session.remaining=self.tutorial and self.cfg.TutorialReturnDelay or self.cfg.SessionReturnDelay end
     if self.finished then self.finished(self) end
 end
 

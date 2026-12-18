@@ -4,6 +4,27 @@ return function(t)
     local cfg=require(game.ReplicatedStorage.NOVA.Config)
     local function make() return Lobbies.new(map,cfg) end
     local function size(items) local n=0 for _ in items do n+=1 end return n end
+    t.test("Beginner tutorial plays the intro privately and returns after one result",function()
+        for winner=0,2 do
+            local service=Lobbies.new(map,cfg,function() return map end)
+            local returned
+            service.sessionEnded=function(p) returned=p end
+            local entry=service:joinTutorial(1)
+            local sim=entry.room.sim
+            assert(sim.phase=="Selecting" and sim.tutorial and sim.seats[2].level=="beginner")
+            assert(not service:joinTutorial(1) and service:join(2).room~=entry.room)
+            service:step(cfg.MapRollDuration)
+            assert(sim.phase=="Countdown" and sim.count==cfg.TutorialCountdown)
+            service:step(cfg.TutorialCountdown)
+            assert(sim.phase=="Playing")
+            sim:finish(winner,"Elimination")
+            assert(sim.session.complete and not returned)
+            assert(not service:intent(1,entry.room.id,sim.round,"rematch"))
+            assert(not service:intent(1,entry.room.id,sim.round,"bot","veteran"))
+            service:step(cfg.TutorialReturnDelay)
+            assert(returned==1 and not service.membership[1] and not service.rooms[entry.room.id])
+        end
+    end)
     t.test("seven players form three duels and one waiting lobby",function()
         local service=make()
         for i=1,7 do service:join(i) end

@@ -86,6 +86,7 @@ function Hud.new(playerGui,settings)
         local viewport=root.AbsoluteSize
         if viewport.X<1 or viewport.Y<1 then return end
         scale.Scale=math.min(viewport.X/1440,viewport.Y/810)
+        if self.hintScale then self.hintScale.Scale=math.clamp(.72/scale.Scale,1,1.6) end
         local width,height=viewport.X/scale.Scale,viewport.Y/scale.Scale
         local arenaHeight=height-36
         local arenaWidth=math.min(968+math.max(0,width-1440),arenaHeight*1.38)
@@ -184,6 +185,29 @@ function Hud.new(playerGui,settings)
         W.text(guide,"Mask",rx+24,y+25,184,21,row[2],15,C.muted)
     end
     self.controls=controlsGuide(rightRail,rx,mobile and 466 or 572,settings)
+    local highlight=W.box(self.controls,"TutorialHighlight",-10,-8,227,196)
+    W.stroke(highlight,C.mint,2)
+    highlight.Visible=false
+    local hint=W.box(stage,"BeginnerGuide",720,405,560,168,C.panel,9)
+    hint.AnchorPoint=Vector2.new(.5,.5)
+    self.hintScale=Instance.new("UIScale")
+    self.hintScale.Parent=hint
+    hint.Visible=false
+    W.stroke(hint,C.purple,2)
+    local corner=Instance.new("UICorner")
+    corner.CornerRadius=UDim.new(0,16);corner.Parent=hint
+    local function line(name,y,height,text,size,color,font)
+        local label=W.text(hint,name,12,y,536,height,text,size,color,font)
+        label.TextXAlignment=Enum.TextXAlignment.Center
+        return label
+    end
+    self.tutorialTimer=line("Countdown",13,30,"",21,C.mint,bold)
+    line("Title",46,50,"No aiming. Just fire!",38,C.white,heavy)
+    self.tutorialFire=line("Fire",101,46,"",23,C.white,bold)
+    self.tutorialFire.TextScaled=true
+    local limit=Instance.new("UITextSizeConstraint")
+    limit.MaxTextSize=23;limit.Parent=self.tutorialFire
+    self.tutorialHint=hint
     self.notice=W.box(stage,"MatchNotice",520,389,400,111,C.panel,8)
     if mobile then
         self.noticeScale=Instance.new("UIScale")
@@ -290,6 +314,8 @@ end
 function Hud:update(snap,seat)
     self.snap=snap; self.seat=seat
     local phase=snap.phase
+    self.tutorialHint.Visible=snap.tutorial==true and phase=="Countdown"
+    self.controls.TutorialHighlight.Visible=self.tutorialHint.Visible
     self.controls.Visible=phase=="Countdown" or phase=="Playing"
     local rule=PartyModes.list[snap.modifier]
     self.mode.Text=snap.party and "PARTY GAMES  /  1v1" or "1v1"
@@ -349,7 +375,7 @@ function Hud:update(snap,seat)
         side.hp.Text=snap.party and phase=="Selecting" and "ROLLING MODIFIER" or p.uid and ("%02d of %02d HP"):format(p.hp,snap.maxHP) or "AWAITING PLAYER"
         for j,cell in side.cells do cell.BackgroundColor3=p.uid and j/10 <= p.hp/snap.maxHP and side.color or C.line end
     end
-    self.notice.Visible=phase~="Playing" and phase~="Selecting" and not blocked
+    self.notice.Visible=not self.tutorialHint.Visible and phase~="Playing" and phase~="Selecting" and not blocked
     self.notice.Size=UDim2.fromOffset(400,((phase=="Results" or phase=="Waiting") and 160 or 111)+pickHeight)
     self.notice.Position=UDim2.fromOffset(520,389)
     self.note.Size=UDim2.fromOffset(360,23)
@@ -403,7 +429,7 @@ function Hud:update(snap,seat)
     end
     if self.noticeScale then self:layoutMobileNotice(phase,pick,complete,recapHeight) end
     self.noticeHome=self.notice.Position
-    self.chestRoll:update(phase=="Results" and not blocked and snap.chest or nil,not blocked,snap.sideDuel)
+    self.chestRoll:update(phase=="Results" and not blocked and snap.chest or nil,not blocked,snap.sideDuel or snap.tutorial)
     self:layoutResults()
     self.leave.Text=snap.sideDuel and "Join queue" or phase=="Waiting" and not snap.private and "Leave queue" or "Lobby"
     if phase=="Waiting" and snap.private then
@@ -416,7 +442,7 @@ function Hud:update(snap,seat)
         self.kicker.Text,self.note.Text=rule and "PARTY GAMES" or "BOTH PLAYERS READY",rule and rule.title or "Movement and fire unlock together."
         self:tick()
     elseif phase=="Results" then
-        self.kicker.Text=complete and "SESSION COMPLETE" or "ROUND COMPLETE"
+        self.kicker.Text=snap.tutorial and "BEGINNER DUEL COMPLETE" or complete and "SESSION COMPLETE" or "ROUND COMPLETE"
         self.title.Text=snap.winner==0 and "Draw" or snap.winner==seat and "Victory" or "Defeat"
         self.note.Text=snap.reason=="Disconnect" and "Your rival disconnected." or snap.winner==0 and "Both players landed the final hit." or snap.maxHP==1 and "One hit. Duel complete." or "Ten hits. Duel complete."
         local reward=snap.players[seat].xpAward
@@ -449,10 +475,17 @@ function Hud:tick()
         self.sessionReturn.Text=("%s in %ds"):format(self.snap.sideDuel and "Queue" or "Lobby",math.max(0,math.ceil(session.returnAt-workspace:GetServerTimeNow())))
     end
     self.xpRecap:tick()
-    self.chestRoll:update(self.snap and self.snap.phase=="Results" and self:resultsReady() and self.snap.chest or nil,not self.resultBanner.blocked,self.snap and self.snap.sideDuel)
+    self.chestRoll:update(self.snap and self.snap.phase=="Results" and self:resultsReady() and self.snap.chest or nil,not self.resultBanner.blocked,self.snap and (self.snap.sideDuel or self.snap.tutorial))
     self:layoutResults()
     if self.snap and self.snap.phase=="Countdown" then
-        self.title.Text="Duel in "..math.clamp(math.ceil(self.snap.ends-workspace:GetServerTimeNow()),1,3)
+        local seconds=math.max(1,math.ceil(self.snap.ends-workspace:GetServerTimeNow()))
+        if self.tutorialHint.Visible then
+            self.tutorialTimer.Text=("BEGINNER BOT   /   STARTS IN %d"):format(seconds)
+            local fire=self.controls.ShootInput.Text
+            self.tutorialFire.Text="Controls at bottom right  •  "..fire..(fire=="Tap FIRE" and "" or " to fire")
+        else
+            self.title.Text="Duel in "..seconds
+        end
     end
 end
 return Hud

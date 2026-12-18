@@ -28,6 +28,17 @@ local shared=game.ReplicatedStorage:WaitForChild("NOVA")
 local input=shared:WaitForChild("Input")
 local state=shared:WaitForChild("State")
 local settings=require(script.Parent.ControlSettings).new()
+local W=require(script.Parent.Widgets)
+local loading=Instance.new("ScreenGui")
+loading.Name="NOVAJoining";loading.ResetOnSpawn=false;loading.DisplayOrder=100
+loading.IgnoreGuiInset=true;loading.Parent=player:WaitForChild("PlayerGui")
+local backdrop=W.box(loading,"Backdrop",0,0,0,0,W.colors.ink)
+backdrop.Size=UDim2.fromScale(1,1);backdrop.InputSink=Enum.InputSink.All
+local joining=W.text(backdrop,"Status",0,0,0,0,"Loading NOVA…",24,W.colors.white,Enum.Font.GothamBold)
+joining.Size=UDim2.fromScale(1,1);joining.TextXAlignment=Enum.TextXAlignment.Center
+task.delay(12,function()
+    if loading.Parent then joining.Text="Still loading your profile…" end
+end)
 local hud=require(script.Parent.Hud).new(player:WaitForChild("PlayerGui"),settings)
 local arena=require(script.Parent.Arena).new(hud.stage)
 hud.resizeArena=function(width,height) arena:fit(width,height) end
@@ -115,7 +126,7 @@ local function openMenu()
     end
 end
 local function canOpenMenu(menu)
-    return openMenu()==nil and (menu==playMenu or not tutorial or tutorial:allowsMenu(menu))
+    return openMenu()==nil and (not tutorial or tutorial:allowsMenu(menu))
 end
 daily.afterDaily=function()
     if shop.restricted==false and canOpenMenu(shop) and not shop.pending and not shop.delivery then
@@ -123,7 +134,6 @@ daily.afterDaily=function()
     end
 end
 daily.canAutoOpen=function() return canOpenMenu(daily) end
-local W=require(script.Parent.Widgets)
 local Style=require(script.Parent.InventoryStyle)
 local launchers={}
 for _,menu in menus do
@@ -167,7 +177,7 @@ hud.rematch.Activated:Connect(function() if hud:resultsReady() and hud.rematch.A
 hud.leave.Activated:Connect(function() if snapshot and not hud.resultBanner.blocked and (snapshot.phase~="Results" or hud:resultsReady()) then fire("leave") end end)
 local openAfterLobby=false
 hud.openChest.Activated:Connect(function()
-    if snapshot and hud:resultsReady() and snapshot.winner==seat and snapshot.chest and snapshot.chest.status=="Chest earned" and snapshot.chest.receipt and snapshot.chest.receipt.awarded and hud.chestRoll.settled then
+    if snapshot and not snapshot.tutorial and hud:resultsReady() and snapshot.winner==seat and snapshot.chest and snapshot.chest.status=="Chest earned" and snapshot.chest.receipt and snapshot.chest.receipt.awarded and hud.chestRoll.settled then
         hud.chestRoll:dismiss();openAfterLobby=true; fire("leave")
     end
 end)
@@ -211,7 +221,7 @@ player.CharacterAdded:Connect(function(character)
     end
 end)
 state.OnClientEvent:Connect(function(nextState)
-    if nextState.phase=="Results" then tutorial:finish() end
+    if loading.Parent then loading:Destroy() end
     if nextState.phase=="Lobby" then
         snapshot,seat=nil,nil
         clear()
@@ -255,4 +265,6 @@ state.OnClientEvent:Connect(function(nextState)
     arena:update(snapshot,os.clock())
 end)
 Run.RenderStepped:Connect(function(dt) if snapshot then arena:draw(os.clock(),dt) end; hud:tick(); roller:tick() end)
-setMode(false)
+-- Keep check-in, shop prompts and lobby music off until the server routes this profile.
+setMode(true)
+input:FireServer("ready")

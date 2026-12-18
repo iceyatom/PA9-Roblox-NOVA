@@ -64,7 +64,11 @@ function Service:canMoveInTutorial(player)
     local r=self.records[player]
     local data=r and r.data
     if not data then return nil end
-    return data.tutorialEnded or r.tutorialWalkReady==true and Model.tutorialCrateStepDone(data) and Model.tutorialPackOwned(data)
+    return data.tutorialEnded
+end
+function Service:needsTutorialDuel(player)
+    local data=self.records[player].data
+    return not data.tutorialEnded and not data.tutorialDuelDone
 end
 function Service:snapshot(player)
     local r=self.records[player]
@@ -154,7 +158,7 @@ function Service:maintain(player,r)
             -- Record each UTC day the player is present in the same leased save as inventory.
             local now=os.time()
             local login=Daily.canRecordLogin(r.data.daily,now)
-            if login or #(r.statsQueue or {})>0 or r.tutorialFinished and not r.data.tutorialEnded or Quests.stale(r.data.quests,now) then
+            if login or #(r.statsQueue or {})>0 or r.tutorialDuelFinished and not r.data.tutorialDuelDone or Quests.stale(r.data.quests,now) then
                 r.pending=Model.validate(r.data)
                 if login then Daily.recordLogin(r.pending.daily,now) end
                 self:mergeStats(r,r.pending)
@@ -188,7 +192,7 @@ end
 -- Bounded batches keep every queued result in the receipt window until its save
 -- is acknowledged, including an UpdateAsync timeout after the write committed.
 function Service:mergeStats(r,data)
-    if r.tutorialFinished then data.tutorialEnded=true end
+    if r.tutorialDuelFinished then data.tutorialDuelDone=true end
     for i=1,math.min(64,#(r.statsQueue or {})) do
         local event=r.statsQueue[i]
         if not receivedResult(data.stats,data.quests,event) then
@@ -199,10 +203,10 @@ function Service:mergeStats(r,data)
     end
     Model.rollQuests(data,os.time())
 end
-function Service:finishTutorial(player)
+function Service:finishTutorialDuel(player)
     local r=self.records[player]
-    if not r or r.leaving or r.tutorialFinished or r.data and r.data.tutorialEnded then return end
-    r.tutorialFinished=true
+    if not r or r.leaving or r.tutorialDuelFinished or r.data and r.data.tutorialDuelDone then return end
+    r.tutorialDuelFinished=true
     task.defer(function()
         if self.records[player]==r then self:maintain(player,r) end
     end)
@@ -287,7 +291,7 @@ function Service:remove(player)
     while r.busy do task.wait() end
     if r.data and (not self.storage or r.expires>os.time()) then
         if r.pending then self:flush(player,r) end
-        while not r.pending and (#(r.statsQueue or {})>0 or r.tutorialFinished and not r.data.tutorialEnded) do
+        while not r.pending and (#(r.statsQueue or {})>0 or r.tutorialDuelFinished and not r.data.tutorialDuelDone) do
             r.pending=Model.validate(r.data);self:mergeStats(r,r.pending)
             if not self:flush(player,r) then break end
         end
@@ -310,19 +314,6 @@ function Service:request(player,action,id,key)
     if openCount and id=="crate_christmas" and (not self.canOpenChristmasCrate or not self.canOpenChristmasCrate(player)) then
         return {ok=false,message="Christmas Crates are unavailable."}
     end
-    if action=="tutorialWalk" and id=="ready" then
-        if not self:ready(player) or self.canUse and not self.canUse(player) then
-            return {ok=false,message="Return to the lobby to continue the tutorial."}
-        end
-        if not r.data.tutorialEnded and not Model.tutorialCrateStepDone(r.data) then
-            return {ok=false,message="Finish opening your first crate."}
-        end
-        if not r.data.tutorialEnded and not Model.tutorialPackOwned(r.data) then
-            return {ok=false,message="Redeem your Prestige Zero pack in Progression."}
-        end
-        r.tutorialWalkReady=true
-        return {ok=true}
-    end
     local ok,result,replay=self:mutate(player,function(data)
         if action=="ackRetirements" then return Model.ackRetirements(data,id) end
         if self.canUse and not self.canUse(player) then
@@ -331,7 +322,10 @@ function Service:request(player,action,id,key)
                 return false,"Return to the lobby to manage your inventory."
             end
         end
-        if action=="skipTutorial" and id=="confirmed" then
+        if (action=="skipTutorial" or action=="finishTutorial") and id=="confirmed" then
+            if action=="finishTutorial" and not Model.tutorialRewardsDone(data) then
+                return false,"Finish the beginner duel and claim both rewards."
+            end
             if data.tutorialEnded then return true,nil,true end
             data.tutorialEnded=true
             return true

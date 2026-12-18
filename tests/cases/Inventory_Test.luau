@@ -7,13 +7,26 @@ return function(t)
         local now=20000*86400
         require(shared.DailyRewards).recordLogin(data.daily,now)
         assert(Inventory.checkIn(data,"daily:1",now))
-        assert(not Inventory.tutorialCrateStepDone(data))
-        assert(Inventory.open(data,"crate_season1","open:1",0))
-        assert(Inventory.tutorialCrateStepDone(data) and not Inventory.tutorialPackOwned(data))
+        assert(not Inventory.tutorialRewardsDone(data))
+        assert(not Inventory.tutorialPackOwned(data))
         data.owned[pack.items[1].id]=1
         assert(not Inventory.tutorialPackOwned(data))
         assert(Inventory.redeemPrestige(data,pack.key,{prestige=0,master=false}))
         assert(Inventory.tutorialPackOwned(Inventory.validate(data)))
+        assert(not Inventory.tutorialRewardsDone(data))
+        data.tutorialDuelDone=true
+        assert(Inventory.tutorialRewardsDone(Inventory.validate(data)) and data.openSequence==0)
+    end)
+    t.test("Beginner duel checkpoint survives reload separately from tutorial completion",function()
+        local Inventory=require(game.ReplicatedStorage.NOVA.Inventory)
+        local data=Inventory.new()
+        assert(not data.tutorialDuelDone and not data.tutorialEnded)
+        data.tutorialDuelDone=true
+        local saved=Inventory.validate(data)
+        assert(saved.tutorialDuelDone and not saved.tutorialEnded and not Inventory.tutorialRewardsDone(saved))
+        data.tutorialDuelDone=nil
+        data.tutorialEnded=true
+        assert(Inventory.validate(data).tutorialEnded)
     end)
     t.test("Prestige pack redemptions use reached rank and persist exactly four pieces",function()
         local shared=game.ReplicatedStorage.NOVA

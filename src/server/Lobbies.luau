@@ -57,6 +57,17 @@ function Lobbies:joinPrivate(player)
     return entry
 end
 
+-- Seat both participants before the first broadcast so no difficulty picker appears.
+function Lobbies:joinTutorial(player)
+    if self.membership[player] then return false end
+    local entry=self:joinPrivate(player)
+    local sim=entry.room.sim
+    sim.tutorial=true
+    sim.cfg.Countdown=self.cfg.TutorialCountdown
+    assert(sim:setBot(entry.seat,"beginner"))
+    return entry
+end
+
 function Lobbies:joinSideDuel(left,right,party)
     if left==right or self.membership[left] or self.membership[right] then return false end
     local room=self:create(true,party)

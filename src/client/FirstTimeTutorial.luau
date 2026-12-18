@@ -4,11 +4,9 @@ local Players=game:GetService("Players")
 local Run=game:GetService("RunService")
 local UIS=game:GetService("UserInputService")
 local shared=game.ReplicatedStorage.NOVA
-local Catalog=require(shared.InventoryCatalog)
 local Inventory=require(shared.Inventory)
 local W=require(script.Parent.Widgets)
 local Style=require(script.Parent.InventoryStyle)
-local Path=require(script.Parent.TutorialPath)
 
 local player=Players.LocalPlayer
 local purple=W.rgb("bc91ff")
@@ -21,27 +19,18 @@ local skipAction="NOVA_SkipFirstTimeTutorial"
 local menuAction="NOVA_FirstTimeTutorialMenuInput"
 local movementAction="NOVA_FirstTimeTutorialMovement"
 local stage={
-    dailyMenu={"Claim your free crate","Open Daily check-in to collect your Day 1 reward."},
-    claim={"Claim your free crate","Claim Day 1 to get a Season 1 Crate."},
-    dailyReveal={"Your crate is ready","Continue after the reward reveal."},
-    dailyClose={"Your crate is ready","Close Daily check-in to return to the lobby."},
-    inventory={"Find your crate","Open Inventory to see your rewards."},
-    crates={"Find your crate","Choose the Crates tab."},
-    crate={"Find your crate","Select your Season 1 Crate."},
-    open={"Open your crate","Choose Open 1 to reveal your reward."},
-    opening={"Open your crate","Your crate is opening."},
-    reward={"See what you got","Choose Continue when you’re ready."},
-    leave={"Crate opened","Close Inventory to return to the lobby."},
-    progression={"Explore Progression","Select your player card to open Progression."},
-    preview={"Explore the Prestiges","Use the right arrow to preview Prestige 1 and its skin pack."},
-    previewNext={"Each Prestige has a pack","Reach a Prestige to claim its pack. Preview Prestige 2 next."},
-    back={"Return to Prestige Zero","Use the left arrow to go back to Prestige 0 for your free pack."},
-    redeem={"Claim your Prestige Zero pack","Choose Redeem pack to add all four cosmetics to your inventory."},
+    complete={"All set","Saving your progress…"},
+    saving={"Saving your progress","Your rewards will be ready in a moment."},
+    dailyMenu={"Day 1 reward","Open Daily check-in to claim your free crate."},
+    claim={"Day 1 reward","Claim your free Season 1 Crate."},
+    dailyClose={"Crate collected","Your crate is in Inventory. Close Daily check-in."},
+    drawer={"Prestige Zero","Open Menu to find your player card."},
+    progression={"Prestige Zero","Select your player card to open Progression."},
+    back={"Prestige Zero","Use the left arrow to return to Prestige Zero."},
+    redeem={"Your free skin","Choose Redeem pack for your Prestige Zero skin and matching cosmetics."},
     redeeming={"Claiming your pack","Waiting for your rewards…"},
-    packReveal={"Prestige Zero pack claimed","Check out your new cosmetics, then choose Continue."},
-    progressionClose={"Ready for your first duel","Close Progression to follow the purple arrows."},
+    progressionClose={"You’re ready to play","Close Progression to explore the lobby."},
     dismiss={"Back to the walkthrough","Close this panel to continue."},
-    match={"Play your first 1v1","Follow the purple arrows to the pad. Finish a duel to complete the tutorial."},
 }
 
 local function rect(node,x,y,w,h)
@@ -74,7 +63,7 @@ local function targetBounds(node,size)
     end
     a=Vector2.new(math.max(0,a.X),math.max(0,a.Y))
     b=Vector2.new(math.min(size.X,b.X),math.min(size.Y,b.Y))
-    if b.X-a.X<14 or b.Y-a.Y<14 then return end
+    if b.X<=a.X or b.Y<=a.Y then return end
     return a,b
 end
 
@@ -84,7 +73,7 @@ local function blocker(parent,name)
     button.Name=name;button.Text="";button.BorderSizePixel=0
     button.Size=UDim2.fromOffset(0,0)
     button.ZIndex=1;button.BackgroundColor3=shade
-    button.AutoButtonColor=false;button.Selectable=false;button.Active=true
+    button.AutoButtonColor=false;button.Selectable=false;button.InputSink=Enum.InputSink.All
     button.Parent=parent
     return button
 end
@@ -95,7 +84,7 @@ end
 
 function Tutorial.new(playerGui,daily,inventory,progression,mobileLobby,openMenu)
     local self=setmetatable({daily=daily,inventory=inventory,progression=progression,mobileLobby=mobileLobby,openMenu=openMenu,
-        inLobby=true,elapsed=0},Tutorial)
+        inLobby=false},Tutorial)
     local gui=Instance.new("ScreenGui")
     gui.Name="NOVAFirstTimeTutorial";gui.ResetOnSpawn=false;gui.DisplayOrder=70;gui.Enabled=false
     gui.ZIndexBehavior=Enum.ZIndexBehavior.Sibling;gui.Parent=playerGui;self.gui=gui
@@ -110,7 +99,7 @@ function Tutorial.new(playerGui,daily,inventory,progression,mobileLobby,openMenu
     self.outline=W.box(gui,"Spotlight",0,0,0,0,nil,2)
     W.stroke(self.outline,purple,3);Style.round(self.outline,9)
     local bubble=W.box(gui,"Tooltip",0,0,0,0,inbox,3)
-    bubble.Active=true
+    bubble.InputSink=Enum.InputSink.All
     W.stroke(bubble,purple,2);Style.round(bubble,13)
     self.bubble=bubble
     self.title=W.text(bubble,"Title",0,0,0,0,"",21,white,Enum.Font.GothamBlack)
@@ -122,12 +111,12 @@ function Tutorial.new(playerGui,daily,inventory,progression,mobileLobby,openMenu
     self.skip.Selectable=false
     self.skip.Activated:Connect(function() self:skipTutorial() end)
     CAS:BindActionAtPriority(skipAction,function(_,state)
-        if not gui.Enabled or UIS:GetFocusedTextBox() then return Enum.ContextActionResult.Pass end
+        if not gui.Enabled or not bubble.Visible or UIS:GetFocusedTextBox() then return Enum.ContextActionResult.Pass end
         if state==Enum.UserInputState.Begin then self:skipTutorial() end
         return Enum.ContextActionResult.Sink
     end,false,Enum.ContextActionPriority.High.Value+50,Enum.KeyCode.ButtonX)
     CAS:BindActionAtPriority(menuAction,function(_,_,input)
-        if not gui.Enabled or self.key=="match" then return Enum.ContextActionResult.Pass end
+        if not gui.Enabled then return Enum.ContextActionResult.Pass end
         if input.KeyCode==Enum.KeyCode.ButtonA and self.allowedTarget and Gui.SelectedObject==self.allowedTarget then
             return Enum.ContextActionResult.Pass
         end
@@ -136,10 +125,7 @@ function Tutorial.new(playerGui,daily,inventory,progression,mobileLobby,openMenu
         Enum.KeyCode.ButtonL1,Enum.KeyCode.ButtonR1,Enum.KeyCode.Escape,Enum.KeyCode.Tab)
     self.selectionConnection=Gui:GetPropertyChangedSignal("SelectedObject"):Connect(function() self:restrictSelection() end)
     self.inputConnection=UIS.LastInputTypeChanged:Connect(function() self:restrictSelection() end)
-    self.stateConnection=Run.Heartbeat:Connect(function(dt)
-        self.elapsed+=dt
-        if self.elapsed<.05 then return end
-        self.elapsed=0
+    self.stateConnection=Run.PreRender:Connect(function()
         self:update()
     end)
     gui.Destroying:Once(function() self:finish() end)
@@ -151,7 +137,7 @@ function Tutorial:setLobby(inLobby)
     if not inLobby then
         self:lockMovement(false)
         self.gui.Enabled=false
-        if self.path then self.path:hide() end
+        self.allowedTarget=nil
     end
 end
 
@@ -163,7 +149,6 @@ function Tutorial:finish()
     self.selectionConnection:Disconnect();self.inputConnection:Disconnect()
     CAS:UnbindAction(skipAction)
     CAS:UnbindAction(menuAction)
-    if self.path then self.path.folder:Destroy();self.path=nil end
 end
 
 function Tutorial:lockMovement(locked)
@@ -176,14 +161,15 @@ function Tutorial:lockMovement(locked)
     end)
 end
 
-function Tutorial:requestWalk()
-    local now=os.clock()
-    if self.walkReady or self.walkPending or now<(self.nextWalkRequest or 0) then return end
-    self.walkPending=true;self.nextWalkRequest=now+.6
+function Tutorial:complete()
+    if self.pending or os.clock()<(self.retryAt or 0) then return end
+    self.pending=true
     task.spawn(function()
-        local ok,response=pcall(function() return self.inventory.remote:InvokeServer("tutorialWalk","ready") end)
-        self.walkPending=false
-        if ok and response.ok then self.walkReady=true end
+        local ok,response=pcall(function() return self.inventory.remote:InvokeServer("finishTutorial","confirmed") end)
+        self.pending=false
+        if ok and response and response.profile then self.inventory:accept(response.profile) end
+        if ok and response and response.ok then self:finish()
+        else self.retryAt=os.clock()+1 end
     end)
 end
 
@@ -197,7 +183,7 @@ function Tutorial:allowsMenu(menu)
     local data=self:activeProfile()
     if not data then return true end
     local key=self:target(data,nil)
-    return key=="dailyMenu" and menu==self.daily or key=="inventory" and menu==self.inventory
+    return key=="dailyMenu" and menu==self.daily
         or key=="progression" and menu==self.progression
 end
 
@@ -228,52 +214,33 @@ function Tutorial:launcher(menu)
 end
 
 function Tutorial:target(data,currentMenu)
-    local daily,inventory=self.daily,self.inventory
-    local progression=self.progression
-    if currentMenu and currentMenu~=daily and currentMenu~=inventory and currentMenu~=progression then
+    local daily,progression=self.daily,self.progression
+    if not data.tutorialDuelDone then return "saving" end
+    if currentMenu and currentMenu~=daily and currentMenu~=progression then
         return "dismiss",currentMenu.close
+    end
+    if daily.opened then
+        if daily.reveal.active then return "dailyReveal",revealContinue(daily.reveal) end
+        if daily.pending then return "saving" end
+        if data.daily.day==0 then return "claim",daily.claim,daily.overlay end
+        return "dailyClose",daily.close,daily.overlay
+    end
+    if data.daily.day==0 then
+        local button=self:launcher(daily)
+        return "dailyMenu",button,button:FindFirstAncestorWhichIsA("ScrollingFrame")
     end
     if progression.opened then
         local reveal=progression.packReveal.root
         if reveal then return "packReveal",reveal:FindFirstChild("Continue",true) end
         if progression.packBusy then return "redeeming" end
-        if not Inventory.tutorialCrateStepDone(data) then return "dismiss",progression.close end
         if Inventory.tutorialPackOwned(data) then return "progressionClose",progression.close end
-        -- Remember the preview on the way back through Prestige 1.
-        if progression.selected>=3 then self.previewed=true end
-        if not self.previewed then
-            return progression.selected==1 and "preview" or "previewNext",progression.forward
-        end
         if progression.selected>1 then return "back",progression.previous end
         return "redeem",progression.packMenu.redeem
     end
-    if daily.opened and daily.reveal.active then return "dailyReveal",revealContinue(daily.reveal) end
-    if inventory.opened and inventory.reveal.active then return "reward",revealContinue(inventory.reveal) end
-    if inventory.opened then
-        if inventory.retirementNotice.root.Visible then return "dismiss",inventory.retirementNotice.button end
-        if inventory.focus.root then return "dismiss",inventory.focus.root.Panel.ClosePreview end
-        if inventory.contents.root then return "dismiss",inventory.contents.closeButton end
-    end
-    if data.daily.day==0 then
-        if daily.opened then return "claim",daily.claim,daily.overlay end
-        if inventory.opened then return "dismiss",inventory.close,inventory.overlay end
-        return "dailyMenu",not currentMenu and self:launcher(daily)
-    end
-    if Inventory.tutorialCrateStepDone(data) then
-        if inventory.opened then return "leave",inventory.close,inventory.overlay end
-        if daily.opened then return "dailyClose",daily.close,daily.overlay end
-        if not Inventory.tutorialPackOwned(data) then
-            local button=self:launcher(progression)
-            return "progression",button,button:FindFirstAncestorWhichIsA("ScrollingFrame")
-        end
-        return "match"
-    end
-    if daily.opened then return "dailyClose",daily.close,daily.overlay end
-    if not inventory.opened then return "inventory",not currentMenu and self:launcher(inventory) end
-    if inventory.busy then return "opening" end
-    if inventory.category~=#Catalog.categories then return "crates",inventory.tabs[#Catalog.categories],inventory.overlay end
-    if inventory.selected~=Catalog.rewardCrateId then return "crate",inventory.scroll:FindFirstChild(Catalog.rewardCrateId),inventory.scroll end
-    return "open",inventory.action,inventory.overlay
+    if Inventory.tutorialRewardsDone(data) then return "complete" end
+    local button=self:launcher(progression)
+    if button~=progression.launcher then return "drawer",button end
+    return "progression",button,button:FindFirstAncestorWhichIsA("ScrollingFrame")
 end
 
 function Tutorial:focusTarget(target,scroll)
@@ -297,8 +264,9 @@ function Tutorial:draw(key,target,size)
     local a,b=targetBounds(target,size)
     self.allowedTarget=a and target:IsA("GuiButton") and target.Active and target.Interactable and target or nil
     -- With no actionable control, block input without obscuring the reward animation.
-    -- The route to the pad leaves Roblox's touch movement controls available.
-    self.cover.Visible=not self.allowedTarget and key~="match"
+    self.cover.Visible=not self.allowedTarget
+    local reveal=key=="dailyReveal" or key=="packReveal"
+    self.bubble.Visible=not reveal
     if a then
         rect(self.masks[1],0,0,size.X,a.Y)
         rect(self.masks[2],0,b.Y,size.X,size.Y-b.Y)
@@ -306,13 +274,18 @@ function Tutorial:draw(key,target,size)
         rect(self.masks[4],b.X,a.Y,size.X-b.X,b.Y-a.Y)
         rect(self.outline,a.X,a.Y,b.X-a.X,b.Y-a.Y)
     end
-    for _,mask in self.masks do mask.Visible=a~=nil end
+    for _,mask in self.masks do
+        mask.Visible=a~=nil
+        -- Reveal panels already explain the reward. Keep their artwork fully visible.
+        mask.BackgroundTransparency=reveal and 1 or .36
+    end
     self.outline.Visible=a~=nil
+    if reveal then return end
     local width=math.min(370,size.X-20)
     local short=size.Y<420
     local height=short and 111 or 124
     local x=a and math.clamp((a.X+b.X-width)/2,10,size.X-width-10) or (size.X-width)/2
-    local y=key=="match" and 16 or math.max(10,size.Y-height-14)
+    local y=math.max(10,size.Y-height-14)
     if a and size.Y-b.Y>=height+18 then y=b.Y+10
     elseif a and a.Y>=height+18 then y=a.Y-height-10
     elseif a and size.X-b.X>=width+18 then x=b.X+10;y=math.clamp(a.Y,10,size.Y-height-10)
@@ -337,29 +310,28 @@ function Tutorial:update()
     local profile=self.inventory.profile
     local data=profile and profile.data
     if data and data.tutorialEnded then self:finish();return end
-    self:lockMovement(self.inLobby and data~=nil and not self.walkReady)
+    self:lockMovement(self.inLobby and data~=nil)
     local size=self.gui.AbsoluteSize
     if self.done or not self.inLobby or not profile or not data or Gui.MenuIsOpen or size.X<220 or size.Y<180 then
         self.gui.Enabled=false
-        if self.path then self.path:hide() end
+        self.allowedTarget=nil
         return
     end
+    -- Let the player explore after onboarding without an automatic shop promotion.
+    self.daily.afterDaily=nil
     local current=self.openMenu()
     local key,target,scroll=self:target(data,current)
     local stepChanged=self.key~=key or self.lastTarget~=target
     if stepChanged then
         self.key=key;self.lastTarget=target
-        self:focusTarget(target,scroll)
+        self.confirm=false;self.saveError=false
     end
+    -- A rotation can move the focused control outside its scroll window.
+    if stepChanged or scroll and not targetBounds(target,size) then self:focusTarget(target,scroll) end
     self.gui.Enabled=true;self.gui:SetAttribute("Step",key)
     self:draw(key,target,size)
     self:restrictSelection()
-    if key=="match" and not current then self:requestWalk() end
-    local root=key=="match" and not current and player.Character and player.Character:FindFirstChild("HumanoidRootPart")
-    if root then
-        self.path=self.path or Path.new()
-        self.path:show(root,player:GetAttribute("ReducedEffects")==true,os.clock())
-    elseif self.path then self.path:hide() end
+    if key=="complete" then self:complete() end
 end
 
 return Tutorial
