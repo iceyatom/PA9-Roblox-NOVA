@@ -6,6 +6,7 @@ local Maps = require(shared.Map1)
 local map = Maps.active()
 local progression=require(script.Parent.ProgressionService).new()
 local inventory=require(script.Parent.InventoryService).new()
+local Pass=require(shared.BattlePass)
 local CrateDrop=require(shared.CrateDrop)
 local Bots=require(shared.Bots)
 local function recordStats(player,sim,outcome,seat,opponentStreak)
@@ -17,6 +18,11 @@ local function recordStats(player,sim,outcome,seat,opponentStreak)
         opponentStreak=opponentStreak,time=os.time()})
 end
 inventory.questXP=function(player,amount) return progression:grant(player,amount,"Quest rewards") end
+progression.passClaimed=function(player)
+    local record=inventory.records[player]
+    return record and record.data and record.data.passes[Pass.Id].free
+end
+inventory.passChanged=function(player) progression:publish(player) end
 local lobbies
 lobbies = require(script.Parent.Lobbies).new(map,Config,Maps.choose,function(sim)
     -- Bot duels pay XP by difficulty and roll for crates at half chance.
@@ -34,6 +40,7 @@ lobbies = require(script.Parent.Lobbies).new(map,Config,Maps.choose,function(sim
             local outcome=sim.winner==0 and "draw" or won and "win" or "loss"
             sim.questRecaps[i]=recordStats(p,sim,outcome,i,won and opponentStreak or nil)
         end
+        if sim.tournament then continue end
         local opponent=sim.seats[3-i]
         local botLevel=Bots.is(opponent) and opponent.level or nil
         local outcome=CrateDrop.outcome(sim.winner,sim.reason,i)
@@ -52,6 +59,9 @@ lobbies = require(script.Parent.Lobbies).new(map,Config,Maps.choose,function(sim
         sim.rewards[i],sim.xpRecaps[i]=progression:award(p,sim.winner==i,inventory:boostActive(p,"xp"),botLevel)
     end
 end)
+lobbies.tournamentEvent=function(p,id,event)
+    inventory:recordStats(p,{key=("%s/cup/%d/%s/%d"):format(inventory.session,id,event,p.UserId),tournament=event})
+end
 local LobbyWorld = require(script.Parent.LobbyWorld)
 local world = LobbyWorld.ensure()
 local SideDuelWorld=require(script.Parent.SideDuelWorld)
@@ -66,7 +76,8 @@ inventory.canUseResultToken=function(player)
 end
 inventory.currentPrestige=function(p) return progression:view(p) end
 inventory.savedPrestige=function(p) return progression:savedRank(p) end
-require(script.Parent.ShopService).new(inventory)
+local shop=require(script.Parent.ShopService).new(inventory)
+require(script.Parent.BattlePassService)(inventory,shop)
 require(script.Parent.PromoService).new(inventory)
 local statsBoards=require(script.Parent.StatsWorld).ensure(world)
 local statsLeaderboards=require(script.Parent.StatsLeaderboards).new(statsBoards)
@@ -91,7 +102,9 @@ sideDuelInvite.Parent=shared
 inventory.crateOpened=require(script.Parent.LobbyCrates).broadcast(world,remote("LobbyCrates"),inventory.canUse)
 local function broadcast(room)
     local sim=room.sim
-    local snap = {lobby=room.id,tutorial=sim.tutorial,party=sim.party,modifier=sim.modifier,bulletRadius=sim.cfg.BulletRadius,private=room.private,sideDuel=room.sideDuel,botDuel=sim.botDuel==true,phase=sim.phase,round=sim.round,mapId=sim.map.id,tick=sim.stepNumber,ends=workspace:GetServerTimeNow()+sim.count,
+    -- State is reliable and ordered. Send bracket changes once, outside the 60 Hz combat stream.
+    local bracket=room.bracket~=room.sentBracket and room.bracket or nil
+    local snap = {bracket=bracket,lobby=room.id,tutorial=sim.tutorial,party=sim.party,modifier=sim.modifier,bulletRadius=sim.cfg.BulletRadius,private=room.private,sideDuel=room.sideDuel,botDuel=sim.botDuel==true,phase=sim.phase,round=sim.round,mapId=sim.map.id,tick=sim.stepNumber,ends=workspace:GetServerTimeNow()+sim.count,
         winner=sim.winner,reason=sim.reason,players={},shots={},maxHP=sim.cfg.Health,session=sim:sessionView(workspace:GetServerTimeNow())}
     if sim.phase=="Results" and sim.reason=="Elimination" and sim.winner~=0 then snap.finalShot=sim.finalShot end
     for i=1,2 do
@@ -109,6 +122,7 @@ local function broadcast(room)
             state:FireClient(p,personal)
         end
     end
+    room.sentBracket=room.bracket
     if Run:IsStudio() and sim.phase ~= room.lastPhase then
         room.lastPhase = sim.phase
         print(("[NOVA] Lobby %d / Round %d / %s"):format(room.id,sim.round,sim.phase))
@@ -203,7 +217,13 @@ lobbies.sessionEnded=function(p,sideDuel,party)
     task.spawn(spawnInLobby,p)
 end
 
-local playModes={bots=enterBots,duels=enterQueue,party=function(p) return enterQueue(p,true) end}
+local function enterTournament(p)
+    if not canEnterFromLobby(p) or not lobbies:joinTournament(p) then return false end
+    removeCharacter(p)
+    flush()
+    return true
+end
+local playModes={tournament=enterTournament,bots=enterBots,duels=enterQueue,party=function(p) return enterQueue(p,true) end}
 local lobbyPlay=Instance.new("RemoteFunction")
 lobbyPlay.Name="LobbyPlay"
 lobbyPlay.OnServerInvoke=function(p,mode)
@@ -297,7 +317,7 @@ Players.PlayerRemoving:Connect(function(p)
     nextInviteRequest[p]=nil
     tutorialAnchors[p]=nil
     local entry=lobbies.membership[p]
-    if entry and entry.room.sim.phase=="Playing" and not entry.room.sim.botDuel then recordStats(p,entry.room.sim,"loss",entry.seat) end
+    if entry and not entry.room.cup and entry.room.sim.phase=="Playing" and not entry.room.sim.botDuel then recordStats(p,entry.room.sim,"loss",entry.seat) end
     lobbies:remove(p)
     flush()
     inventory:remove(p)
@@ -310,6 +330,7 @@ input.OnServerEvent:Connect(function(p,kind,lobbyId,round,a,b)
     if not entry or entry.room.id~=lobbyId or entry.room.sim.round~=round then return end
     local phase=entry.room.sim.phase
     if kind == "leave" and (phase == "Results" or phase == "Waiting") then
+        if entry.room.cup and entry.room.cup.started then return end
         if entry.room.sideDuel then
             lobbies:remove(p)
             lobbies:join(p,entry.room.sim.party)

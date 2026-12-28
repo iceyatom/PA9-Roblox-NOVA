@@ -133,7 +133,8 @@ function Menu.new(playerGui,clear,beforeOpen)
     end,function(item)
         self:openPreview(item)
     end,function(crate,count) self:request("open",crate.id,count) end)
-    self.contentsButton=Style.button(details,"ViewContents",178,detailPreviewY,144,detailButtonHeight,"View contents",false)
+    self.contentsButton=Style.button(details,"ViewContents",178,detailPreviewY,144,detailButtonHeight,"Items & odds",false)
+    player:GetAttributeChangedSignal("PaidRandomAllowed"):Connect(function() self:refresh() end)
     self.contentsButton.Visible=false
     self.playSoundButton=Style.button(details,"PlaySound",178,detailPreviewY,144,detailButtonHeight,"Play sound",false)
     self.playSoundButton.Visible=false
@@ -506,10 +507,16 @@ function Menu:refresh()
         self.favorite.Active=Model.owns(data,item.id) and self.profile.ready and not self.busy and not self.reveal.active
         self.action.TextSize=18;self.favorite.TextSize=16
         if crate then
+            local available=Model.availableCrates(data,item.id,player:GetAttribute("PaidRandomAllowed"))
+            if available==0 and not retry then
+                active=false
+                self.action.Active=false;self.action.Selectable=false;self.action.AutoButtonColor=false
+                self.action.BackgroundColor3=C.line
+            end
             local choices={self.action}
             for _,count in {3,5} do
                 local button=self.batchButtons[count]
-                button.Visible=(data.owned[item.id] or 0)>=count and not self.pendingOpen
+                button.Visible=available>=count and not self.pendingOpen
                 if button.Visible then table.insert(choices,button) end
                 button.Active=active;button.Selectable=button.Visible and active;button.AutoButtonColor=active
                 button.BackgroundColor3=active and C.purple or C.line
@@ -522,7 +529,8 @@ function Menu:refresh()
             self.favorite.Position=UDim2.fromOffset(18+width-44,detailActionY);self.favorite.Size=UDim2.fromOffset(44,detailButtonHeight)
             self.favorite.Text=data.favorites[item.id] and "★" or "☆"
             if retry then self.action.Text="Retry "..(self.pendingOpen.count or 1)
-            elseif (data.owned[item.id] or 0)>0 then self.action.Text="Open 1" end
+            elseif available>0 then self.action.Text="Open 1"
+            elseif (data.owned[item.id] or 0)>0 then self.action.Text="Paid crates unavailable" end
         else
             W.placeAction(self.action,18,detailActionY,width-108,detailButtonHeight)
             self.favorite.Position=UDim2.fromOffset(18+width-96,detailActionY);self.favorite.Size=UDim2.fromOffset(96,detailButtonHeight)
@@ -560,7 +568,7 @@ function Menu:request(action,id,count)
         if not ok then self.message=action=="open" and "Connection interrupted. Retry opening to check your reward." or "Connection interrupted. Please try again."
         else
             if response.profile then self:accept(response.profile) end
-            if action=="open" and (response.ok or response.message=="You do not own this crate."
+            if action=="open" and (response.ok or response.message==Model.PaidBlocked or response.message==Model.WalletBlocked or response.message=="You do not own this crate."
                 or response.message=="Not enough crates." or response.message=="Invalid crate count." or response.message=="Opening expired." or response.message=="Invalid item." or response.message=="Invalid request." or response.message=="Request already used.") then
                 self.pendingOpen=nil
             end

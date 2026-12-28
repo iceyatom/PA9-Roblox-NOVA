@@ -3,11 +3,15 @@ local Run=game:GetService("RunService")
 local Http=game:GetService("HttpService")
 local shared=game.ReplicatedStorage.NOVA
 local Model=require(shared.Inventory)
+local Shop=require(shared.ShopCatalog)
+local Pass=require(shared.BattlePass)
 local Daily=require(shared.DailyRewards)
 local Catalog=require(shared.InventoryCatalog)
 local PrestigePacks=require(shared.PrestigePacks)
 local Store=require(script.Parent.InventoryStore)
 local Stats=require(shared.Stats)
+local SeasonOne=require(shared.SeasonOne)
+local Config=require(shared.Config)
 local Quests=require(shared.Quests)
 local Service={}
 Service.__index=Service
@@ -72,7 +76,9 @@ function Service:needsTutorialDuel(player)
 end
 function Service:snapshot(player)
     local r=self.records[player]
-    return {data=r and r.data and Model.validate(r.data),version=r and r.version or 0,
+    local data=r and r.data and Model.validate(r.data)
+    if data then data.passReceipts=nil end
+    return {data=data,version=r and r.version or 0,
         ready=self:ready(player),status=r and r.status or "Loading inventory…"}
 end
 function Service:publish(player)
@@ -94,6 +100,10 @@ function Service:publish(player)
     self.changed:FireClient(player,self:snapshot(player))
     if r.data and self.statsChanged then self.statsChanged(player,r.data.stats) end
     self:payQuests(player,r)
+    if self.passChanged and r.data and r.passThrough~=r.data.passes[Pass.Id].free then
+        r.passThrough=r.data.passes[Pass.Id].free
+        self.passChanged(player)
+    end
 end
 -- Quest XP lives in the separate progression profile. Pay only the claimed total
 -- that this profile has committed, so a failed or repeated save never pays twice.
@@ -197,8 +207,13 @@ function Service:mergeStats(r,data)
         local event=r.statsQueue[i]
         if not receivedResult(data.stats,data.quests,event) then
             assert(Stats.record(data.stats,event),"Invalid server stats event")
-            Model.rollQuests(data,event.time or os.time())
-            Quests.record(data.quests,event)
+            if event.tournament=="won" then
+                -- The win receipt and its prize commit in the same profile write.
+                assert(Model.grant(data,SeasonOne.id,Config.TournamentPrize))
+            elseif not event.tournament then
+                Model.rollQuests(data,event.time or os.time())
+                Quests.record(data.quests,event)
+            end
         end
     end
     Model.rollQuests(data,os.time())
@@ -217,7 +232,7 @@ function Service:questRecap(r,event)
     if not base then return nil end
     local stats,quests=Stats.validate(base.stats),Quests.validate(base.quests)
     local function apply(e)
-        if not receivedResult(stats,quests,e) and Stats.record(stats,e) then
+        if not e.tournament and not receivedResult(stats,quests,e) and Stats.record(stats,e) then
             Quests.record(quests,e)
         end
     end
@@ -253,7 +268,7 @@ function Service:recordStats(player,event)
     if not r or r.leaving then return end
     r.statsQueue=r.statsQueue or {}
     event.time=event.time or os.time()
-    local recap=self:questRecap(r,event)
+    local recap=not event.tournament and self:questRecap(r,event)
     table.insert(r.statsQueue,event)
     player:SetAttribute("WinStreak",self:winStreak(player))
     task.defer(function() if self.records[player]==r then self:maintain(player,r) end end)
@@ -311,9 +326,11 @@ function Service:request(player,action,id,key)
     r.lastRequest=now
     if action=="read" and id==nil and key==nil then return {ok=true,profile=self:snapshot(player)} end
     if type(id)~="string" or #id>64 or (not openCount and action~="spendShards" and key~=nil) then return {ok=false,message="Invalid request."} end
-    if openCount and id=="crate_christmas" and (not self.canOpenChristmasCrate or not self.canOpenChristmasCrate(player)) then
-        return {ok=false,message="Christmas Crates are unavailable."}
-    end
+    local offer=action=="spendShards" and Shop.byReward[id]
+    local needsPolicy=offer and Shop.randomOffer(offer)
+    local allowed=(openCount or needsPolicy or action=="claimPass" or action=="unlockPass" or action=="useToken")
+        and self.canBuyRandomItems and self.canBuyRandomItems(player)==true
+    if needsPolicy and not allowed then return {ok=false,message=Model.PaidBlocked} end
     local ok,result,replay=self:mutate(player,function(data)
         if action=="ackRetirements" then return Model.ackRetirements(data,id) end
         if self.canUse and not self.canUse(player) then
@@ -337,13 +354,18 @@ function Service:request(player,action,id,key)
                 return false,"Your rank is saving. Try again shortly."
             end
             return Model.redeemPrestige(data,id,rank)
+        elseif action=="unlockPass" then return Model.unlockPass(data,id,allowed)
+        elseif action=="claimPass" and id==Pass.Id then
+            local rank=self.currentPrestige and self.currentPrestige(player)
+            if not rank or not player:GetAttribute("ProgressionReady") then return false,"Waiting for progression." end
+            return Model.claimPass(data,rank[Pass.XPField],allowed)
         elseif action=="claimQuest" then return Model.claimQuest(data,id,os.time())
         elseif action=="claimQuestSet" then return Model.claimQuestSet(data,id,os.time())
         elseif action=="ackQuests" and id=="auto" then return Quests.ack(data.quests)
         elseif action=="checkIn" then return Model.checkIn(data,id,os.time())
         elseif action=="spendShards" then return Model.spendShards(data,id,key)
         elseif action=="unlockPiece" then return Model.unlockPiece(data,id)
-        elseif action=="useToken" then return Model.useToken(data,id)
+        elseif action=="useToken" then return Model.useToken(data,id,os.time(),allowed)
         elseif action=="equip" then return Model.equip(data,id)
         elseif action=="equipSet" then return Model.equipSet(data,id)
         elseif action=="favorite" then return Model.favorite(data,id)
@@ -358,10 +380,10 @@ function Service:request(player,action,id,key)
                 if now-(r.lastOpen or -math.huge)<.15 then return false,"Please wait." end
             end
             local success,receipt,replay
-            if openCount==1 then success,receipt,replay=Model.open(data,id,key,self.random:NextNumber())
+            if openCount==1 then success,receipt,replay=Model.open(data,id,key,self.random:NextNumber(),allowed)
             else
                 local rolls={};for _=1,openCount do table.insert(rolls,self.random:NextNumber()) end
-                success,receipt,replay=Model.openMany(data,id,key,openCount,rolls)
+                success,receipt,replay=Model.openMany(data,id,key,openCount,rolls,allowed)
             end
             if success and not replay then
                 r.lastOpen=now
@@ -373,6 +395,7 @@ function Service:request(player,action,id,key)
     end)
     return {ok=ok,message=not ok and result or nil,profile=self:snapshot(player),dailyReward=ok and action=="checkIn" and result or nil,quest=ok and action=="claimQuest" and result or nil,
         redeemedPack=ok and action=="redeemPrestige" and not replay and id or nil,
+        passReward=ok and action=="claimPass" and result or nil,
         questSet=ok and action=="claimQuestSet" and result or nil,receipt=ok and openCount==1 and result or nil,receipts=ok and openCount and openCount>1 and result or nil}
 end
 return Service

@@ -1,5 +1,6 @@
 local Match=require(script.Parent.Match)
 local Bots=require(game.ReplicatedStorage.NOVA.Bots)
+local Tournament=require(script.Parent.Tournament)
 local Lobbies={}
 Lobbies.__index=Lobbies
 
@@ -20,6 +21,10 @@ end
 local function loneWaiting(room)
     local sim=room.sim
     return not room.private and humans(sim)==1 and (sim.botDuel==true or sim.phase=="Waiting")
+end
+
+function Lobbies:joinTournament(player)
+    return Tournament.join(self,player)
 end
 
 function Lobbies:join(player,party)
@@ -84,6 +89,7 @@ function Lobbies:remove(player)
     if not entry then return end
     self.membership[player]=nil
     local room=entry.room
+    if room.cup then return room.cup:remove(player,entry) end
     room.sim:depart(entry.seat)
     if humans(room.sim)==0 then
         table.clear(room.sim.seats)
@@ -126,6 +132,7 @@ function Lobbies:intent(player,roomId,round,kind,a,b)
     local entry=self.membership[player]
     if not entry or entry.room.id~=roomId then return false end
     local room=entry.room
+    if room.cup and (kind=="bot" or kind=="rematch") then return false end
     if room.sideDuel and kind=="bot" then return false end
     local accepted=room.sim:intent(entry.seat,round,kind,a,b)
     if accepted and (kind=="rematch" or kind=="bot") then
@@ -164,8 +171,10 @@ function Lobbies:step(dt)
         local old=room.sim.phase
         room.sim:step(dt)
         if room.sim.phase~=old then self.dirty[room.id]=true end
-        if room.sim.session.complete and room.sim.session.remaining<=0 then table.insert(expired,room) end
+        if room.sim.phase=="Results" and (room.cup or room.sim.session.complete) and room.sim.session.remaining<=0 then table.insert(expired,room) end
     end
-    for _,room in expired do self:closeSession(room) end
+    for _,room in expired do
+        if room.cup then room.cup:advance(room) else self:closeSession(room) end
+    end
 end
 return Lobbies

@@ -70,6 +70,10 @@ for _,product in Shop.products do
     end
     table.insert(Shop.sectionById[product.section].products,product)
 end
+-- Crate multipliers affect randomized rewards even when bought with Shards.
+function Shop.randomOffer(product)
+    return product.quantity~=nil or product.section=="crate" or product.id:match("^token_crate_")~=nil
+end
 function Shop.title(product)
     if product.shards then return Shop.commas(product.shards) end
     if product.quantity then return ("%d CRATE%s"):format(product.quantity,product.quantity==1 and "" or "S") end

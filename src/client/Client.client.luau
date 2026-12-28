@@ -78,12 +78,13 @@ local quests=require(script.Parent.QuestsMenu).new(player.PlayerGui,clear,nil,in
 local collections=require(script.Parent.CollectionsMenu).new(player.PlayerGui,clear,nil,inventoryProfile)
 local codes=require(script.Parent.PromoMenu).new(player.PlayerGui,clear,settingsMenu.launcher,inventory)
 local playMenu=require(script.Parent.PlayMenu).new(player,shared:WaitForChild("LobbyPlay"))
-local menus={progressionMenu,inventory,shop,daily,stats,quests,collections,codes,settingsMenu,playMenu}
+local battlePass=require(script.Parent.BattlePassMenu).new(player.PlayerGui,clear,settingsMenu.launcher,inventory)
+local menus={progressionMenu,inventory,shop,daily,battlePass,stats,quests,collections,codes,settingsMenu,playMenu}
 local mobileLobby
 local tutorial
 if mobile then
     mobileLobby=require(script.Parent.MobileLobby).new(player.PlayerGui,
-        {progressionMenu,inventory,shop,daily},{settingsMenu,codes,quests,collections,stats},shop.chipRow,
+        {progressionMenu,inventory,shop,daily,battlePass},{settingsMenu,codes,quests,collections,stats},shop.chipRow,
         function(toggle) return not tutorial or tutorial:allowsDrawer(toggle) end)
 else
     -- Short windows move some launchers into the right column. Follow the
@@ -169,11 +170,15 @@ game:GetService("ProximityPromptService").PromptTriggered:Connect(function(promp
 end)
 settingsMenu.selectionOnClose=function()
     if not snapshot then return nil end
+    if snapshot.bracket then return not snapshot.bracket.started and hud.bracket.leave or nil end
     return snapshot.phase=="Results" and hud:resultsReady() and (snapshot.session and snapshot.session.complete and hud.leave or hud.rematch) or snapshot.phase=="Waiting" and not hud.resultBanner.blocked and hud.leave or nil
 end
 task.spawn(function() settings:load() end)
 hud.onBot=function(level) if snapshot and seat and not hud.resultBanner.blocked and (snapshot.phase~="Results" or hud:resultsReady()) then fire("bot",level) end end
 hud.rematch.Activated:Connect(function() if hud:resultsReady() and hud.rematch.Active then fire("rematch") end end)
+hud.bracket.leave.Activated:Connect(function()
+    if snapshot and snapshot.bracket and not snapshot.bracket.started then fire("leave") end
+end)
 hud.leave.Activated:Connect(function() if snapshot and not hud.resultBanner.blocked and (snapshot.phase~="Results" or hud:resultsReady()) then fire("leave") end end)
 local openAfterLobby=false
 hud.openChest.Activated:Connect(function()
@@ -199,6 +204,7 @@ local function setMode(duel)
     inventory:setAvailable(not duel)
     shop:setAvailable(not duel)
     daily:setAvailable(not duel)
+    battlePass:setAvailable(not duel)
     stats:setAvailable(not duel)
     quests:setAvailable(not duel)
     collections:setAvailable(not duel)
@@ -234,6 +240,9 @@ state.OnClientEvent:Connect(function(nextState)
         return
     end
     local previous=snapshot
+    if previous and previous.lobby==nextState.lobby and not nextState.bracket then
+        nextState.bracket=previous.bracket
+    end
     snapshot=nextState
     seat=nil
     for i,p in snapshot.players do if p.uid==player.UserId then seat=i end end

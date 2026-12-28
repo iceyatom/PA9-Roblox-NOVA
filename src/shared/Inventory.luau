@@ -3,6 +3,7 @@ local Catalog=require(game.ReplicatedStorage.NOVA.InventoryCatalog)
 local Drop=require(script.Parent.CrateDrop)
 local Shop=require(script.Parent.ShopCatalog)
 local Daily=require(script.Parent.DailyRewards)
+local Pass=require(script.Parent.BattlePass)
 local Stats=require(script.Parent.Stats)
 local Quests=require(script.Parent.Quests)
 local SeasonOne=require(script.Parent.SeasonOne)
@@ -19,7 +20,7 @@ end
 local GrantStackLimit=1000000
 local function integer(n,max) return type(n)=="number" and n==n and n>=0 and n<=max and n%1==0 end
 function Inventory.new()
-    return {owned={},equipped=table.clone(Catalog.defaults),favorites={},shardSequence=0,shards=0,promoThrough=0,receipts={},receiptOrder={},wins={},openSequence=0,reducedEffects=false,retirementSequence=0,
+    return {passes={[Pass.Id]=Pass.validate(nil)},passTokens=0,passReceipts={},paidCrates={},paidTokens={},paidBoostUntil=0,owned={},equipped=table.clone(Catalog.defaults),favorites={},shardSequence=0,shards=0,promoThrough=0,receipts={},receiptOrder={},wins={},openSequence=0,reducedEffects=false,retirementSequence=0,
         musicMuted=false,soundEffectsMuted=false,tutorialEnded=false,tutorialDuelDone=false,crateChance=Drop.BaseChance,dropReceipts={},dropOrder={},boosts={xp=0,crate=0},purchases={},purchaseOrder={},daily=Daily.new(),stats=Stats.new(),quests=Quests.new()}
 end
 -- Boosts are wall-clock expiry timestamps (os.time); 0 means never purchased.
@@ -46,6 +47,20 @@ function Inventory.validate(raw)
     end
     if raw.promoThrough~=nil and not integer(raw.promoThrough,2^52) then return nil end
     data.promoThrough=raw.promoThrough or 0
+    if raw.passTokens~=nil and not integer(raw.passTokens,2^52) then return nil end
+    data.passTokens=raw.passTokens or 0
+    if raw.passReceipts~=nil and type(raw.passReceipts)~="table" then return nil end
+    for key,paid in raw.passReceipts or {} do
+        if type(key)~="string" or #key==0 or #key>128 or paid~=true then return nil end
+        data.passReceipts[key]=true
+    end
+    if raw.passes~=nil and type(raw.passes)~="table" then return nil end
+    local seasons=raw.passes or {season1=raw.season1Pass}
+    for id,state in seasons do
+        if type(id)~="string" or not id:match("^season%d+$") then return nil end
+        data.passes[id]=Pass.validate(state)
+        if not data.passes[id] then return nil end
+    end
     data.daily=Daily.validate(raw.daily)
     if not data.daily then return nil end
     data.stats=Stats.validate(raw.stats)
@@ -138,6 +153,35 @@ function Inventory.validate(raw)
         end
     end
     if (data.owned.crate_season1 or 0)>3000000 then return nil end
+    if raw.paidBoostUntil~=nil then
+        if not integer(raw.paidBoostUntil,data.boosts.crate) then return nil end
+        data.paidBoostUntil=raw.paidBoostUntil
+    elseif next(data.purchases) or data.shardSequence>0 then data.paidBoostUntil=data.boosts.crate end
+    if raw.paidTokens~=nil and type(raw.paidTokens)~="table" then return nil end
+    for id,count in raw.paidTokens or {} do
+        if type(id)~="string" or not integer(count,data.owned[id] or 0) then return nil end
+        if count>0 then data.paidTokens[id]=count end
+    end
+    if not raw.paidTokens and data.shardSequence>0 then
+        for id,count in data.owned do
+            if id:match("^token_crate_") then data.paidTokens[id]=count end
+        end
+    end
+    if raw.paidCrates==nil then
+        -- Legacy receipts only record purchase IDs, never the product or quantity.
+        -- Preserve ambiguous balances, but don't let them bypass restrictions.
+        for _,section in Shop.sections do
+            local id=section.crateId
+            if id and (next(data.purchases) or data.passes[Pass.Id].premium>0 or section.id=="christmas") then
+                data.paidCrates[id]=data.owned[id]
+            end
+        end
+    elseif type(raw.paidCrates)=="table" then
+        for id,count in raw.paidCrates do
+            if type(id)~="string" or not integer(count,data.owned[id] or 0) then return nil end
+            if count>0 then data.paidCrates[id]=count end
+        end
+    else return nil end
     for category,id in raw.equipped do
         local item=Catalog.byId[id]
         if item and item.category==category and category~="crates" and category~="tokens" and Inventory.owns(data,id) then data.equipped[category]=id end
@@ -260,6 +304,75 @@ function Inventory.favorite(data,id)
     data.favorites[id]=not data.favorites[id] or nil
     return true
 end
+-- Paid units are a subset of the displayed balance. Spend these first when eligible.
+function Inventory.availableCrates(data,id,allowed)
+    id=(Catalog.crateAliases or {})[id] or id
+    local total=data.owned[id] or 0
+    return allowed==true and total or total-(data.paidCrates[id] or 0)
+end
+local function markPaid(data,id,amount)
+    data.paidCrates[id]=(data.paidCrates[id] or 0)+amount
+end
+local function consumeCrates(data,id,count,allowed)
+    local paid=data.paidCrates[id] or 0
+    local spent=allowed and math.min(paid,count) or 0
+    data.paidCrates[id]=paid>spent and paid-spent or nil
+    local left=data.owned[id]-count
+    data.owned[id]=left>0 and left or nil
+    if left==0 then data.favorites[id]=nil end
+    return spent
+end
+
+-- Token receipts outlive the rotating shop receipt list. Never auto-spend a purchase.
+function Inventory.creditPassToken(data,receipt)
+    if type(receipt)~="string" or #receipt==0 or #receipt>128 then return false,"Invalid receipt." end
+    if data.passReceipts[receipt] then return true,nil,true end
+    if data.passTokens>=2^52 then return false,"Token inventory full." end
+    data.passReceipts[receipt]=true
+    data.passTokens+=1
+    return true
+end
+
+function Inventory.unlockPass(data,requestedSeason,allowed)
+    if not Pass.Active or requestedSeason~=Pass.Id then return false,"This season is not active." end
+    if allowed~=true then return false,"Premium rewards unavailable." end
+    local state=data.passes[Pass.Id]
+    if state.unlocked then return false,"Premium already unlocked this season." end
+    if data.passTokens<1 then return false,"You need a Season Pass Unlock Token." end
+    data.passTokens-=1
+    state.unlocked=true
+    return true
+end
+
+function Inventory.claimPass(data,xp,allowed)
+    if not Pass.Active then return false,"Season 1 is closed." end
+    local state,tier=data.passes[Pass.Id],Pass.tier(xp)
+    local premium=state.unlocked and allowed==true
+    local count=Pass.available(state,tier,premium)
+    if count==0 then return false,"No new rewards to claim." end
+    local items,paid={},{}
+    for _,track in {"free","premium"} do
+        if track=="premium" and not premium then continue end
+        for n=state[track]+1,tier do
+            local reward=Pass.reward(n,track=="premium")
+            items[reward.id]=(items[reward.id] or 0)+reward.quantity
+            if track=="premium" then paid[reward.id]=(paid[reward.id] or 0)+reward.quantity end
+        end
+    end
+    for id,amount in items do
+        if id~="xp" and (not Catalog.byId[id] or (data.owned[id] or 0)+amount>GrantStackLimit) then
+            return false,"Make room in Inventory before claiming."
+        end
+    end
+    for id,amount in items do
+        if id~="xp" then Inventory.grant(data,id,amount) end
+    end
+    for id,amount in paid do markPaid(data,id,amount) end
+    state.free=math.max(state.free,tier)
+    if premium then state.premium=math.max(state.premium,tier) end
+    return true,{count=count,items=items}
+end
+
 function Inventory.grant(data,id,amount)
     local item=Catalog.byId[id]
     if not item or not integer(amount,1000) or amount<1 then return false,"Invalid grant." end
@@ -325,9 +438,9 @@ function Inventory.exchangeChristmas(data,id)
     local quantity=Shop.byId[id].quantity
     local total=(data.owned[target] or 0)+quantity
     if total>1000000 then return false,"Chest inventory full." end
-    data.owned[Shop.CrateId]=remaining>0 and remaining or nil
-    if remaining==0 then data.favorites[Shop.CrateId]=nil end
+    local spent=consumeCrates(data,Shop.CrateId,cost,true)
     data.owned[target]=total
+    if spent>0 then markPaid(data,target,math.ceil(spent*quantity/cost)) end
     return true,{productId=id,quantity=quantity,owned=total,exchange=true}
 end
 
@@ -343,6 +456,7 @@ function Inventory.spendShards(data,id,sequence)
         if not item or not item.tokenKind then return false,"Token unavailable." end
     end
     data.owned[id]=(data.owned[id] or 0)+1
+    if Shop.randomOffer(offer) then data.paidTokens[id]=(data.paidTokens[id] or 0)+1 end
     data.shards-=offer.shardCost
     data.shardSequence=sequence
     return true
@@ -395,11 +509,15 @@ function Inventory.purchase(data,productId,purchaseId,now)
         local total=(data.owned[crateId] or 0)+product.quantity
         if total>(crateId==Shop.CrateId and 3000000 or 1000000) then return false,"Chest inventory full." end
         data.owned[crateId]=total
+        markPaid(data,crateId,product.quantity)
         receipt.quantity=product.quantity;receipt.owned=total
     else
         local expires=math.max(now,data.boosts[product.section] or 0)+product.minutes*60
         if expires-now>Shop.MaxBoostSeconds then return false,"Token time is full." end
         data.boosts[product.section]=expires
+        if product.section=="crate" then
+            data.paidBoostUntil=math.max(now,data.paidBoostUntil)+product.minutes*60
+        end
         receipt.boost=product.section;receipt.minutes=product.minutes;receipt.expires=expires
     end
     data.purchases[purchaseId]=true;table.insert(data.purchaseOrder,purchaseId)
@@ -433,12 +551,19 @@ function Inventory.matchReward(data,key,expires,outcome,roll,now,botLevel)
     data.wins[key]=expires
     data.crateChance=receipt.nextChance
     if crates>0 then Inventory.grant(data,"crate_season1",crates) end
-    if crates==2 then receipt.crates=2 end
+    if crates==2 then
+        receipt.crates=2
+        if data.paidBoostUntil>(now or os.time()) then markPaid(data,"crate_season1",1) end
+    end
     data.dropReceipts[key]=receipt;table.insert(data.dropOrder,key)
     if #data.dropOrder>Drop.ReceiptLimit then data.dropReceipts[table.remove(data.dropOrder,1)]=nil end
     return true,table.clone(receipt)
 end
-function Inventory.open(data,id,key,roll)
+Inventory.PaidBlocked="Paid crates unavailable. You can still open earned crates."
+Inventory.WalletBlocked="Spend some Shards to make room for duplicate rewards."
+local maxDuplicate=0
+for _,value in Catalog.duplicateValues do maxDuplicate=math.max(maxDuplicate,value) end
+function Inventory.open(data,id,key,roll,allowed)
     id=(Catalog.crateAliases or {})[id] or id
     if type(key)~="string" or #key<1 or #key>64 then return false,"Invalid request." end
     if data.receipts[key] then
@@ -447,6 +572,8 @@ function Inventory.open(data,id,key,roll)
     end
     local crate=Catalog.byId[id]
     if not crate or not crate.rewards or (data.owned[id] or 0)<1 then return false,"You do not own this crate." end
+    if Inventory.availableCrates(data,id,allowed)<1 then return false,Inventory.PaidBlocked end
+    if data.shards+maxDuplicate>Shop.ShardLimit then return false,Inventory.WalletBlocked end
     local sequence=tonumber(key:match("^open:(%d+)$"))
     if sequence and sequence~=data.openSequence+1 then return false,"Opening expired." end
     local value=type(roll)=="number" and roll or roll:NextNumber()
@@ -455,8 +582,7 @@ function Inventory.open(data,id,key,roll)
     local item=Catalog.byId[selected]
     local duplicate=item.category~="tokens" and Inventory.owns(data,selected)
     local shards=duplicate and Catalog.duplicateValues[item.rarity] or 0
-    data.owned[id]-=1
-    if data.owned[id]==0 then data.owned[id]=nil; data.favorites[id]=nil end
+    consumeCrates(data,id,1,allowed==true)
     if duplicate then data.shards=math.min(1000000000,data.shards+shards) else data.owned[selected]=(data.owned[selected] or 0)+1 end
     local receipt={itemId=selected,crateId=id,duplicate=duplicate,shards=shards,requestId=key}
     data.stats.cratesOpened=math.min(Stats.Limit,data.stats.cratesOpened+1)
@@ -468,7 +594,7 @@ function Inventory.open(data,id,key,roll)
     return true,receipt
 end
 -- A batch uses consecutive durable opening keys and commits in the same inventory mutation.
-function Inventory.openMany(data,id,key,count,rolls)
+function Inventory.openMany(data,id,key,count,rolls,allowed)
     if count~=3 and count~=5 then return false,"Invalid crate count." end
     id=(Catalog.crateAliases or {})[id] or id
     if type(key)~="string" then return false,"Invalid request." end
@@ -487,22 +613,29 @@ function Inventory.openMany(data,id,key,count,rolls)
     end
     if first~=data.openSequence+1 then return false,"Opening expired." end
     if not Catalog.byId[id] or not Catalog.byId[id].rewards or (data.owned[id] or 0)<count then return false,"Not enough crates." end
+    if Inventory.availableCrates(data,id,allowed)<count then return false,Inventory.PaidBlocked end
+    if data.shards+count*maxDuplicate>Shop.ShardLimit then return false,Inventory.WalletBlocked end
     if type(rolls)~="table" or #rolls~=count then return false,"Invalid rolls." end
     for _,roll in rolls do if type(roll)~="number" or roll~=roll or roll<0 or roll>1 then return false,"Invalid rolls." end end
     local results={}
     for i=1,count do
-        local ok,receipt=Inventory.open(data,id,"open:"..(first+i-1),rolls[i])
+        local ok,receipt=Inventory.open(data,id,"open:"..(first+i-1),rolls[i],allowed)
         assert(ok,receipt);table.insert(results,receipt)
     end
     results[1].batchCount=count
     return true,results
 end
-function Inventory.useToken(data,id,now)
+function Inventory.useToken(data,id,now,allowed)
     local item=Catalog.byId[id]
     if not item or not item.tokenKind or (data.owned[id] or 0)<1 then return false,"You do not own this token." end
     now=now or os.time()
     local expires=math.max(now,data.boosts[item.tokenKind] or 0)+item.minutes*60
     if expires-now>require(script.Parent.ShopCatalog).MaxBoostSeconds then return false,"Token time is full." end
+    local paid=data.paidTokens[id] or 0
+    if paid>0 and allowed==true then
+        data.paidTokens[id]=paid>1 and paid-1 or nil
+        data.paidBoostUntil=math.max(now,data.paidBoostUntil)+item.minutes*60
+    elseif paid>=data.owned[id] then return false,"Paid crate boosts are unavailable." end
     data.owned[id]-=1;if data.owned[id]==0 then data.owned[id]=nil;data.favorites[id]=nil end
     data.boosts[item.tokenKind]=expires
     return true

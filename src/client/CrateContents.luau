@@ -71,10 +71,10 @@ function Contents:resize()
     self.scroll.Position=UDim2.fromOffset(18,top);self.scroll.Size=UDim2.fromOffset(width-36,math.max(36,height-top-82))
     self.owned.Position=UDim2.fromOffset(22,height-64);self.owned.Size=UDim2.fromOffset(width-240,24)
     self.hint.Position=UDim2.fromOffset(22,height-38);self.hint.Size=UDim2.fromOffset(width-240,20)
-    local quantity=self.data and self.data.owned[self.crate.id] or 0
+    local quantity=self.data and Model.availableCrates(self.data,self.crate.id,game.Players.LocalPlayer:GetAttribute("PaidRandomAllowed")) or 0
     local choices={self.openButton}
     for _,count in {3,5} do
-        local button=self.batchButtons[count];button.Visible=quantity>=count
+        local button=self.batchButtons[count];button.Visible=quantity>=count and self.onOpen~=nil
         if button.Visible then table.insert(choices,button) end
     end
     local area=compact and width-36 or math.min(420,width-260)
@@ -123,9 +123,10 @@ end
 function Contents:update(data,canOpen)
     self.data=data;self.canOpen=canOpen
     if not self.root then return end
-    local quantity=data and data.owned[self.crate.id] or 0
-    self.owned.Text=("Owned crates: %d"):format(quantity)
-    self.openButton.Text=quantity>0 and "Open crate" or "No crates owned"
+    local total=data and data.owned[self.crate.id] or 0
+    local quantity=data and Model.availableCrates(data,self.crate.id,game.Players.LocalPlayer:GetAttribute("PaidRandomAllowed")) or 0
+    self.owned.Text=quantity<total and ("%d earned · %d paid locked"):format(quantity,total-quantity) or ("Owned crates: %d"):format(total)
+    self.openButton.Text=quantity>0 and "Open crate" or total>0 and "Paid crates locked" or "No crates owned"
     local enabled=quantity>0 and canOpen==true
     self.openButton.Active=enabled;self.openButton.Selectable=enabled;self.openButton.AutoButtonColor=enabled
     self.openButton.BackgroundColor3=enabled and C.purple or C.line
@@ -154,7 +155,7 @@ function Contents:show(crate,data,canOpen)
     local entries=Catalog.crateContents(crate)
     root:SetAttribute("CrateId",crate.id);root:SetAttribute("ItemCount",#entries)
     self.subtitle=text(panel,"Subtitle",100,58,600,24,("%d items · Rarity ↓ · Collection A–Z"):format(#entries),15,C.muted)
-    self.note=text(panel,"Rounding",18,92,900,24,"Drop chance per opening. Rounded percentages may not total exactly 100%.",13,C.muted)
+    self.note=text(panel,"Rounding",18,92,900,24,"One random item per crate. Duplicate cosmetics award Shards. Rounded odds may not total 100%.",13,C.muted)
     self.note.TextWrapped=true;self.note.TextTruncate=Enum.TextTruncate.None
     self.closeButton=Style.button(panel,"CloseContents",0,20,84,40,"Back",false)
     self.closeButton.Activated:Connect(function() self:close() end)

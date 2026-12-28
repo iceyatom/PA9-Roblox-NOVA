@@ -2,6 +2,7 @@ local Players=game:GetService("Players")
 local Run=game:GetService("RunService")
 local shared=game.ReplicatedStorage.NOVA
 local P=require(shared.Progression)
+local Pass=require(shared.BattlePass)
 local Info=require(shared.ProgressionInfo)
 local Rewards=require(shared.XPRewards)
 local Store=require(script.Parent.ProgressionStore)
@@ -96,6 +97,9 @@ end
 function Service:publish(player)
     local r=self.records[player]
     if not r or not r.data then return end
+    local through=self.passClaimed and self.passClaimed(player)
+    if through and self:ready(player) and P.applyPassBonus(r.data,through) then r.version+=1 end
+    player:SetAttribute("BattlePassXP",r.data[Pass.XPField])
     player:SetAttribute("Level",r.data.level)
     player:SetAttribute("Prestige",r.data.prestige)
     player:SetAttribute("PrestigeMaster",r.data.master)

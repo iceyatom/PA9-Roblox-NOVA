@@ -72,6 +72,11 @@ local function modeCard(self,mode)
     arrow.Position=UDim2.new(1,-24,1,-37)
     arrow.ZIndex=4
 
+    local layoutBanner
+    if mode.id=="tournament" then
+        detail.TextColor3=C.white
+        layoutBanner=require(script.Parent.TournamentArt).banner(button,image,shade)
+    end
     local hover,down,clicked=false,false,false
     local scaleTween,edgeTween
     local function animate()
@@ -113,35 +118,41 @@ local function modeCard(self,mode)
     self.overlay:GetPropertyChangedSignal("Visible"):Connect(function()
         if not self.overlay.Visible then hover,down,clicked=false,false,false; animate() end
     end)
-    return {button=button,title=title}
+    return {button=button,title=title,layoutBanner=layoutBanner}
 end
 
 function Menu:layout()
     local viewport=self.gui.AbsoluteSize
     local portrait=viewport.X<600 and viewport.X<viewport.Y
-    local width,height=portrait and 368 or 868,portrait and 475 or 438
+    local short=not portrait and viewport.Y<420
+    local width,height=portrait and 368 or 868,portrait and 594 or short and 406 or 516
     self.canvas.Size=UDim2.fromOffset(width,height)
     self.fit.Scale=math.clamp(math.min((viewport.X-24)/width,(viewport.Y-24)/height),.01,1.22)
     self.dockScale.Scale=math.clamp(math.min(viewport.X/650,viewport.Y/300),.01,1)
     for i,card in self.cards do
         local button=card.button
         local central=i==2
-        if portrait then
+        if card.layoutBanner then
+            card.layoutBanner(portrait)
+            button.Size=UDim2.fromOffset(portrait and 332 or 816,112)
+            button.Position=UDim2.fromOffset(width/2,height-92)
+            button.NextSelectionUp=self.cards[portrait and 3 or 2].button
+        elseif portrait then
             button.Size=UDim2.fromOffset(332,112)
             button.Position=UDim2.fromOffset(184,129+(i-1)*124)
             card.title.TextSize=22
             button.NextSelectionLeft=nil
             button.NextSelectionRight=nil
             button.NextSelectionUp=i==1 and self.close or self.cards[i-1].button
-            button.NextSelectionDown=i<3 and self.cards[i+1].button or nil
+            button.NextSelectionDown=self.cards[i+1].button
         else
-            button.Size=UDim2.fromOffset(central and 276 or 244,central and 322 or 294)
-            button.Position=UDim2.fromOffset(({148,434,720})[i],236)
+            button.Size=UDim2.fromOffset(central and 276 or 244,(central and 276 or 252)-(short and 110 or 0))
+            button.Position=UDim2.fromOffset(({148,434,720})[i],short and 155 or 210)
             card.title.TextSize=central and 26 or 22
             button.NextSelectionLeft=i>1 and self.cards[i-1].button or nil
             button.NextSelectionRight=i<3 and self.cards[i+1].button or nil
             button.NextSelectionUp=self.close
-            button.NextSelectionDown=nil
+            button.NextSelectionDown=self.cards[4].button
         end
     end
 end

@@ -1,4 +1,5 @@
 -- Shared rank rules. Only the server changes a player's progression.
+local Pass=require(script.Parent.BattlePass)
 local P={MaxPrestige=10,PrestigeLevel=55,MasterLevel=1000,WinXP=300,PlayXP=100}
 
 local function integer(n,min,max)
@@ -6,7 +7,7 @@ local function integer(n,min,max)
 end
 
 function P.new()
-    return {level=1,prestige=0,master=false,xp=0,totalXP=0}
+    return {level=1,prestige=0,master=false,xp=0,totalXP=0,[Pass.XPField]=0,[Pass.BonusField]=0}
 end
 
 function P.cost(level)
@@ -25,13 +26,22 @@ function P.validate(data)
         or (data.level==P.cap(data) and data.xp~=0) then return nil end
     local viewed=data.lastViewedPrestige
     if type(viewed)~="number" or not (viewed>=0 and viewed<=P.MaxPrestige+1) then viewed=nil end
-    return {level=data.level,prestige=data.prestige,master=data.master,xp=data.xp,totalXP=data.totalXP,lastViewedPrestige=viewed}
+    local clean={level=data.level,prestige=data.prestige,master=data.master,xp=data.xp,totalXP=data.totalXP,lastViewedPrestige=viewed,
+        [Pass.XPField]=0,[Pass.BonusField]=0}
+    for key,value in data do
+        if type(key)=="string" and (key:match("^season%d+XP$") or key:match("^season%d+Bonus$")) then
+            if not integer(value,0,9007199254740991) then return nil end
+            clean[key]=value
+        end
+    end
+    return clean
 end
 
 function P.award(data,amount)
     assert(integer(amount,0,1000000000),"Invalid XP award")
     local before=data.level
     data.totalXP=math.min(9007199254740991,data.totalXP+amount)
+    if Pass.Active then data[Pass.XPField]=math.min(9007199254740991,(data[Pass.XPField] or 0)+amount) end
     data.xp+=amount
     while data.level<P.cap(data) and data.xp>=P.cost(data.level) do
         data.xp-=P.cost(data.level)
@@ -40,6 +50,16 @@ function P.award(data,amount)
     -- No banked XP bypasses a prestige or the final cap.
     if data.level==P.cap(data) then data.xp=0 end
     return data.level-before
+end
+
+-- A committed inventory claim may outlive the server before rank autosaves.
+-- Save the cumulative payout alongside XP so rejoining safely finishes delivery.
+function P.applyPassBonus(data,freeThrough)
+    local total=Pass.bonusThrough(freeThrough)
+    if total<=data[Pass.BonusField] then return false end
+    P.award(data,total-data[Pass.BonusField])
+    data[Pass.BonusField]=total
+    return true
 end
 
 function P.canPrestige(data) return not data.master and data.level==P.PrestigeLevel end

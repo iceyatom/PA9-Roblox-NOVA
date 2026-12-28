@@ -157,7 +157,9 @@ function Hud.new(playerGui,settings)
     self.sessionReturn=W.text(session,"Return",0,110,220,22,"",14,C.mint,bold)
     session.Visible=false
     -- Right rail: persistent legend for the four collision behaviors.
-    local guide=mobile and W.box(rightRail,"GuideRail",0,0,0,0) or rightRail
+    local guide=W.box(rightRail,"GuideRail",0,0,0,0)
+    self.guide=guide
+    self.bracket=require(script.Parent.TournamentBracket).new(gui,rightRail)
     self.mobileGuide=mobile and guide or nil
     local rx=1195
     self.mapCode=W.text(rightRail,"ArenaNumber",rx,112,218,22,"MAP 01",15,C.purple)
@@ -333,6 +335,12 @@ function Hud:update(snap,seat)
         self.seats[2].mobileRail.Position=UDim2.fromOffset(0,playing and -185 or 0)
         self.sessionPanel.Position=UDim2.fromOffset(35,playing and 390 or 609)
     end
+    self.bracket:update(snap,seat)
+    self.guide.Visible=not snap.bracket and (not self.mobileGuide or phase~="Selecting")
+    if snap.bracket then
+        self.mode.Text="TOURNAMENT  /  1v1"
+        if self.mobileGuide then self.controls.Visible=false end
+    end
     local session=snap.session
     local complete=session and session.complete
     self.sessionPanel.Visible=session~=nil and (phase~="Waiting" or session.played>0)
@@ -343,9 +351,19 @@ function Hud:update(snap,seat)
             self.sessionNames[i].Text=player.username or player.name or "Open seat"
         end
         -- A limit of 0 means no limit (bot duels).
+        self.sessionPanel.Heading.Text=snap.bracket and "BEST OF 3" or "SESSION SCORE"
         self.sessionMatch.Text=complete and "SESSION COMPLETE" or session.limit==0 and ("MATCH %d"):format(session.game)
             or ("MATCH %d OF %d"):format(session.game,session.limit)
         self.sessionReturn.Visible=complete==true
+    end
+    if snap.bracket and (phase=="Waiting" or phase=="Results") then
+        self.resultBanner:hide()
+        self.notice.Visible=false
+        self.rematch.Active=false
+        self.leave.Active=false
+        self.chestRoll:hide()
+        self.xpRecap:hide()
+        return
     end
     local resultKey=tostring(snap.lobby)..":"..snap.round
     if phase=="Results" then self.resultBanner:start(resultKey,snap.winner==0 and "draw" or snap.winner==seat and "win" or "loss",snap)
@@ -466,6 +484,7 @@ function Hud:resultsReady()
 end
 function Hud:tick()
     if not self.gui.Enabled then return end
+    self.bracket:tick()
     if self.resultBanner:tick() then
         self:update(self.snap,self.seat)
         if UIS:GetLastInputType().Name:sub(1,7)=="Gamepad" and not Gui.MenuIsOpen then Gui.SelectedObject=(self.snap.phase=="Waiting" or self.snap.session and self.snap.session.complete) and self.leave or self.rematch end

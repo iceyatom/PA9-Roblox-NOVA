@@ -8,6 +8,16 @@ return function(t)
         local service=setmetatable({records={[player]=r},publish=function() end},Service)
         return service,player,r
     end
+    t.test("Tournament win and ten Season 1 crates share a replay-safe save",function()
+        local service,player,r=fixture(0)
+        local count=r.data.owned.crate_season1 or 0
+        for _=1,2 do
+            r.statsQueue={{key="cup/1/entered",tournament="entered"},{key="cup/1/won",tournament="won"}}
+            service:maintain(player,r)
+            assert(#r.statsQueue==0 and r.data.stats.tournamentsEntered==1 and r.data.stats.tournamentsWon==1)
+            assert(r.data.owned.crate_season1==count+10 and r.data.stats.matchesPlayed==0)
+        end
+    end)
     t.test("visible streak includes queued wins and resets without waiting for a save",function()
         local service,player,r=fixture(2)
         assert(service:winStreak(player)==2)

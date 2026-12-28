@@ -13,6 +13,20 @@ The lobby guide highlights Day 1 check-in, then the free Prestige Zero pack on t
 
 The inventory saves `tutorialDuelDone` separately from `tutorialEnded`. Leaving mid-duel restarts the duel on rejoin. Leaving after the result resumes any outstanding reward steps. Previously completed or skipped tutorials stay complete. Normal Studio Play uses a fresh in-memory profile, while the named multiplayer integration scenarios start in the lobby.
 
+## Season 1 Battle Pass
+
+Open **Battle Pass** below Codes in the lobby, or under **Menu** on touch screens. Each of six pages shows five tiers, with Premium above Free. Use the arrows or controller bumpers to browse. **Claim all** collects every available reward across pages. Buying Premium later includes tiers already reached. Both tracks last for Season 1 with no displayed end date.
+
+The season counter starts at zero on rollout. Each 1,000 XP from matches, boosts, quests and pass rewards unlocks a tier. Prestige preserves the counter and XP at the level cap still counts. The free track gives 100–400 XP and 15-minute double XP tokens, ten Season 1 Crates at tiers 5–25 in steps of five, and one Mystic Crate at 30. Premium gives five Season 1 Crates on regular tiers, one Mystic Crate at the five milestones and three at 30. Milestones replace regular rewards.
+
+### Season Pass Unlock Tokens
+
+**Battle Pass → Get token** opens the token balance, current rewards and odds links. The repeatable **Season Pass Unlock Token** developer product (`3747901787`, 299 Robux) gives one saved token per confirmed Roblox receipt. Buy extra tokens even after unlocking Premium. Choose **Use 1** and confirm to spend one on the active season. In Studio, **Buy 1 token** opens Roblox’s test purchase prompt. Only a confirmed receipt credits the session-only inventory. Canceling awards nothing.
+
+Leave this product unlisted with managed pricing disabled. The same server eligibility check protects buying and spending tokens, claiming premium rewards, paid crate offers, exchanges, paid crate boosts and opening paid crates. The inventory keeps a paid count inside each total. Eligible players consume paid units first. Restricted players can still open earned units, including batches. Old profiles stored receipt IDs without item types. Existing mixed balances with prior purchase history are conservatively held for restricted accounts. New grants are tracked separately.
+
+For rollover, change `Season` in `src/shared/BattlePass.luau` to a new number and update its reward schedule, art and odds. Keep the token product ID unchanged. Each season has separate premium access, claims, XP and bonus payout counters. Set `Active=false` between seasons to leave the token store available while disabling redemption and claims. Stop old servers accepting claims for the retired season as part of rollout. The permanent token receipt ledger is independent of the rotating shop purchase history.
+
 ## Stream codes
 
 Open **Codes** below Settings in the lobby (on mobile, **More → Codes**). Enter the generated code and press **Redeem**. Case, spaces and hyphens are ignored. Each Roblox account can claim once per activation, across servers. Once the inventory save succeeds, **Code redeemed** uses the shop reward animation to show the number of Stream Crates received and the new balance. **Continue** returns to Codes and **View crates** selects Stream Crates in Inventory. Reduced Effects shows the same receipt immediately without motion. Shards use the text confirmation.
@@ -71,6 +85,12 @@ During the last 4.7 seconds of Selecting, Player 1 enters from the lower left an
 Final Signal starts when the face-off opens. Its bass hit lands with the collision and three higher notes mark the countdown. Combat starts on the first beat of Grid Rush (134 BPM), Phase Shift (142 BPM), or Redline (150 BPM). Both clients choose by lobby number and round. Rematches rotate tracks and results fade the music out over 0.38 seconds.
 
 Run `python tools/compose_duels.py` with NumPy and FFmpeg to render the original stereo masters in `assets/duel-music/`. Roblox asset IDs and mix levels live in `src/client/DuelMusic.luau`.
+
+## Tournament
+
+Select **Play → Tournament** below the three duel cards. Each server fills a bracket in join order. You can leave the queue until four players join. The two semifinals run concurrently, and both winners advance automatically. Every series is first to two wins. Draws replay after the same five-second intermission. Follow both scores on the live bracket or the full bracket between games.
+
+Once play starts, a Veteran NOVA Bot takes over a disconnected player's seat, including health and series score. A bot can advance but receives no prize. The human champion earns ten Season 1 crates. Individual games award no XP or random crate rolls. Completed human games still count for duel stats and quests. Career stats count an entry when the bracket fills and a win on the deciding final game. The profile saves the win and crates together under one receipt.
 
 ## Party Games
 

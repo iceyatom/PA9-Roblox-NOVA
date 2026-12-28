@@ -72,13 +72,22 @@ function Match:finish(winner,reason)
     if winner==0 then session.draws+=1 else session.wins[winner]+=1 end
     -- Tutorial practice ends after one round. Regular bot practice stays unlimited.
     session.complete=self.tutorial==true or not self.botDuel and session.played>=self.cfg.SessionMatchLimit
-    if session.complete then session.remaining=self.tutorial and self.cfg.TutorialReturnDelay or self.cfg.SessionReturnDelay end
+    if self.tournament then
+        session.complete=session.wins[1]>=2 or session.wins[2]>=2
+        session.remaining=self.cfg.TournamentIntermission
+    elseif session.complete then session.remaining=self.tutorial and self.cfg.TutorialReturnDelay or self.cfg.SessionReturnDelay end
     if self.finished then self.finished(self) end
 end
 
 -- Snapshot only public session fields; never expose the mutable score table.
 function Match:sessionView(now)
     local session=self.session
+    if self.tournament then
+        local played=session.wins[1]+session.wins[2]
+        return {wins=table.clone(session.wins),draws=session.draws,played=session.played,
+            game=math.min(3,played+((self.phase=="Results" and self.winner~=0) and 0 or 1)),
+            limit=3,complete=session.complete,returnAt=self.phase=="Results" and now+session.remaining or nil}
+    end
     return {wins=table.clone(session.wins),draws=session.draws,played=session.played,
         game=self.phase=="Results" and session.played or self.botDuel and session.played+1 or math.min(session.played+1,self.cfg.SessionMatchLimit),
         limit=self.botDuel and 0 or self.cfg.SessionMatchLimit,complete=session.complete,
@@ -170,7 +179,7 @@ function Match:intent(seat,round,kind,a,b)
 end
 
 function Match:step(dt)
-    if self.phase=="Results" and self.session.complete then
+    if self.phase=="Results" and (self.tournament or self.session.complete) then
         self.session.remaining=math.max(0,self.session.remaining-dt)
     elseif self.phase == "Selecting" then
         self.count = math.max(0,self.count-dt)

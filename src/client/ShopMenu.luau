@@ -42,6 +42,32 @@ local function wrapped(parent,name,x,y,w,h,text,size,color,font)
     label.TextWrapped=true; label.TextTruncate=Enum.TextTruncate.None
     return label
 end
+-- Preserve regional prices on existing offers and omit comparisons to global list prices.
+local prices={}
+local function offerForPlayer(product)
+    if not product.productId or product.productId==0 or Run:IsStudio() then return product end
+    local copy=table.clone(product)
+    copy.price=prices[product.productId]
+    if copy.price~=product.price then copy.listPrice=nil end
+    return copy
+end
+function Menu:fetchPrices(section)
+    if Run:IsStudio() or self.loadingPrices==section then return end
+    self.loadingPrices=section
+    task.defer(function()
+        local changed=false
+        for _,offer in section.products do
+            local id=offer.productId
+            if id>0 and not prices[id] then
+                local ok,info=pcall(Market.GetProductInfoAsync,Market,id,Enum.InfoType.Product)
+                if ok and info and type(info.PriceInRobux)=="number" then prices[id]=info.PriceInRobux end
+                changed=true
+            end
+        end
+        if self.loadingPrices==section then self.loadingPrices=nil end
+        if changed and self.opened and Shop.sections[self.section]==section then self:refresh() end
+    end)
+end
 local function sectionArt(section) return section.icon or Art[section.id] end
 local function oddsLine(section)
     local crate=Catalog.byId[section.crateId]
@@ -128,7 +154,7 @@ function Menu.new(playerGui,clear,beforeOpen,links)
             self.buyShards=not self.buyShards
             self.message=nil
             self:resize()
-        elseif self.links.contents then self.links.contents(Shop.sections[self.section].crateId) end
+        elseif self.links.contents then self.links.contents(Shop.sections[self.section].crateId or Season.id) end
     end)
     self.offers=W.box(panel,"Offers",24,224,992,372)
     self.status=W.text(panel,"Status",24,622,992,20,"",14,C.muted,Enum.Font.GothamBold)
@@ -184,7 +210,8 @@ function Menu.new(playerGui,clear,beforeOpen,links)
         elapsed+=dt
         if elapsed>=.25 then elapsed=0; self:tick() end
     end)
-    task.spawn(function() self:checkPolicy() end)
+    player:GetAttributeChangedSignal("PaidRandomAllowed"):Connect(function() self:checkPolicy() end)
+    self:checkPolicy()
     self:resize()
     return self
 end
@@ -198,19 +225,16 @@ end
 
 -- Paid random items (crates) must be hidden where local rules restrict them.
 function Menu:checkPolicy()
-    if self.checkingPolicy or self.restricted==false then return end
-    self.checkingPolicy=true
-    local ok,policy=pcall(function() return game:GetService("PolicyService"):GetPolicyInfoForPlayerAsync(player) end)
-    self.checkingPolicy=false
-    self.policyFailed=not ok
-    self.restricted=not ok or policy.ArePaidRandomItemsRestricted==true
+    local allowed=player:GetAttribute("PaidRandomAllowed")
+    self.policyFailed=allowed==nil
+    self.restricted=allowed~=true
     self:refresh()
 end
 
 function Menu:offerState(product,profile)
     local pending=self.pending
     if pending and pending.id==product.id then return pending.state=="exchange" and "Trading…" or pending.state=="delivering" and "Delivering…" or "Purchasing…",false end
-    if product.quantity and self.restricted~=false then
+    if Shop.randomOffer(product) and self.restricted~=false then
         return self.restricted==nil and "Checking…" or "Unavailable",false
     end
     local test=Run:IsStudio() and product.productId==0
@@ -222,6 +246,7 @@ function Menu:offerState(product,profile)
         if product.id~=Shop.KeyId and not Catalog.byId[product.id] then return "Unavailable",false end
         return "Redeem",not pending and not self.reveal.active and not self.confirmation
     end
+    if product.productId and product.productId>0 and not self.exchange and not product.price then return "Price unavailable",false end
     if product.shards and profile.data.shards+product.shards>Shop.ShardLimit then return "Wallet full",false end
     if self.exchange then
         local cost=Shop.ChristmasCosts[product.id]
@@ -279,6 +304,11 @@ function Menu:buy(product)
             or "Stored in Class setup. Activate your token there when you’re ready to start the timer."
         note..="\nBalance after exchange • "..Shop.commas(profile.data.shards-product.shardCost).." Shards"
     end
+    if product.quantity then
+        note="Each crate gives one random item. Duplicate cosmetics award Shards. Cancel to review Items & odds."..(cost and " This trade is final." or "")
+    elseif Shop.randomOffer(product) then
+        note="Doubles Season 1 crates on a winning roll. Drop odds stay the same. Cancel to review Items & odds."
+    end
     if product.minutes then note..=" Boost time starts immediately and adds to any active time." end
     local detail=wrapped(panel,"Detail",28,272,524,64,note,16,C.muted);detail.TextXAlignment=Enum.TextXAlignment.Center
     local cancel=Style.button(panel,"Cancel",24,354,260,44,"Cancel",false)
@@ -334,12 +364,12 @@ function Menu:purchase(product)
     self.pending={id=product.id,state="prompt",started=os.clock()}; self.message=nil
     self:refresh()
     local test=Run:IsStudio() and product.productId==0
-    if not test and product.section=="christmas" then
+    if not test and Shop.randomOffer(product) then
         task.spawn(function()
-            local ok,accepted=pcall(function() return shared.ShopChristmasPrompt:InvokeServer(product.id) end)
+            local ok,accepted=pcall(function() return shared.ShopRandomPrompt:InvokeServer(product.id) end)
             if ok and accepted then return end
             if not self.pending or self.pending.id~=product.id then return end
-            self.pending=nil;self.message="Christmas Crates are unavailable for purchase right now.";self:refresh()
+            self.pending=nil;self.message="Paid crate offers are unavailable right now.";self:refresh()
         end)
         return
     end
@@ -450,7 +480,7 @@ function Menu:resize()
         rect(tab.Label,narrow and 4 or 48,0,narrow and tabWidth-8 or tabWidth-56,split and 32 or 44)
         tab.Label.TextXAlignment=narrow and Enum.TextXAlignment.Center or Enum.TextXAlignment.Left
     end
-    local crates=Shop.sections[self.section].crateId~=nil
+    local crates=Shop.sections[self.section].crateId~=nil or Shop.sections[self.section].id=="crate"
     local festive=Shop.sections[self.section].id=="christmas"
     local shards=Shop.sections[self.section].id=="shards"
     local infoHeight=compact and (festive and 176 or crates and 132 or 96) or 58
@@ -495,6 +525,7 @@ function Menu:setSection(index)
     self.exchange=false
     self.buyShards=false
     self.section=index; self.message=nil
+    self:fetchPrices(Shop.sections[index])
     if self.compact then self.overlay.CanvasPosition=Vector2.zero end
     self:resize()
 end
@@ -508,7 +539,7 @@ local function priceRow(card,product,x,y,w,h,alignment,large,only)
     layout.VerticalAlignment=Enum.VerticalAlignment.Center; layout.SortOrder=Enum.SortOrder.LayoutOrder
     layout.Padding=UDim.new(0,large and 12 or 8); layout.Parent=row
     local function price(name,amount,size,color,font,order)
-        local label=W.text(row,name,0,0,0,h,robux.." "..Shop.commas(amount),size,color,font)
+        local label=W.text(row,name,0,0,0,h,amount and robux.." "..Shop.commas(amount) or "…",size,color,font)
         label.AutomaticSize=Enum.AutomaticSize.X; label.TextTruncate=Enum.TextTruncate.None; label.LayoutOrder=order
         return label
     end
@@ -637,9 +668,13 @@ function Menu:refresh()
     if not self.status then return end
     local data,profile=self:profile()
     local section=Shop.sections[self.section]
-    local crates=section.crateId~=nil
+    local crates=section.crateId~=nil or section.id=="crate"
     for i,tab in self.tabs do tab.BackgroundColor3=i==self.section and C.purple or C.line end
-    self.blurb.Text=crates and section.blurb.."\n"..oddsLine(section) or section.blurb
+    self.blurb.Text=section.crateId and section.blurb.."\n"..oddsLine(section) or section.blurb
+    if section.id=="crate" then
+        local chance=data and data.crateChance or 25
+        self.blurb.Text=("Double the crates on a winning roll. Item odds stay the same.\nCurrent win drop chance %.2f%% · Bot %.2f%%"):format(chance,chance*require(shared.Bots).CrateChanceScale)
+    end
     self.exchangeButton.Visible=section.id=="christmas" and self.restricted==false
     self.exchangeButton.Text=self.exchange and "Buy instead" or "Exchange"
     if self.exchange then
@@ -649,7 +684,7 @@ function Menu:refresh()
     local redeem=shards and not self.buyShards
     if redeem then self.blurb.Text="Activate stored boosts in Class setup. Use Collection Keys in Collections to unlock a missing piece." end
     self.contentsButton.Visible=shards or crates and self.links.contents~=nil
-    self.contentsButton.Text=shards and (redeem and "Buy Shards" or "Spend Shards") or section.id=="christmas" and "Items & odds" or "View contents"
+    self.contentsButton.Text=shards and (redeem and "Buy Shards" or "Spend Shards") or "Items & odds"
     self.contentsButton.Active=not self.reveal.active and not self.confirmation; self.contentsButton.Selectable=self.contentsButton.Visible and self.contentsButton.Active
     local focusId=Gui.SelectedObject and Gui.SelectedObject:GetAttribute("ProductId")
     for _,card in self.cards do card:Destroy() end
@@ -659,7 +694,8 @@ function Menu:refresh()
     local gap=#products>3 and 12 or 16
     local cardWidth=(inner-(#products-1)*gap)/#products
     local focused
-    for i,product in products do
+    for i,base in products do
+        local product=offerForPlayer(base)
         local card,button
         local title=product.name or Shop.title(product)
         local cost=self.exchange and Shop.ChristmasCosts[product.id]
@@ -727,8 +763,8 @@ function Menu:refresh()
         if focusId==product.id then focused=button end
     end
     if focusId then Gui.SelectedObject=focused and focused.Selectable and focused or (gamepad() and self.tabs[self.section] or nil) end
-    local restricted=crates and self.restricted and (self.policyFailed and "Could not confirm crate availability for your region. Reopen the shop to retry."
-        or "Crates are not available for purchase in your region.")
+    local restricted=(crates or redeem) and self.restricted and (self.policyFailed and "Could not confirm crate availability for your region. Reopen the shop to retry."
+        or "Paid crates and crate boosts are unavailable in your region.")
     self.status.Text=self.message or restricted or self.exchange and "Select a bundle to review the trade." or profile and not profile.ready and profile.status
         or not profile and "Loading inventory…" or redeem and "Each redemption gives one stored token. No Robux will be charged." or "Purchases are saved to your inventory as soon as Roblox confirms them."
     self.status.TextColor3=self.message and C.white or C.muted
@@ -845,7 +881,8 @@ function Menu:setOpen(open)
         self.pop.Scale=.94
         self.popTween=Tween:Create(self.pop,TweenInfo.new(.18,Enum.EasingStyle.Back,Enum.EasingDirection.Out),{Scale=1})
         self.popTween:Play()
-        if self.policyFailed then task.spawn(function() self:checkPolicy() end) end
+        self:fetchPrices(Shop.sections[self.section])
+        if self.policyFailed then self:checkPolicy() end
         if not self.preloaded then
             self.preloaded=true
             task.spawn(function() pcall(function() Content:PreloadAsync({Art.xp,Art.crate,Art.xpFlip,Art.crateFlip,Season.icon,Shop.sectionById.mystic.icon}) end) end)

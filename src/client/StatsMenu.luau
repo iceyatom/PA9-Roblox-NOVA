@@ -49,7 +49,8 @@ function Menu.new(playerGui,clear,beforeOpen,getProfile)
     end
     self.content=W.box(self.panel,"Content",24,200,1032,320)
     for _,entry in {{"matchesPlayed","Matches played"},{"wins","Wins"},{"losses","Losses"},{"ratio","Win–loss ratio"},
-        {"longestWinStreak","Longest win streak"},{"currentWinStreak","Current win streak"},{"shotsFired","Duel shots fired"},{"cratesOpened","Crates opened"}} do
+        {"longestWinStreak","Longest win streak"},{"currentWinStreak","Current win streak"},{"shotsFired","Duel shots fired"},{"cratesOpened","Crates opened"},
+        {"tournamentsEntered","Tournaments entered"},{"tournamentsWon","Tournaments won"}} do
         local root=W.box(self.content,entry[1],0,0,200,118,C.ink);Style.surface(root,10)
         local heading=label(root,"Label",entry[2],20,C.muted)
         local value=label(root,"Value","—",34,C.white);value.Font=Enum.Font.GothamBlack
@@ -95,8 +96,9 @@ function Menu:refresh()
     if not self.opened then return end
     local profile=self:profile();local data=profile and profile.data and profile.data.stats
     local ready=profile and profile.ready and data
-    local width=mobile and 1000 or math.min(1080,math.max(300,self.overlay.AbsoluteSize.X-24));local inner=width-48
-    local columns=width>=920 and 4 or width>=650 and 3 or 2
+    local tall=mobile and not self.byMap and self.overlay.AbsoluteSize.X<self.overlay.AbsoluteSize.Y
+    local width=mobile and (tall and 540 or 1000) or math.min(1080,math.max(300,self.overlay.AbsoluteSize.X-24));local inner=width-48
+    local columns=width>=920 and 5 or width>=650 and 3 or 2
     rect(self.title,24,20,width-110,48);self.title.TextSize=width<500 and 30 or 36
     rect(self.close,width-80,22,56,44)
     self.summary.Text=ready and ("%s wins  ·  %s losses  ·  %s draws"):format(Shop.commas(data.wins),Shop.commas(data.losses),Shop.commas(data.draws))
@@ -131,9 +133,9 @@ function Menu:refresh()
         local step=mobile and 110 or 136
         for i,card in self.cards do
             rect(card.root,(i-1)%columns*(cell+12),math.floor((i-1)/columns)*step,cell,step-12)
-            rect(card.heading,14,8,cell-28,mobile and 36 or 50)
-            rect(card.value,14,mobile and 45 or 64,cell-28,44)
-            card.heading.TextSize=width<500 and 18 or 20
+            rect(card.heading,14,8,cell-28,mobile and 46 or 50)
+            rect(card.value,14,mobile and 51 or 64,cell-28,44)
+            card.heading.TextSize=(mobile or cell<205) and 18 or 20
             card.value.Text=not ready and "—" or card.id=="ratio" and Stats.ratio(data) or Shop.commas(data[card.id])
         end
         height=math.ceil(#self.cards/columns)*step
@@ -171,7 +173,7 @@ function Menu:refresh()
         end
     end
     rect(self.content,24,top,inner,height)
-    self.note.Text=ready and "Duels against players count, including Party Games. Bot matches never count. Combat disconnects are forfeits. Losses and draws end your streak. Shots count when the match ends."
+    self.note.Text=ready and "Tournament entries count when all four players join. Only human duels count toward match stats and streaks. Losses and draws end your streak."
         or "Career stats will appear when your saved profile is available."
     local noteHeight=math.max(52,Text:GetTextSize(self.note.Text,18,self.note.Font,Vector2.new(inner,10000)).Y+8)
     rect(self.note,24,top+height+12,inner,noteHeight)

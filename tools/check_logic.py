@@ -10,7 +10,7 @@ from pathlib import Path
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
-CASES = ("Session", "ShotLimiter", "Stats", "Quests", "Bots", "DailyRewards", "CrateDrop", "BatchOne", "Inventory", "InventoryEditor", "InventoryRetirements", "CollectionRows", "ChristmasPacks", "UnlockInfo", "InventoryStore", "Progression", "ProgressionStore", "ProgressionInfo", "XPRewards", "Shop", "MatchRewards", "Match", "Lobbies",
+CASES = ("Tournament", "Session", "ShotLimiter", "Stats", "Quests", "Bots", "DailyRewards", "BattlePass", "CrateDrop", "BatchOne", "Inventory", "InventoryEditor", "InventoryRetirements", "CollectionRows", "ChristmasPacks", "UnlockInfo", "InventoryStore", "Progression", "ProgressionStore", "ProgressionInfo", "XPRewards", "Shop", "MatchRewards", "Match", "Lobbies",
          "Movement", "Combat", "PartyGames", "MapRotation", "PromoCodes")
 PRELUDE = r'''
 local modules,cache,nodes={},{},{}

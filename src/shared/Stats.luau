@@ -8,7 +8,7 @@ Stats.boards={
 }
 local fields={"matchesPlayed","wins","losses","draws","currentWinStreak","longestWinStreak","shotsFired","cratesOpened"}
 -- Added with quests. Profiles saved before then have no value and start at zero.
-local optional={"shotsHit","flawlessWins","streakBreakWins"}
+local optional={"shotsHit","flawlessWins","streakBreakWins","tournamentsEntered","tournamentsWon"}
 local function integer(n) return type(n)=="number" and n==n and n>=0 and n<=Stats.Limit and n%1==0 end
 function Stats.new()
     local data={maps={},receipts={},receiptOrder={}}
@@ -25,7 +25,7 @@ function Stats.validate(raw)
         if raw[field]~=nil and not integer(raw[field]) then return nil end
         data[field]=raw[field] or 0
     end
-    if data.flawlessWins>data.wins or data.streakBreakWins>data.wins
+    if data.tournamentsWon>data.tournamentsEntered or data.flawlessWins>data.wins or data.streakBreakWins>data.wins
         or data.matchesPlayed~=data.wins+data.losses+data.draws or data.currentWinStreak>data.longestWinStreak
         or data.longestWinStreak>data.wins or type(raw.maps)~="table" or type(raw.receipts)~="table"
         or type(raw.receiptOrder)~="table" or #raw.receiptOrder>Stats.ReceiptLimit then return nil end
@@ -47,9 +47,22 @@ function Stats.validate(raw)
     for key in raw.receipts do if not data.receipts[key] then return nil end end
     return data
 end
+local function remember(data,key)
+    data.receipts[key]=true;table.insert(data.receiptOrder,key)
+    if #data.receiptOrder>Stats.ReceiptLimit then data.receipts[table.remove(data.receiptOrder,1)]=nil end
+    return true,false
+end
 function Stats.record(data,event)
-    if type(event)~="table" or type(event.key)~="string" or #event.key<1 or #event.key>160
-        or type(event.mapId)~="string" or #event.mapId<1 or #event.mapId>80
+    if type(event)~="table" or type(event.key)~="string" or #event.key<1 or #event.key>160 then return false end
+    if event.tournament then
+        local field=({entered="tournamentsEntered",won="tournamentsWon"})[event.tournament]
+        if not field then return false end
+        if data.receipts[event.key] then return true,true end
+        if data[field]>=Stats.Limit or event.tournament=="won" and data.tournamentsWon>=data.tournamentsEntered then return false end
+        data[field]+=1
+        return remember(data,event.key)
+    end
+    if type(event.mapId)~="string" or #event.mapId<1 or #event.mapId>80
         or type(event.mapName)~="string" or #event.mapName>100 or not integer(event.shots)
         or (event.outcome~="win" and event.outcome~="loss" and event.outcome~="draw")
         or (event.hits~=nil and not integer(event.hits)) or (event.flawless~=nil and type(event.flawless)~="boolean")
@@ -71,9 +84,7 @@ function Stats.record(data,event)
     row.matches+=1;row[field]+=1;row.name=event.mapName
     data.currentWinStreak=event.outcome=="win" and data.currentWinStreak+1 or 0
     data.longestWinStreak=math.max(data.longestWinStreak,data.currentWinStreak)
-    data.receipts[event.key]=true;table.insert(data.receiptOrder,event.key)
-    if #data.receiptOrder>Stats.ReceiptLimit then data.receipts[table.remove(data.receiptOrder,1)]=nil end
-    return true,false
+    return remember(data,event.key)
 end
 function Stats.bestMap(data)
     local best
